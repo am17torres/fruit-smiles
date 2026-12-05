@@ -21,6 +21,11 @@ async function toggleInPauseMenu(g, ids) {
   await g.page.tap('#resume');
 }
 
+// two fruit of one kind just touching at the bottom of a cleared jar, left to squish together
+async function mergePair(g, t) {
+  await g.page.evaluate(t => { const f = window.__fs, r = f.T[t][1]; f.clear(); f.spawn(t, f.JW / 2 - r * 0.6, f.JH - r, 0); f.spawn(t, f.JW / 2 + r * 0.6, f.JH - r, 0); }, t); // overlapping a little: ovals are narrower than r
+  await g.page.waitForFunction(t => window.__fs.s.tiers.join() === String(t + 1), t, { timeout: 3000 });
+}
 // two watermelons side by side, squished into a pumpkin: that unlocks the Blender
 async function mergeTwoWatermelons(g) {
   await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 100, f.JH - 99, 0); f.spawn(f.WM, 280, f.JH - 99, 0); });
@@ -316,13 +321,38 @@ describe('blender demo', () => {
     await g.page.evaluate(() => window.__fs.seedDemo());
     await g.page.waitForTimeout(800);
     await g.page.tap('#blendB', { force: true });
-    await g.page.waitForTimeout(6000);
-    const s = await g.state();
+    await g.page.waitForFunction(() => window.__fs.s.score > 0, null, { timeout: 8000 }); // the smoothie is scored
+    let s = await g.state();
     assert.equal(s.n, 0);
-    assert.equal(s.blend, false);
-    assert.ok(s.score > 0);
     assert.equal(s.best, 0, 'demo points do not count as a best');
+    assert.equal(await g.page.textContent('#best'), '0');
+    await g.page.waitForFunction(() => !window.__fs.s.blend, null, { timeout: 8000 });
+    s = await g.state();
+    assert.equal(s.best, 0);
+    assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_best')), null, 'nothing saved');
     assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('once the demo jar is blended, a real game starts and its points count', async () => {
+    const g = await openGame({ start: false });
+    await g.page.evaluate(() => localStorage.setItem('fs_best', '100'));
+    await g.reload();
+    for (let i = 0; i < 5; i++) await g.page.tap('#title');
+    await g.page.waitForFunction(() => window.__fs.s.playing);
+    await g.page.waitForTimeout(800);
+    await g.page.tap('#blendB', { force: true });
+    await g.page.waitForFunction(() => !window.__fs.s.blend && window.__fs.s.n === 0, null, { timeout: 10000 });
+    let s = await g.state();
+    assert.equal(s.score, 0, 'the demo points are gone: a fresh game');
+    assert.equal(s.best, 100);
+    assert.equal(await g.page.evaluate(() => window.__fs.demo), false);
+    assert.equal(s.pw.blend, 0);
+    // was: a score of 1,968 with the best stuck at 100 for the rest of the game
+    await mergePair(g, 9); // 110 points: more than the best of 100
+    s = await g.state();
+    assert.ok(s.score > 0 && s.best === s.score, JSON.stringify({ score: s.score, best: s.best }));
+    assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_best')), String(s.score));
     await g.close();
   });
 });
@@ -791,6 +821,85 @@ describe('HUD', () => {
       const fits = await g.page.evaluate(() => ['tScore', 'tBest'].every(id => { const t = document.getElementById(id); return t.querySelector('b').scrollWidth <= t.clientWidth; }));
       assert.ok(fits, `numbers fit their tiles at ${v}`);
     }
+    await g.close();
+  });
+});
+
+describe('score and best', () => {
+  const saved = g => g.page.evaluate(() => localStorage.getItem('fs_best'));
+  const tiles = g => g.page.evaluate(() => ({ score: document.getElementById('score').textContent, best: document.getElementById('best').textContent }));
+
+  test('the best follows the score the moment a merge passes it, and is saved then', async () => {
+    const g = await openGame();
+    assert.deepEqual(await tiles(g), { score: '0', best: '0' });
+    await mergePair(g, 6);
+    const s = await g.state();
+    assert.ok(s.score > 0);
+    assert.equal(s.best, s.score);
+    assert.deepEqual(await tiles(g), { score: String(s.score), best: String(s.score) });
+    assert.equal(await saved(g), String(s.score), 'saved straight away, not at game over');
+    await g.close();
+  });
+
+  test('the best comes back after a reload; a lower game leaves it, a higher one replaces it; game over shows it', async () => {
+    const g = await openGame();
+    await mergePair(g, 6);
+    const first = (await g.state()).score;
+    await g.reload();
+    assert.equal((await g.state()).best, first);
+    assert.equal((await tiles(g)).best, String(first));
+    await g.page.tap('#play');
+    await mergePair(g, 0);
+    let s = await g.state();
+    assert.ok(s.score < first && s.best === first, 'a lower score leaves the best alone');
+    await mergePair(g, 8);
+    s = await g.state();
+    assert.ok(s.score > first && s.best === s.score, 'a higher score replaces it');
+    assert.equal(await saved(g), String(s.score));
+    await g.page.evaluate(() => window.__fs.gameOver());
+    await g.page.waitForSelector('#over', { state: 'visible' });
+    assert.equal(await g.page.textContent('#fBest'), s.score.toLocaleString('en-US'));
+    assert.equal(await g.page.textContent('#fScore'), s.score.toLocaleString('en-US'));
+    await g.close();
+  });
+
+  test('big scores are saved and shown in full', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.setScore(1234567));
+    assert.equal((await tiles(g)).best, '1,234,567');
+    assert.equal(await saved(g), '1234567');
+    await g.reload();
+    assert.equal((await g.state()).best, 1234567);
+    await g.close();
+  });
+
+  test('a second copy of the game open at the same time never lowers the best', async () => {
+    // two tabs, or the game beside the chat and on its own page, share one saved best
+    const g = await openGame();
+    const B = await g.openCopy();
+    await B.tap('#play');
+    await B.evaluate(() => window.__fs.setScore(5000));
+    await g.page.waitForFunction(() => window.__fs.s.best === 5000, null, { timeout: 2000 }).catch(() => {});
+    assert.equal((await tiles(g)).best, '5,000', 'the first copy shows the new best too');
+    await g.page.evaluate(() => window.__fs.setScore(1000));
+    // was: the first copy, still thinking the best was 0, saved 1,000 over 5,000
+    assert.equal(await saved(g), '5000');
+    assert.equal((await g.state()).best, 5000);
+    const C = await g.openCopy();
+    assert.equal(await C.evaluate(() => window.__fs.s.best), 5000, 'and it is still 5,000 next time');
+    await g.page.evaluate(() => window.__fs.setScore(6000));
+    assert.equal(await saved(g), '6000', 'a higher score from either copy still counts');
+    await g.close();
+  });
+
+  test('a copy that missed the news (asleep in the background) still checks before saving', async () => {
+    const g = await openGame();
+    // another copy saved 5,000 while this one heard nothing: a page never hears about its own writes, so write it here
+    await g.page.evaluate(() => localStorage.setItem('fs_best', '5000'));
+    assert.equal((await g.state()).best, 0, 'this copy still thinks the best is 0');
+    await g.page.evaluate(() => window.__fs.setScore(1000));
+    assert.equal(await saved(g), '5000', 'the higher best is kept');
+    assert.equal((await tiles(g)).best, '5,000', 'and shown');
     await g.close();
   });
 });
