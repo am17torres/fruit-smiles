@@ -337,16 +337,16 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
 });
 
 describe('the camera button', () => {
-  test('sits at the bottom of the fruit column, by your thumb, on phones and wide screens', async () => {
+  test('sits at the right end of the top bar, beside the score, on phones and wide screens', async () => {
     for (const o of [{}, { viewport: { width: 360, height: 640 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }, { viewport: { width: 844, height: 390 } }]) {
       const g = await openGame(o);
       if (o.start === false) await g.page.click('#play');
-      const cam = await box(g, '#clipB'), leg = await box(g, '#legend'), col = await box(g, '#legend .lt'), tray = await box(g, '#tray');
-      const at = `${JSON.stringify(o)}: camera ${JSON.stringify(cam)}, column ${JSON.stringify(col)}`;
-      assert.ok(Math.abs(cam.bottom - leg.bottom) < 1 && Math.abs(cam.left - col.left) < 1 && Math.abs(cam.right - col.right) < 1, at);
-      assert.ok(cam.top >= col.bottom + 4, 'just below the ladder: ' + at);
-      assert.ok(cam.bottom <= tray.top && cam.left >= 0 && cam.bottom - cam.top >= 40, 'above the tray, on screen, easy to hit: ' + at);
-      // the column is not a button, but the camera under it is
+      const cam = await box(g, '#clipB'), score = await box(g, '#tScore'), menu = await box(g, '#pauseB'), W = await g.page.evaluate(() => innerWidth);
+      const at = `${JSON.stringify(o)}: camera ${JSON.stringify(cam)}, score ${JSON.stringify(score)}`;
+      assert.ok(Math.abs(cam.top - score.top) < 1 && Math.abs(cam.bottom - score.bottom) < 1, 'in the top row: ' + at);
+      assert.ok(Math.abs(cam.left - score.right - 8) < 1.5, 'just right of the score: ' + at);
+      assert.ok(Math.abs((cam.right - cam.left) - (menu.right - menu.left)) < 1, 'as wide as the menu: ' + at);
+      assert.ok(cam.right <= W && cam.top >= 0, 'on screen: ' + at);
       const hit = await g.page.evaluate(c => { const e = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2); return e && e.closest('button') ? e.closest('button').id : ''; }, cam);
       assert.equal(hit, 'clipB', at);
       await g.close();

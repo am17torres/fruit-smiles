@@ -54,8 +54,8 @@ body{font-family:Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
 .cloth>div{position:absolute;inset:0 0 -80% 0;transform-origin:top;transform:rotateX(52deg);background:repeating-linear-gradient(90deg,var(--check) 0 34px,transparent 34px 68px),repeating-linear-gradient(0deg,var(--check) 0 34px,transparent 34px 68px),var(--cloth);box-shadow:0 -6px 0 rgba(0,0,0,.08)}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .top,.bar{position:fixed;left:var(--gx,12px);width:var(--gw,calc(100% - 24px));pointer-events:none}
-/* the top bar: the menu over column 1, then the score across columns 2-5 */
-.top{top:calc(env(safe-area-inset-top) + 10px);display:grid;grid-template-columns:var(--gc,64px) 1fr;gap:8px}
+/* the top bar: the menu over column 1, the score across columns 2-4, the camera over column 5 */
+.top{top:calc(env(safe-area-inset-top) + 10px);display:grid;grid-template-columns:var(--gc,64px) 1fr var(--gc,64px);gap:8px}
 /* the bottom: the track to the next reward, then the power-ups, one per column */
 .bar{bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column}
 .tile{flex:1 1 0;max-width:118px;height:54px;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1}
@@ -159,10 +159,10 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 @keyframes unlock{0%{transform:scale(0) rotate(-180deg)}}
 @media (prefers-reduced-motion:reduce){.pw.on,.card,.rays,.cloud,#blendB,#meter .mb{animation:none}.mf{transition:none}}
 
-/* instant replay: the camera at the bottom of the fruit column, by your thumb, and its card */
-#clipB{position:relative;flex:none;width:100%;height:44px;border:0;padding:0;border-radius:15px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);pointer-events:auto;transition:opacity .2s}
+/* instant replay: the camera at the right of the top bar, and its card */
+#clipB{position:relative;width:auto;height:54px;border:0;padding:0;border-radius:18px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);pointer-events:auto;transition:opacity .2s}
 #clipB::after{content:"";position:absolute;inset:-5px}
-#clipB svg{width:22px;height:22px}
+#clipB svg{width:26px;height:26px}
 #clipB:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 rgba(0,40,60,.2)}
 #clipB:disabled{opacity:.5}
 #clip{z-index:6}
@@ -203,9 +203,10 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 <div class="top" id="top">
   <button class="ic" id="pauseB" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4.5 5.5h15M4.5 12h15M4.5 18.5h15"/></svg></button>
   <div class="sb" id="tScore"><div class="cur"><small>Score</small><b id="score">0</b></div><div class="bst" id="tBest"><small id="bestL">Best</small><b id="best">0</b><i aria-hidden="true"><svg viewBox="0 0 24 20"><path d="M2 6l5 4 5-8 5 8 5-4-2 12H4z" fill="#ffc21a" stroke="#d98c00" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.8" fill="#fff"/></svg></i></div></div>
+  <button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button>
 </div>
 
-<div id="legend"><div class="tile" id="tNext"><small>Next</small><canvas id="nextC" width="96" height="96"></canvas></div><span class="lt" aria-hidden="true"><canvas id="legC"></canvas></span><button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button></div>
+<div id="legend"><div class="tile" id="tNext"><small>Next</small><canvas id="nextC" width="96" height="96"></canvas></div><span class="lt" aria-hidden="true"><canvas id="legC"></canvas></span></div>
 
 <div id="hint">Tap a fruit to pop it</div>
 
@@ -396,12 +397,12 @@ function layout(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
  const rs=document.documentElement.style,sh=H<600?54:62;rs.setProperty('--sh',sh+'px');
  const sa=$('safe').getBoundingClientRect(),L0=sa.left+12,R0=sa.right-12;
  const tb=$('top').getBoundingClientRect().bottom+GU,bb=H-$('bar').getBoundingClientRect().top+GU,ah=H-tb-bb,need=HEAD+JH+FOOT;
- const cw=(R0-L0-4*GU)/5,chh=(ah/need*(JW+2*RIM)-3*GU)/4,C=Math.max(36,Math.min(cw,chh)),gw=5*C+4*GU,gx=L0+(R0-L0-gw)/2;
+ const cw=(R0-L0-4*GU)/5,chh=(ah/need*(JW+2*RIM)-3*GU)/4,C=Math.max(44,Math.min(cw,chh)),gw=5*C+4*GU,gx=L0+(R0-L0-gw)/2;
  // the jar fills columns 2-5; only on a very short screen (a phone on its side) is it smaller, centred in them
  S=Math.min((4*C+3*GU)/(JW+2*RIM),ah/need);OX=gx+C+GU+(4*C+3*GU-(JW+2*RIM)*S)/2+RIM*S;OY=H-bb-(JH+FOOT)*S; // just above the reward track; spare height goes to the sky above
  const ct=OY-HEAD*S,ch=(HEAD+JH+RIM)*S,nh=Math.round(Math.min(C*.95,66));
  for(const[k,v]of[['--gx',gx],['--gw',gw],['--gc',C],['--ct',ct],['--ch',ch],['--nh',nh],['--nf',Math.round(Math.min(C-14,nh-18))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
- legDirty=true;drawNext();trayFit()}
+ legDirty=true;drawNext();trayFit();hud()}
 // the tray shows what you hold, Blender first; empty slots keep its shape until five columns are filled
 function trayFit(){const tr=$('tray'),shown=[...tr.querySelectorAll('.pw')].filter(b=>!b.hidden).length;
  let slots=tr.querySelectorAll('.slot').length;const want=Math.max(0,5-shown);
@@ -820,9 +821,10 @@ function fly(k){const btn=$(k==='undo'?'pUndo':'p_'+k),svg=btn.querySelector('sv
   sp.animate(kf.map(f=>({...f,opacity:.9-i*.12})),{duration:480,delay:35+i*35,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>sp.remove()});
  const el=mk('fly');el.animate(kf,{duration:480,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>{el.remove();land()}}
 function hud(){meter();if(score>best&&!demo)saveBest();const st=score.toLocaleString(),L=st.length;$('score').textContent=st;$('best').textContent=best.toLocaleString();
- $('tScore').classList.toggle('sm',L>7&&L<=9);$('tScore').classList.toggle('xs',L>9);
  // past the best you came in with: the crown says so, rather than a second copy of the same number
  const nb=!demo&&score>0&&score>best0;$('tBest').classList.toggle('nb',nb);$('bestL').textContent=nb?'New best!':'Best';
+ // the score steps down a size only when the numbers would not otherwise fit the box
+ const sb=$('tScore'),cur=sb.firstElementChild,over=()=>sb.scrollWidth>sb.clientWidth||cur.scrollWidth>cur.clientWidth;sb.classList.remove('sm','xs');for(const c of['sm','xs'])if(over())sb.classList.add(c);
  const show=(b,n,on)=>{const was=b.hidden;b.hidden=!(n>0||on);b.querySelector('b').textContent=Math.max(0,n-(pending[b.dataset.k]||0));b.classList.toggle('incoming',n>0&&n<=(pending[b.dataset.k]||0)&&!on);return was!==b.hidden};
  // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
  const tr=$('tray'),at0=tr.scrollLeft<4;let moved=false;

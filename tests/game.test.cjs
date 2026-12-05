@@ -665,26 +665,28 @@ describe('layout', () => {
   const near = (a, b, at) => assert.ok(Math.abs(a - b) < 1.5, `${a} vs ${b}: ${at}`);
   const SIZES = [{}, { viewport: { width: 360, height: 640 } }, { viewport: { width: 390, height: 844 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }];
 
-  test('column 1 holds the menu, Next, the fruit ladder, the camera and the first power-up, all one width', async () => {
+  test('column 1 holds the menu, Next, the fruit ladder and the first power-up, all one width', async () => {
     for (const o of SIZES) {
       const g = await openGame(o);
       if (o.start === false) await g.page.click('#play');
       await g.page.evaluate(() => window.__fs.give('pop'));
       const r = await grid(g), at = JSON.stringify(o);
-      for (const k of ['next', 'ladder', 'cam']) { near(r[k].l, r.menu.l, k + ' ' + at); near(r[k].w, r.menu.w, k + ' ' + at); }
+      for (const k of ['next', 'ladder']) { near(r[k].l, r.menu.l, k + ' ' + at); near(r[k].w, r.menu.w, k + ' ' + at); }
       near(r.slots[0].l, r.menu.l, 'first slot ' + at); near(r.slots[0].w, r.menu.w, 'first slot ' + at);
-      assert.ok(r.next.b <= r.ladder.t && r.ladder.b <= r.cam.t, 'Next, then the ladder, then the camera: ' + at);
+      assert.ok(r.next.b <= r.ladder.t, 'Next, then the ladder: ' + at);
       await g.close();
     }
   });
 
-  test('the jar fills columns 2-5: the score box above it and the tray below line up with its edges', async () => {
+  test('the jar fills columns 2-5: the score box and camera above it and the tray below line up with its edges', async () => {
     for (const o of SIZES) {
       const g = await openGame(o);
       if (o.start === false) await g.page.click('#play');
       const r = await grid(g), at = JSON.stringify(o);
-      near(r.score.l, r.jarL, 'score left ' + at); near(r.score.r, r.jarR, 'score right ' + at);
       assert.equal(r.slots.length, 5, at);
+      near(r.score.l, r.jarL, 'score left ' + at); near(r.score.r, r.slots[3].r, 'score over columns 2-4 ' + at);
+      near(r.cam.l, r.slots[4].l, 'camera over column 5 ' + at); near(r.cam.r, r.jarR, 'camera right ' + at);
+      near(r.cam.t, r.menu.t, 'camera in the top row ' + at); near(r.cam.b, r.menu.b, 'camera as tall as the menu ' + at);
       near(r.slots[1].l, r.jarL, 'slot 2 ' + at); near(r.slots[4].r, r.jarR, 'slot 5 ' + at);
       near(r.track.l, r.menu.l, 'track left ' + at); near(r.track.r, r.jarR, 'track right ' + at);
       for (let i = 1; i < 5; i++) near(r.slots[i].l - r.slots[i - 1].r, 8, 'gutter ' + at);
@@ -976,10 +978,11 @@ describe('fruit', () => {
 });
 
 describe('HUD', () => {
-  test('the top row is the menu, then one box for Score and Best, the same height', async () => {
+  test('the top row is the menu, one box for Score and Best, then the camera, all the same height', async () => {
     const g = await openGame();
-    const r = await g.page.evaluate(() => ['pauseB', 'tScore'].map(id => { const b = document.getElementById(id).getBoundingClientRect(); return { top: b.top, h: b.height }; }));
-    assert.ok(Math.abs(r[0].top - r[1].top) < 0.5 && Math.abs(r[0].h - r[1].h) < 0.5, JSON.stringify(r));
+    const r = await g.page.evaluate(() => ['pauseB', 'tScore', 'clipB'].map(id => { const b = document.getElementById(id).getBoundingClientRect(); return { top: b.top, h: b.height, l: b.left }; }));
+    for (const x of r.slice(1)) assert.ok(Math.abs(x.top - r[0].top) < 0.5 && Math.abs(x.h - r[0].h) < 0.5, JSON.stringify(r));
+    assert.ok(r[0].l < r[1].l && r[1].l < r[2].l, 'in that order, left to right');
     assert.equal(await g.page.evaluate(() => document.getElementById('tBest').parentElement.id), 'tScore', 'Best lives inside the score box');
     await g.close();
   });
@@ -1096,12 +1099,12 @@ describe('score and best', () => {
 });
 
 describe('fruit guide', () => {
-  test('the fruit column: Next on top, then the ladder, then the camera; no ? anywhere', async () => {
+  test('the fruit column: Next on top, then the ladder; no ? anywhere', async () => {
     const g = await openGame();
     assert.equal(await g.page.isVisible('#legend'), true, 'the guide column is on screen');
     const r = await g.page.evaluate(() => ({ q: document.querySelectorAll('#legQ, #legend .mb').length, order: [...document.getElementById('legend').children].map(e => e.id || e.className),
       text: [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.textContent.trim() === '?').length }));
-    assert.deepEqual(r, { q: 0, order: ['tNext', 'lt', 'clipB'], text: 0 });
+    assert.deepEqual(r, { q: 0, order: ['tNext', 'lt'], text: 0 });
     await g.close();
   });
 
