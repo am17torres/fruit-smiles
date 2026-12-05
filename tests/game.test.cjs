@@ -189,15 +189,14 @@ describe('power-up rewards', () => {
     await g.close();
   });
 
-  test('two rewards at once fly two icons and add two different power-ups', async () => {
+  test('two rewards at once fly two icons and add two', async () => {
     const g = await openGame();
     const watching = watchFlight(g);
-    await g.withRandom(0.8, () => window.__fs.setScore(1075)); // the same roll twice: once it gave Rainbow both times
+    await g.withRandom(0.8, () => window.__fs.setScore(1075)); // two rewards in one go
     const seen = await watching;
     assert.equal(seen.maxIcons, 2);
-    const pw = (await g.state()).pw, got = Object.keys(pw).filter(k => pw[k] > 0);
-    assert.equal(got.length, 2, `two different ones: ${JSON.stringify(pw)}`);
-    assert.ok(got.includes('wild'));
+    const pw = (await g.state()).pw;
+    assert.equal(Object.values(pw).reduce((a, b) => a + b, 0), 2, JSON.stringify(pw));
     await g.close();
   });
 
@@ -213,69 +212,66 @@ describe('power-up rewards', () => {
     document.querySelectorAll('.fly,.spark').forEach(e => e.remove());
     return out;
   }, n);
-  const KINDS = ['grow', 'magnet', 'pop', 'shake', 'swap', 'undo', 'wild'];
+  // the next reward, with Math.random giving the rolls listed
+  const rewardWithRolls = (g, rolls) => g.page.evaluate(rolls => {
+    const f = window.__fs, R = Math.random, q = [...rolls];
+    Math.random = () => q.length ? q.shift() : R();
+    try { const b = f.s.pw; f.setScore(f.s.nextPower); const a = f.s.pw; return Object.keys(a).find(k => a[k] > b[k]); } finally { Math.random = R; }
+  }, rolls);
+  const restart = async g => { await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); };
 
-  test('a game gets all seven power-ups before any of them comes twice, and never the same one twice in a row', async () => {
+  test('a power-up just given is a fifth as likely to come straight back, but still can', async () => {
     const g = await openGame();
-    for (let game = 0; game < 12; game++) {
-      if (game) { await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); }
-      const got = await nextRewards(g, 15);
-      // was: a game of 6 rewards had a repeat 95% of the time, and the same one twice in a row 56% of the time
-      assert.deepEqual([...got.slice(0, 7)].sort(), KINDS, `game ${game}, first seven: ${got.join(' ')}`);
-      assert.deepEqual([...got.slice(7, 14)].sort(), KINDS, `game ${game}, next seven: ${got.join(' ')}`);
-      assert.ok(got.every((k, i) => !i || got[i - 1] !== k), `game ${game}, none twice in a row: ${got.join(' ')}`);
+    assert.equal(await rewardWithRolls(g, [0]), 'pop', 'a roll of 0 gives the first, Pop');
+    // the next roll lands where Pop would be with even chances (the first seventh), but past Pop's shrunken share
+    assert.notEqual(await rewardWithRolls(g, [0.1]), 'pop');
+    await restart(g);
+    assert.equal(await rewardWithRolls(g, [0]), 'pop');
+    assert.equal(await rewardWithRolls(g, [0.02]), 'pop', 'inside its smaller share it can still repeat');
+    await g.close();
+  });
+
+  test('over many games: each power-up about 1 in 7, straight repeats rare, three of a kind uncommon', async () => {
+    const g = await openGame();
+    const games = [];
+    for (let game = 0; game < 300; game++) {
+      if (game) await g.page.evaluate(() => document.getElementById('oRestart').click());
+      games.push(await nextRewards(g, 8));
     }
+    const all = games.flat(), share = k => all.filter(x => x === k).length / all.length;
+    for (const k of ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild', 'undo']) assert.ok(share(k) > 0.11 && share(k) < 0.18, `${k}: ${(share(k) * 100).toFixed(1)}%`);
+    let pairs = 0, same = 0;
+    for (const s of games) for (let i = 1; i < s.length; i++) { pairs++; if (s[i] === s[i - 1]) same++; }
+    // with even chances a straight repeat is 1 in 7 (14%); a fifth of the weight makes it about 3%
+    assert.ok(same / pairs > 0.012 && same / pairs < 0.065, `straight repeats: ${(same / pairs * 100).toFixed(1)}%`);
+    const triple = games.map(s => s.slice(0, 6)).filter(s => s.some(k => s.filter(x => x === k).length >= 3)).length / games.length;
+    // was 29% of 6-reward games; now about 11%
+    assert.ok(triple < 0.2, `three of a kind in ${(triple * 100).toFixed(0)}% of 6-reward games`);
     await g.close();
   });
 
-  test('a fresh bag never starts with the power-up just given', async () => {
-    const g = await openGame();
-    // a roll of 0 empties the first bag in order, ending with Undo; then the roll that would pick the last slot, Undo, again
-    const first = await g.withRandom(0, () => { const f = window.__fs, out = []; for (let i = 0; i < 7; i++) { const b = f.s.pw; f.setScore(f.s.nextPower); const a = f.s.pw; out.push(Object.keys(a).find(k => a[k] > b[k])); } return out; });
-    assert.equal(first[6], 'undo', first.join(' '));
-    const next = await g.withRandom(0.99, () => { const f = window.__fs, b = f.s.pw; f.setScore(f.s.nextPower); const a = f.s.pw; return Object.keys(a).find(k => a[k] > b[k]); });
-    assert.notEqual(next, 'undo');
-    await g.close();
-  });
-
-  test('the order is still a surprise: games start with different power-ups', async () => {
-    const g = await openGame();
-    const firsts = new Set(), orders = new Set();
-    for (let game = 0; game < 12; game++) {
-      if (game) { await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); }
-      const got = await nextRewards(g, 7);
-      firsts.add(got[0]);
-      orders.add(got.join());
-    }
-    assert.ok(firsts.size >= 3, `first rewards: ${[...firsts]}`);
-    assert.ok(orders.size >= 10, `${orders.size} different orders in 12 games`);
-    await g.close();
-  });
-
-  test('a new game starts with a full bag of power-ups', async () => {
+  test('each game starts with no history', async () => {
     const g = await openGame();
     await nextRewards(g, 3);
-    assert.equal((await g.state()).bag.length, 4, 'four left in this game');
-    await g.page.tap('#pauseB');
-    await g.page.tap('#oRestart');
-    await nextRewards(g, 1);
-    assert.equal((await g.state()).bag.length, 6, 'the new game drew its first from a full bag');
+    assert.equal((await g.state()).recent.length, 3);
+    await restart(g);
+    assert.deepEqual((await g.state()).recent, []);
     await g.close();
   });
 
-  test('undoing the drop that earned a reward puts that reward back in the bag', async () => {
+  test('undoing the drop that earned a reward takes it out of the history too', async () => {
     const g = await openGame();
-    await nextRewards(g, 2);
+    await nextRewards(g, 1);
     await g.page.evaluate(() => { const f = window.__fs; f.give('undo'); f.clear(); f.setScore(f.s.nextPower - 1); });
     const s0 = await g.state();
     await g.tapWorld(60, 100); // the drop: what Undo goes back to
     await g.page.waitForTimeout(150);
     await g.page.evaluate(() => { const f = window.__fs; f.spawn(0, 300, f.JH - 15, 0); f.spawn(0, 316, f.JH - 15, 0); }); // a merge that earns the reward
-    await g.page.waitForFunction(n => window.__fs.s.bag.length === n - 1, s0.bag.length, { timeout: 3000 });
+    await g.page.waitForFunction(n => window.__fs.s.recent.length === n + 1, s0.recent.length, { timeout: 3000 });
     await g.page.tap('#pUndo');
     const s = await g.state();
     assert.equal(s.score, s0.score);
-    assert.deepEqual(s.bag, s0.bag, 'the reward went back in the bag');
+    assert.deepEqual(s.recent, s0.recent);
     await g.close();
   });
 
