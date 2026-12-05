@@ -660,7 +660,7 @@ describe('layout', () => {
     const box = e => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
     const f = window.__fs, RIM = 14.5, slots = [...document.querySelectorAll('#tray .pw:not([hidden]), #tray .slot')].map(box);
     return { menu: box('#pauseB'), next: box('#tNext'), ladder: box('#legend .lt'), cam: box('#clipB'), score: box('#tScore'), track: box('#meter'),
-      slots, jarL: f.toScreen(-RIM, 0).x, jarR: f.toScreen(f.JW + RIM, 0).x, W: innerWidth, sw: document.documentElement.scrollWidth };
+      slots, jarL: f.toScreen(-RIM, 0).x, jarR: f.toScreen(f.JW + RIM, 0).x, fill: f.toScreen(0, 0).y, W: innerWidth, sw: document.documentElement.scrollWidth };
   });
   const near = (a, b, at) => assert.ok(Math.abs(a - b) < 1.5, `${a} vs ${b}: ${at}`);
   const SIZES = [{}, { viewport: { width: 360, height: 640 } }, { viewport: { width: 390, height: 844 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }];
@@ -673,7 +673,8 @@ describe('layout', () => {
       const r = await grid(g), at = JSON.stringify(o);
       for (const k of ['next', 'ladder']) { near(r[k].l, r.menu.l, k + ' ' + at); near(r[k].w, r.menu.w, k + ' ' + at); }
       near(r.slots[0].l, r.menu.l, 'first slot ' + at); near(r.slots[0].w, r.menu.w, 'first slot ' + at);
-      assert.ok(r.next.b <= r.ladder.t, 'Next, then the ladder: ' + at);
+      near(r.ladder.t - r.next.b, 8, 'Next, then the ladder: ' + at);
+      near(r.ladder.t, r.fill, 'the ladder starts level with the jar\'s fill line: ' + at);
       await g.close();
     }
   });
