@@ -548,6 +548,15 @@ function seedBlenderDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDr
  noMerge=false;
  for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT=0;b.hit=0;b.sqT=-9}
  biggest=COCO;pw.blend=0;unlockBlender('Blender demo: tap the Blender!');hud()}
+// Mega Splash demo: a pumpkin with a watermelon resting on it, and a watermelon in your hand. Drop it on the other one:
+// they make a second pumpkin, which lands on the first, and two pumpkins burst in a MEGA SPLASH
+function seedMegaDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDrop=0;demo=true;
+ const settle=sec=>{for(let i=0;i<sec*240;i++)step(1/240)},hy=t=>T[t][1]*SY(t);
+ spawn(PUMP,JW/2,JH-hy(PUMP),0,0,0,0);settle(1);
+ spawn(WM,JW/2,JH-2*hy(PUMP)-hy(WM)-2,0,0,0,0);settle(1.5);
+ for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT=0;b.hit=0;b.sqT=-9}
+ held=WM;next=randTier();wildFrom=null;biggest=PUMP;drawNext();
+ say(JW/2,JH*.1,'Drop the watermelon!',26,'#fff',true);texts[texts.length-1].life=texts[texts.length-1].max=3;hud()}
 // Rewards are random, but a power-up given recently is less likely to come straight back: the one just given is a fifth
 // as likely as usual, the one before that half, the one before that 80%, then back to normal. Repeats still happen, less often.
 // Each game starts with no history.
@@ -923,11 +932,13 @@ optLabels();
 $('oFs').onclick=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}};
 document.addEventListener('fullscreenchange',()=>setTimeout(layout,60));
 
-function startDemo(){start();seedBlenderDemo()}
+// a demo by link: the game's address ending #blender-demo or #mega-demo
+const DEMOS={'#blender-demo':['Play Blender demo',seedBlenderDemo],'#mega-demo':['Play Mega Splash demo',seedMegaDemo]},playTxt=$('play').textContent;
+function startDemo(seed=seedBlenderDemo){start();seed()}
 let titleTaps=0,titleT=0;$('title').addEventListener('click',()=>{const n=performance.now();titleTaps=n-titleT<700?titleTaps+1:1;titleT=n;if(titleTaps>=5){titleTaps=0;startDemo()}});
-if(location.hash==='#blender-demo')$('play').textContent='Play Blender demo';
-$('play').onclick=()=>{if(location.hash==='#blender-demo')startDemo();else start()};
-addEventListener('hashchange',()=>{if(location.hash==='#blender-demo'&&playing&&!over&&!blend)seedBlenderDemo()});
+const demoLink=()=>DEMOS[location.hash],playLabel=()=>{$('play').textContent=demoLink()?demoLink()[0]:playTxt};playLabel();
+$('play').onclick=()=>{const d=demoLink();if(d)startDemo(d[1]);else start()};
+addEventListener('hashchange',()=>{playLabel();const d=demoLink();if(d&&playing&&!over&&!blend)d[1]()});
 // ---------- instant replay ----------
 // While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
 // pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
@@ -1126,7 +1137,7 @@ if(window.__FS_TEST__)window.__fs={
  get clip(){const f=clip.frames;return{events:clip.events.map(e=>({k:e.k,t:e.t,end:e.end,slot:e.slot})),ts:f.map(x=>x.t),n:f.length,span:f.length?f[f.length-1].t-f[0].t:0,last:f.length?f[f.length-1].t:0,open:clip.open,busy:clip.busy,cost:clip.grabs?clip.cost/clip.grabs:0,webp:canWebp,dl:clip.dl===undefined?'pending':clip.dl?'ok':'none',made:clip.made,W:CL_W,H:CL_H,overT:clip.overT}},
  clipBadgeBox:(k,slot)=>badgeBox({k,slot:slot||0}),clipIconsReady:()=>Object.fromEntries(Object.entries(clipIcons).map(([k,im])=>[k,im.complete&&im.naturalWidth>0])),
  clipCanvas:i=>{const f=clip.open?clip.shown:clip.frames;return f[i<0?f.length+i:i].c},
- toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),get demo(){return demo}};
+ toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),seedMega:()=>seedMegaDemo(),get demo(){return demo}};
 reset();layout();requestAnimationFrame(frame);
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);

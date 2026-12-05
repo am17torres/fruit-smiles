@@ -472,6 +472,44 @@ describe('blender demo', () => {
   });
 });
 
+describe('Mega Splash demo', () => {
+  test('the #mega-demo link sets up a pumpkin, a watermelon on it and one in your hand: drop it anywhere for a MEGA SPLASH', async () => {
+    for (const x of [30, 190, 350]) {
+      const g = await openGame({ start: false });
+      await g.page.evaluate(() => { location.hash = 'mega-demo'; });
+      await g.page.waitForFunction(() => document.getElementById('play').textContent === 'Play Mega Splash demo');
+      await g.page.tap('#play');
+      await g.page.waitForFunction(() => window.__fs.s.playing);
+      await g.page.waitForTimeout(1500);
+      let s = await g.state();
+      assert.deepEqual(s.tiers, [11, 10], 'a pumpkin, then a watermelon');
+      assert.equal(s.held, 10, 'holding a watermelon');
+      assert.equal(s.n, 2, 'nothing merges by itself');
+      assert.equal(s.over, false);
+      const p = await g.page.evaluate(x => window.__fs.toScreen(x, 300), x);
+      await g.page.touchscreen.tap(p.x, p.y);
+      await g.page.waitForFunction(() => window.__fs.s.n === 0, null, { timeout: 5000 });
+      s = await g.state();
+      assert.ok(s.score >= 1000, 'the splash is worth 1,000 (doubled by the combo): ' + s.score);
+      assert.equal(s.pw.blend, 2, 'a Blender for the watermelons, a bonus one for the splash');
+      assert.equal(s.best, 0, 'demo points do not count as a best');
+      assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_best')), null);
+      assert.deepEqual(g.errors, []);
+      await g.close();
+    }
+  });
+
+  test('without a demo link, Play is just Play', async () => {
+    const g = await openGame({ start: false });
+    assert.equal(await g.page.textContent('#play'), 'Play');
+    await g.page.evaluate(() => { location.hash = 'mega-demo'; });
+    await g.page.waitForFunction(() => document.getElementById('play').textContent !== 'Play');
+    await g.page.evaluate(() => { location.hash = ''; });
+    await g.page.waitForFunction(() => document.getElementById('play').textContent === 'Play');
+    await g.close();
+  });
+});
+
 describe('undo', () => {
   test('undo takes back the last drop', async () => {
     const g = await openGame();
