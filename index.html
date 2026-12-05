@@ -307,6 +307,8 @@ const T=[
  ['Pineapple',93.1,'#e9b52a','#a8740a',.94,1.06],
  ['Watermelon',106.4,'#2f9e44','#17652a',1.078,.928],
  ['Pumpkin',121.6,'#c9541c','#86300a',1.072,.94]];
+// every fruit is played and drawn at 95% of the size listed above
+const FRUIT_SIZE=.95;T.forEach(f=>f[1]*=FRUIT_SIZE);
 // two-lobed fruit: keep the lobes, and record the overall width and height the rest of the game sizes things by
 const LOBE=T.map(f=>Array.isArray(f[4])?f[4]:null);
 T.forEach((f,i)=>{const L=LOBE[i];if(L){f[4]=L[0]+L[1];f[5]=L[1]}});
@@ -330,7 +332,7 @@ let W=0,H=0,dpr=1,S=1,OX=0,OY=0;
 
 const rnd=(a,b)=>a+Math.random()*(b-a);
 function randTier(){const top=Math.max(2,Math.min(4,biggest-1));const w=[5,5,4,3,2].slice(0,top+1);let s=w.reduce((a,b)=>a+b),r=Math.random()*s;for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return i}return 0}
-const rad=t=>t<0?23.8:T[t][1];
+const rad=t=>T[t<0?STRAW:t][1];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
 const PW=[ // key, label, icon
