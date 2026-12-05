@@ -498,6 +498,8 @@ describe('Mega Splash demo', () => {
       assert.equal(s.pw.party, 1, 'and a Fruit Party for the splash');
       assert.equal(s.best, 0, 'demo points do not count as a best');
       assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_best')), null);
+      assert.deepEqual([s.stars, s.bestStars], [1, 0], 'the splash earns a star, but a demo star does not count either');
+      assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_record')), null);
       assert.deepEqual(g.errors, []);
       await g.close();
     }
@@ -609,6 +611,133 @@ describe('MEGA SPLASH', () => {
       return { first: [...tr.querySelectorAll('.pw')].find(x => !x.hidden).id, scroll: tr.scrollLeft, inView: b.left >= a.left - 1 && b.right <= a.right + 1 }; });
     assert.deepEqual(r, { first: 'partyB', scroll: 0, inView: true });
     await g.close();
+  });
+});
+
+describe('Mega splash stars', () => {
+  // a pumpkin lands on a pumpkin beside a little fruit: one Mega splash, then wait for its shockwave to pass
+  const splash = async g => {
+    const before = (await g.state()).stars;
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(2, 30, f.JH - 30, 0); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
+    await g.page.waitForFunction(() => window.__fs.s.shock, null, { timeout: 3000 });
+    await g.page.waitForFunction(() => !window.__fs.s.shock && !window.__fs.s.party, null, { timeout: 3000 });
+    return before;
+  };
+  const shown = g => g.page.evaluate(() => ({ cur: document.querySelectorAll('#curS svg').length, best: document.querySelectorAll('#bestS svg').length,
+    label: document.getElementById('bestL').textContent, number: document.getElementById('best').textContent }));
+  const record = g => g.page.evaluate(() => JSON.parse(localStorage.getItem('fs_record')));
+
+  test('every Mega splash earns a star beside the score, up to three; a fourth still pays', async () => {
+    const g = await openGame();
+    assert.equal((await shown(g)).cur, 0, 'no stars to start with');
+    for (let i = 1; i <= 4; i++) {
+      const s0 = await g.state();
+      await splash(g);
+      const s = await g.state();
+      assert.equal(s.stars, Math.min(i, 3), 'splash ' + i);
+      assert.equal((await shown(g)).cur, Math.min(i, 3));
+      assert.ok(s.score >= s0.score + 3000, 'splash ' + i + ' still pays its 3,000');
+    }
+    await g.page.waitForTimeout(1300); // the last star has landed
+    assert.equal(await g.page.evaluate(() => document.querySelectorAll('#curS svg.arr, .fstar').length), 0, 'no star left in flight or hidden');
+    await g.page.tap('#pauseB'); await g.page.tap('#oRestart');
+    assert.equal((await g.state()).stars, 0, 'a new game starts with none');
+    assert.equal((await shown(g)).cur, 0);
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('stars count before points: one star beats a bigger best with none, and the record keeps both', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => localStorage.setItem('fs_best', '20000')); // a best from before stars: points only
+    await g.reload(); await g.page.tap('#play');
+    assert.deepEqual(await shown(g), { cur: 0, best: 0, label: 'Best', number: '20,000' });
+    await splash(g);
+    const s = await g.state();
+    assert.ok(s.score < 20000);
+    assert.deepEqual([s.best, s.bestStars], [s.score, 1], 'fewer points, but a star: the new best');
+    assert.equal((await shown(g)).label, 'New best!');
+    assert.deepEqual(await record(g), { score: s.score, stars: 1 }, 'saved with its star');
+    await g.reload();
+    assert.deepEqual(await shown(g), { cur: 0, best: 1, label: 'Best', number: s.score.toLocaleString('en-US') }, 'and it comes back with its star');
+    await g.page.tap('#play');
+    await g.page.evaluate(() => window.__fs.setScore(50000));
+    assert.equal((await g.state()).best, s.score, 'more points without a star do not beat it');
+    assert.equal((await shown(g)).label, 'Best');
+    await g.close();
+  });
+
+  test('with the same stars, points break the tie', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => localStorage.setItem('fs_record', JSON.stringify({ score: 5000, stars: 1 })));
+    await g.reload(); await g.page.tap('#play');
+    await splash(g);
+    let s = await g.state();
+    assert.ok(s.score < 5000 && s.stars === 1);
+    assert.deepEqual([s.best, s.bestStars], [5000, 1], 'one star each and fewer points: not a new best');
+    await g.page.evaluate(() => window.__fs.setScore(6000));
+    s = await g.state();
+    assert.deepEqual([s.best, s.bestStars], [6000, 1], 'one star each and more points: the new best');
+    assert.deepEqual(await record(g), { score: 6000, stars: 1 });
+    await g.close();
+  });
+
+  test('a copy that missed the news never saves over a record with more stars', async () => {
+    const g = await openGame();
+    // another copy of the game saved a starred record while this one heard nothing
+    await g.page.evaluate(() => localStorage.setItem('fs_record', JSON.stringify({ score: 3036, stars: 1 })));
+    await g.page.evaluate(() => window.__fs.setScore(10000));
+    assert.deepEqual(await record(g), { score: 3036, stars: 1 }, 'the starred record is kept');
+    assert.deepEqual(await shown(g), { cur: 0, best: 1, label: 'Best', number: '3,036' }, 'and shown');
+    await g.close();
+  });
+
+  test('undo takes a star back along with the splash', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('undo'));
+    await g.tapWorld(190, 100); // the drop undo goes back to
+    await g.page.waitForTimeout(300);
+    await splash(g);
+    assert.equal((await g.state()).stars, 1);
+    await g.page.tap('#pUndo');
+    assert.equal((await g.state()).stars, 0);
+    assert.equal((await shown(g)).cur, 0);
+    await g.close();
+  });
+
+  test('game over shows the stars you earned, and the best with its stars', async () => {
+    const g = await openGame();
+    await splash(g); await splash(g);
+    await g.page.evaluate(() => window.__fs.gameOver());
+    await g.page.waitForSelector('#over', { state: 'visible' });
+    const r = await g.page.evaluate(() => { const f = document.getElementById('fStars');
+      return { hidden: f.hidden, got: f.querySelectorAll('svg:not(.no)').length, missed: f.querySelectorAll('svg.no').length, label: f.getAttribute('aria-label'), best: document.querySelectorAll('#fBestS svg').length }; });
+    assert.deepEqual(r, { hidden: false, got: 2, missed: 1, label: '2 of 3 stars', best: 2 });
+    await g.close();
+  });
+
+  test('a game without a star shows no stars at game over', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.gameOver());
+    await g.page.waitForSelector('#over', { state: 'visible' });
+    assert.equal(await g.page.evaluate(() => document.getElementById('fStars').hidden), true);
+    await g.close();
+  });
+
+  test('three stars on both sides still fit a narrow score box', async () => {
+    for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      const g = await openGame({ viewport });
+      await g.page.evaluate(() => localStorage.setItem('fs_record', JSON.stringify({ score: 45210, stars: 3 })));
+      await g.reload(); await g.page.tap('#play');
+      for (let i = 0; i < 3; i++) await splash(g);
+      await g.page.waitForTimeout(1300);
+      const r = await g.page.evaluate(() => { const box = document.getElementById('tScore'), cur = box.querySelector('.cur'), b = box.getBoundingClientRect();
+        const inside = [...box.querySelectorAll('.stars svg')].every(e => { const r = e.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; });
+        const apart = (() => { const a = document.getElementById('curS').getBoundingClientRect(), d = box.querySelector('.bst').getBoundingClientRect(); return a.right <= d.left; })();
+        return { fits: box.scrollWidth <= box.clientWidth && cur.scrollWidth <= cur.clientWidth + 0.5, inside, apart, n: box.querySelectorAll('.stars svg').length }; });
+      assert.deepEqual(r, { fits: true, inside: true, apart: true, n: 6 }, JSON.stringify(viewport));
+      await g.close();
+    }
   });
 });
 

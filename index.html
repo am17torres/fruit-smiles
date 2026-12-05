@@ -63,12 +63,22 @@ body{font-family:Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
 .tile b{font-size:22px;height:24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile.sm b{font-size:18px}.tile.xs b{font-size:15px}
 .sb{height:var(--sh,62px);min-width:0;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18);display:flex;align-items:center;justify-content:space-between;padding:0 14px;line-height:1}
-.sb small{display:block;font-size:12px;font-weight:600;color:#5d6b8c;letter-spacing:.02em}
+.sb small{display:block;font-size:12px;font-weight:600;color:#5d6b8c;letter-spacing:.02em;white-space:nowrap}
 .sb .cur{min-width:0}.sb .cur b{display:block;margin-top:3px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb.sm .cur b{font-size:22px}.sb.xs .cur b{font-size:18px}
 .sb .bst{flex:none;text-align:right;border-left:2px solid #e6eef3;padding-left:12px;margin-left:10px}
 .sb .bst b{display:block;margin-top:4px;font-size:16px;font-weight:700;color:#5d6b8c;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb .bst i{display:none}
+/* MEGA SPLASH stars: one per splash, three at most, beside the score they were earned with */
+.stars{display:inline-flex;gap:1px;margin-left:4px;vertical-align:-1px}.stars:empty{display:none}
+.stars svg{width:12px;height:12px;display:block}.stars svg.arr{visibility:hidden}.stars svg.got{animation:starIn .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes starIn{0%{transform:scale(2.2)}}
+.sb .bst.nb .stars{display:none}
+/* a narrow bar: the stars sit smaller, on a line of their own under their label */
+.sb.tight .cur .stars:not(:empty),.sb.tight .bst:not(.nb) .stars:not(:empty){display:flex;margin:2px 0 0;gap:0}.sb.tight .bst .stars{justify-content:flex-end}.sb.tight .stars svg{width:10px;height:10px}
+.row .stars svg{width:14px;height:14px}.mega .stars svg{width:16px;height:16px}
+.fst{display:flex;justify-content:center;gap:6px;margin:2px 0 10px}.fst svg{width:30px;height:30px}.fst svg.no{opacity:.22;filter:grayscale(1)}
+.fstar{position:fixed;width:22px;height:22px;z-index:30;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,214,60,.9))}.fstar svg{width:100%;height:100%;display:block}
 .sb .bst.nb small{color:#d98c00}.sb .bst.nb b{display:none}.sb .bst.nb i{display:block;margin:2px 0 0 auto;width:24px;height:20px}
 #tNext{flex:none;max-width:none;width:100%;height:var(--sh,62px);gap:2px}
 #nextC{width:var(--nf,30px);height:var(--nf,30px);display:block}
@@ -207,7 +217,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 
 <div class="top" id="top">
   <button class="ic" id="pauseB" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4.5 5.5h15M4.5 12h15M4.5 18.5h15"/></svg></button>
-  <div class="sb" id="tScore"><div class="cur"><small>Score</small><b id="score">0</b></div><div class="bst" id="tBest"><small id="bestL">Best</small><b id="best">0</b><i aria-hidden="true"><svg viewBox="0 0 24 20"><path d="M2 6l5 4 5-8 5 8 5-4-2 12H4z" fill="#ffc21a" stroke="#d98c00" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.8" fill="#fff"/></svg></i></div></div>
+  <div class="sb" id="tScore"><div class="cur"><small>Score<span class="stars" id="curS"></span></small><b id="score">0</b></div><div class="bst" id="tBest"><small><span id="bestL">Best</span><span class="stars" id="bestS"></span></small><b id="best">0</b><i aria-hidden="true"><svg viewBox="0 0 24 20"><path d="M2 6l5 4 5-8 5 8 5-4-2 12H4z" fill="#ffc21a" stroke="#d98c00" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.8" fill="#fff"/></svg></i></div></div>
   <button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button>
 </div>
 
@@ -279,7 +289,8 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
   <div class="card">
     <h1>Jar’s full!</h1>
     <div class="big" id="fScore">0</div>
-    <div class="row"><div>Best<b id="fBest">0</b></div><div>Biggest<b id="fBig">–</b></div><div>Top combo<b id="fCombo">0</b></div></div>
+    <div class="fst" id="fStars" role="img" hidden></div>
+    <div class="row"><div>Best<span class="stars" id="fBestS"></span><b id="fBest">0</b></div><div>Biggest<b id="fBig">–</b></div><div>Top combo<b id="fCombo">0</b></div></div>
     <canvas class="ladder" id="lad2"></canvas>
     <button class="opt" id="oClip" style="width:100%;margin-top:14px" hidden>Save replay</button>
     <button class="opt" id="oUndo" style="width:100%;margin-top:14px">Undo last drop</button>
@@ -323,8 +334,16 @@ const mix=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const
 const LIGHT=T.map(f=>mix(f[2],'#ffffff',.5));
 
 // ---------- state ----------
-let balls=[],parts=[],texts=[],score=0,best=+store.get('fs_best',0)||0,best0=best,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
+let balls=[],parts=[],texts=[],score=0,stars=0,best=0,bestStars=0,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
 let wildFrom=null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
+// The best game is the one with the most MEGA SPLASH stars; between games with as many stars, the most points.
+// It is saved as one record, so its stars and points always belong to the same game. A copy of the game from before
+// stars kept only its points (fs_best): those count as a game with no stars, and fs_best still holds the most points
+// any game made, for those copies to read.
+function beats(s1,p1,s2,p2){return s1>s2||(s1===s2&&p1>p2)}
+function readRecord(){let r={score:0,stars:0};const j=store.get('fs_record',null);if(j&&typeof j==='object')r={score:Math.max(0,+j.score||0),stars:Math.min(3,Math.max(0,+j.stars||0))};
+ const old=+store.get('fs_best',0)||0;return beats(0,old,r.stars,r.score)?{score:old,stars:0}:r}
+({score:best,stars:bestStars}=readRecord());let best0=best,bestStars0=bestStars;
 let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,recent=[],uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
 let pw={}, snap=null, blend=null, party=null, shock=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
 let W=0,H=0,dpr=1,S=1,OX=0,OY=0;
@@ -344,7 +363,7 @@ const PW=[ // key, label, icon
 const PNAME={pop:'Pop',grow:'Grow',swap:'Swap',magnet:'Magnet',shake:'Shake',wild:'Rainbow',undo:'Undo'};
 $('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join(''));
 
-function reset(){best0=best;wildFrom=null;balls=[];parts=[];texts=[];stageFree=0;score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0,party:0};snap=null;blend=null;party=null;shock=null;magnetT=0;hud();drawNext();setMode('')}
+function reset(){best0=best;bestStars0=bestStars;stars=0;wildFrom=null;balls=[];parts=[];texts=[];stageFree=0;score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0,party:0};snap=null;blend=null;party=null;shock=null;magnetT=0;hud();drawNext();setMode('')}
 
 // ---------- audio ----------
 let ac=null;
@@ -479,7 +498,7 @@ function spawn(t,x,y,vx,vy,r0,a){const b={id:uid++,t,x,y,vx:vx||0,vy:vy||0,w:0,R
 function setTier(b,t){b.t=t;b.R=rad(t);prep(b)}
 
 function drop(){if(over||!playing||cool>0||mode||blend||party||lastDrop===2)return;const r=rad(held),hx=r*SX(held);aimX=clamp(aimX,hx,JW-hx);
- snap={balls:balls.map(b=>({...b})),score,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom,recent:[...recent]};
+ snap={balls:balls.map(b=>({...b})),score,stars,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom,recent:[...recent]};
  spawn(held,aimX,-r*SY(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
  if(lastDrop===1){lastDrop=2;judgeT=time}}
 
@@ -507,9 +526,18 @@ const WAVE=900; // how fast the shockwave spreads, in jar units a second
 let lastShockPop=0;
 function megaSplash(x,y){burst(x,y,T[MAX][2],60,true);burst(x,y,'#ffd93b',40);shakeAmp=22;sBoom();sYay();
  parts.push({ring:1,x,y,r:30,R:760,c:'#ffd93b',life:.8,max:.8},{ring:1,x,y,r:10,R:620,c:'#fff',life:.65,max:.65});
- announce('MEGA SPLASH!',44,'#ffd93b',{hold:2,now:true});
+ announce('MEGA SPLASH!',44,'#ffd93b',{hold:2,now:true});if(stars<3){stars++;hud();flyStar(x,y)}
  let end=time+.1;for(const o of balls){if(o.dead||o.doom)continue;o.doom=time+.12+Math.hypot(o.x-x,o.y-y)/WAVE;o.mood='worry';o.moodT=o.doom;end=Math.max(end,o.doom)}
  shock=shock||{pts:0,n:0,end};shock.n++;shock.end=Math.max(shock.end,end)}
+// the star flies from the splash up to its place beside the score, and pops in there with a chime
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 2.4l2.95 6.2 6.75.8-5 4.6 1.35 6.7L12 17.3l-6.05 3.4 1.35-6.7-5-4.6 6.75-.8z" fill="#ffc83d" stroke="#c98200" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+function flyStar(wx,wy){const slot=$('curS').children[stars-1];if(!slot)return;slot.classList.add('arr');
+ const land=()=>{slot.classList.remove('arr','got');void slot.getBoundingClientRect();slot.classList.add('got');tone(1568,.18,'sine',.12,1.3);tone(2093,.3,'triangle',.07,1.2)};
+ if(reduceMotion){land();return}
+ const ax=OX+wx*S,ay=OY+wy*S,b=slot.getBoundingClientRect(),dx=b.left+b.width/2-ax,dy=b.top+b.height/2-ay,el=document.createElement('div');
+ el.className='fstar';el.innerHTML=STAR;el.style.left=ax+'px';el.style.top=ay+'px';document.body.appendChild(el);
+ el.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{transform:`translate(calc(-50% + ${dx*.12}px),calc(-50% + ${dy*.12-50}px)) scale(3.2) rotate(140deg)`,opacity:1,offset:.32},
+  {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.6) rotate(360deg)`,opacity:1}],{duration:1150,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>{el.remove();land()}}
 function shockTick(){let popped=false;
  for(const o of balls){if(!o.doom||o.dead||time<o.doom)continue;o.dead=true;popped=true;const v=o.t<0?10:(o.t+1)*(o.t+2)*3;shock.pts+=v;score+=v;
   const c=o.t<0?'#fff':T[o.t][2];burst(o.x,o.y,c,10+Math.max(0,o.t)*2);ring(o.x,o.y,o.r,'#fff');if(time-lastShockPop>.045){lastShockPop=time;sPop(Math.max(0,o.t),3)}}
@@ -703,7 +731,7 @@ function drawSmoothie(g){const B=blend;if(!B)return;
 // ---------- undo ----------
 function undo(){audio();if(!snap||!pw.undo||blend||party||!playing||paused)return;const u=pw.undo-1,sn=snap;snap=null;
  balls=sn.balls.map(b=>({...b,P:null,hit:0,sqT:time,sqK:.12,sqA:-Math.PI/2,mood:'happy',moodT:time+.7}));balls.forEach(prep);
- ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);recent=[...(sn.recent||[])];wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];stageFree=0;shock=null;dangerT=0;lastDrop=0;cool=.25;magnetT=0;
+ ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);stars=sn.stars||0;recent=[...(sn.recent||[])];wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];stageFree=0;shock=null;dangerT=0;lastDrop=0;cool=.25;magnetT=0;
  clipPower('undo');say(JW/2,JH*.4,'Undo!',36,'#ffe14a',true);tone(900,.35,'sine',.15,.35);tone(1300,.25,'triangle',.06,.4);
  if(over){over=false;$('over').hidden=true;musicSync()}
  setMode('');drawNext();hud()}
@@ -931,11 +959,12 @@ function fly(k){const btn=$(k==='undo'?'pUndo':'p_'+k),svg=btn.querySelector('sv
  [10,8,6,5,4].forEach((sz,i)=>{const sp=document.createElement('div');sp.className='spark';sp.style.cssText=`left:${x0}px;top:${y0}px;width:${sz}px;height:${sz}px`;document.body.appendChild(sp);
   sp.animate(kf.map(f=>({...f,opacity:.9-i*.12})),{duration:480,delay:35+i*35,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>sp.remove()});
  const el=mk('fly');el.animate(kf,{duration:480,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>{el.remove();land()}}
-function hud(){meter();if(score>best&&!demo)saveBest();const st=score.toLocaleString(),L=st.length;$('score').textContent=st;$('best').textContent=best.toLocaleString();
- // past the best you came in with: the crown says so, rather than a second copy of the same number
- const nb=!demo&&score>0&&score>best0;$('tBest').classList.toggle('nb',nb);$('bestL').textContent=nb?'New best!':'Best';
- // the score steps down a size only when the numbers would not otherwise fit the box
- const sb=$('tScore'),cur=sb.firstElementChild,over=()=>sb.scrollWidth>sb.clientWidth||cur.scrollWidth>cur.clientWidth;sb.classList.remove('sm','xs');for(const c of['sm','xs'])if(over())sb.classList.add(c);
+function hud(){meter();if(!demo&&beats(stars,score,bestStars,best))saveBest();const st=score.toLocaleString(),L=st.length;$('score').textContent=st;$('best').textContent=best.toLocaleString();
+ starRow($('curS'),stars);starRow($('bestS'),bestStars);
+ // past the best you came in with, and still the record (another copy may have saved a better one): the crown says so, rather than a second copy of the same number
+ const nb=!demo&&score>0&&beats(stars,score,bestStars0,best0)&&score===best&&stars===bestStars;$('tBest').classList.toggle('nb',nb);$('bestL').textContent=nb?'New best!':'Best';
+ // only when the box would not otherwise fit: first the stars move under their labels, then the score steps down a size
+ const sb=$('tScore'),cur=sb.firstElementChild,over=()=>sb.scrollWidth>sb.clientWidth||cur.scrollWidth>cur.clientWidth;sb.classList.remove('tight','sm','xs');for(const c of['tight','sm','xs'])if(over())sb.classList.add(c);
  const show=(b,n,on)=>{const was=b.hidden;b.hidden=!(n>0||on);b.querySelector('b').textContent=Math.max(0,n-(pending[b.dataset.k]||0));b.classList.toggle('incoming',n>0&&n<=(pending[b.dataset.k]||0)&&!on);return was!==b.hidden};
  // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
  const tr=$('tray'),at0=tr.scrollLeft<4;let moved=false;
@@ -945,8 +974,12 @@ function hud(){meter();if(score>best&&!demo)saveBest();const st=score.toLocaleSt
  const pb=$('partyB'),hadP=!pb.hidden;moved=show(pb,pw.party,!!party)||moved;pb.disabled=!pw.party&&!party;pb.classList.toggle('on',!!party);pb.querySelector('b').style.visibility=pw.party?'':'hidden';
  if(moved){trayFit();if(at0){tr.scrollLeft=0;trayFit()}}if((!had&&!bb.hidden)||(!hadP&&!pb.hidden))tr.scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'})}
 // the best is the highest score in this browser, whichever copy of the game made it: read what is stored before writing over it
-function saveBest(){best=Math.max(best,score,+store.get('fs_best',0)||0);store.set('fs_best',best)}
-addEventListener('storage',e=>{if(e.key!=='fs_best')return;const v=+store.get('fs_best',0)||0;if(v>best){best=v;hud()}});
+// stars beside a label: redrawn only when the count changes, so a star still arriving keeps its place
+function starRow(el,n){if(el.childElementCount===n)return;el.innerHTML=STAR.repeat(n);
+ if(n){el.setAttribute('role','img');el.setAttribute('aria-label',n+(n>1?' stars':' star'))}else{el.removeAttribute('role');el.removeAttribute('aria-label')}}
+function saveBest(){let rec=readRecord();if(beats(bestStars,best,rec.stars,rec.score))rec={score:best,stars:bestStars};if(beats(stars,score,rec.stars,rec.score))rec={score,stars};
+ best=rec.score;bestStars=rec.stars;store.set('fs_record',rec);store.set('fs_best',Math.max(+store.get('fs_best',0)||0,best))}
+addEventListener('storage',e=>{if(e.key!=='fs_best'&&e.key!=='fs_record')return;const r=readRecord();if(beats(r.stars,r.score,bestStars,best)){best=r.score;bestStars=r.stars;hud()}});
 function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,64,64);g.translate(32,34);fruit(g,next,26/Math.max(SX(next),SY(next)),'normal',false,0,0)}
 function ladder(c){const w=c.clientWidth||320,h=c.clientHeight||70,r2=window.devicePixelRatio||1;c.width=w*r2;c.height=h*r2;const g=c.getContext('2d');g.scale(r2,r2);
  const hw=i=>T[i][1]*SX(i),tot=T.reduce((a,f,i)=>a+hw(i)*2,0),sc=Math.min((w-12)/tot*1.4,(h-16)/(T[MAX][1]*SY(MAX)*2.25));
@@ -965,7 +998,7 @@ function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=
 // a list that scrolls fades out at the bottom while there is more below
 function listFade(gl){gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',gl.scrollTop+gl.clientHeight<gl.scrollHeight-4);gl.onscroll()}
 function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
-  $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash!</span>`)+`</div>`).join('')}
+  $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`)+`</div>`).join('')}
  $('pause').hidden=true;$('guide').hidden=false;listFade($('gList'))}
 function closeGuide(){$('guide').hidden=true;$('pause').hidden=false}
 // the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
@@ -986,7 +1019,8 @@ function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow
 function setPause(p){if(p&&(!playing||over||!$('guide').hidden||!$('powers').hidden||clip.open))return;paused=p;pressing=false;$('pause').hidden=!p;if(p){setMode('');optLabels();audioStat()}musicSync()}
 function optLabels(){$('oMus').textContent='Music '+(musicOn?'on':'off');$('oMus').classList.toggle('off',!musicOn);$('oSfx').textContent='Sounds '+(muted?'off':'on');$('oSfx').classList.toggle('off',muted);
  $('oFs').style.display=fsOK?'':'none'}
-function gameOver(){over=true;clip.overT=time;dangerT=0;lastDrop=0;sBoom();hud();musicSync();$('fScore').textContent=score.toLocaleString();$('fBest').textContent=best.toLocaleString();$('fBig').textContent=biggest>=0?T[biggest][0]:'–';$('fCombo').textContent='×'+topCombo;const ou=$('oUndo');ou.hidden=!(snap&&pw.undo);ou.textContent='Undo last drop ('+pw.undo+' left)';
+function gameOver(){over=true;clip.overT=time;dangerT=0;lastDrop=0;sBoom();hud();musicSync();$('fScore').textContent=score.toLocaleString();$('fBest').textContent=best.toLocaleString();starRow($('fBestS'),bestStars);
+ const fs=$('fStars');fs.hidden=!stars;fs.innerHTML=[0,1,2].map(i=>i<stars?STAR:STAR.replace('<svg','<svg class="no"')).join('');fs.setAttribute('aria-label',stars+' of 3 stars');$('fBig').textContent=biggest>=0?T[biggest][0]:'–';$('fCombo').textContent='×'+topCombo;const ou=$('oUndo');ou.hidden=!(snap&&pw.undo);ou.textContent='Undo last drop ('+pw.undo+' left)';
  setTimeout(()=>{$('over').hidden=false;ladder($('lad2'))},900)}
 function start(){audio();demo=false;reset();clipClear();playing=true;paused=false;$('start').hidden=true;$('over').hidden=true;$('pause').hidden=true;layout();musicSync()}
 
@@ -1228,7 +1262,7 @@ $('clipGif').onclick=()=>clipSave('gif');$('clipWebp').onclick=()=>clipSave('web
 clipUI();
 
 if(window.__FS_TEST__)window.__fs={
- get s(){return{score,best,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
+ get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
