@@ -315,7 +315,7 @@ const LIGHT=T.map(f=>mix(f[2],'#ffffff',.5));
 // ---------- state ----------
 let balls=[],parts=[],texts=[],score=0,best=+store.get('fs_best',0)||0,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
 let wildFrom=null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
-let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
+let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,bag=[],lastGot='',uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
 let pw={}, snap=null, blend=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
 let W=0,H=0,dpr=1,S=1,OX=0,OY=0;
 
@@ -334,7 +334,7 @@ const PW=[ // key, label, icon
 const PNAME={pop:'Pop',grow:'Grow',swap:'Swap',magnet:'Magnet',shake:'Shake',wild:'Rainbow',undo:'Undo'};
 $('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join(''));
 
-function reset(){wildFrom=null;balls=[];parts=[];texts=[];score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0};snap=null;blend=null;magnetT=0;hud();drawNext();setMode('')}
+function reset(){wildFrom=null;balls=[];parts=[];texts=[];score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;bag=[];lastGot='';pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0};snap=null;blend=null;magnetT=0;hud();drawNext();setMode('')}
 
 // ---------- audio ----------
 let ac=null;
@@ -448,7 +448,7 @@ function spawn(t,x,y,vx,vy,r0,a){const b={id:uid++,t,x,y,vx:vx||0,vy:vy||0,w:0,R
 function setTier(b,t){b.t=t;b.R=rad(t);prep(b)}
 
 function drop(){if(over||!playing||cool>0||mode||blend||lastDrop===2)return;const r=rad(held),hx=r*SX(held);aimX=clamp(aimX,hx,JW-hx);
- snap={balls:balls.map(b=>({...b})),score,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom};
+ snap={balls:balls.map(b=>({...b})),score,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom,bag:[...bag],lastGot};
  spawn(held,aimX,-r*SY(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
  if(lastDrop===1){lastDrop=2;judgeT=time}}
 
@@ -524,8 +524,10 @@ function seedBlenderDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDr
  noMerge=false;
  for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT=0;b.hit=0;b.sqT=-9}
  biggest=COCO;pw.blend=0;unlockBlender('Blender demo: tap the Blender!');hud()}
+// rewards are drawn from a bag that holds each power-up once, so a game gets all seven before any of them twice,
+// and a fresh bag never starts with the one just given. A new game starts a full bag
 function checkPowers(){const got=[];
- while(score>=nextPower){powerFrom=nextPower;nextPower+=Math.round(nextPower*.45+350);const ks=Object.keys(PNAME),k=ks[Math.floor(Math.random()*ks.length)];pw[k]++;say(JW/2,JH*.5,'Bonus: +1 '+PNAME[k],24,'#fff',true);got.push(k)}
+ while(score>=nextPower){powerFrom=nextPower;nextPower+=Math.round(nextPower*.45+350);if(!bag.length)bag=Object.keys(PNAME);const from=bag.length>1?bag.filter(x=>x!==lastGot):bag,k=from[Math.floor(Math.random()*from.length)];bag.splice(bag.indexOf(k),1);lastGot=k;pw[k]++;say(JW/2,JH*.5,'Bonus: +1 '+PNAME[k],24,'#fff',true);got.push(k)}
  if(got.length)meterAward(got)}
 // ---------- blender: a 3D whirlpool seen from the side ----------
 const SW=3.2,HOLD=3.8,DRAIN=5.4,CX=JW/2;
@@ -582,7 +584,7 @@ function drawSmoothie(g){const B=blend;if(!B)return;
 // ---------- undo ----------
 function undo(){audio();if(!snap||!pw.undo||blend||!playing||paused)return;const u=pw.undo-1,sn=snap;snap=null;
  balls=sn.balls.map(b=>({...b,P:null,hit:0,sqT:time,sqK:.12,sqA:-Math.PI/2,mood:'happy',moodT:time+.7}));balls.forEach(prep);
- ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];dangerT=0;lastDrop=0;cool=.25;magnetT=0;
+ ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);bag=[...(sn.bag||[])];lastGot=sn.lastGot||'';wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];dangerT=0;lastDrop=0;cool=.25;magnetT=0;
  clipPower('undo');say(JW/2,JH*.4,'Undo!',36,'#ffe14a',true);tone(900,.35,'sine',.15,.35);tone(1300,.25,'triangle',.06,.4);
  if(over){over=false;$('over').hidden=true;musicSync()}
  setMode('');drawNext();hud()}
@@ -1079,7 +1081,7 @@ $('clipGif').onclick=()=>clipSave('gif');$('clipWebp').onclick=()=>clipSave('web
 clipUI();
 
 if(window.__FS_TEST__)window.__fs={
- get s(){return{score,best,pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
+ get s(){return{score,best,bag:[...bag],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
