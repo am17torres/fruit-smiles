@@ -7,6 +7,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Fruit Smiles</title>
+<meta name="description" content="A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.">
+<!-- how a shared link looks: the picture is og.png, made from the game by tools/og-image.cjs -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fruit Smiles">
+<meta property="og:title" content="Fruit Smiles">
+<meta property="og:description" content="A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.">
+<meta property="og:url" content="https://am17torres.github.io/fruit-smiles/">
+<meta property="og:image" content="https://am17torres.github.io/fruit-smiles/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fruit Smiles: a jar of smiling fruit on a picnic cloth, beside the game's start card">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fruit Smiles">
+<meta name="twitter:description" content="A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.">
+<meta name="twitter:image" content="https://am17torres.github.io/fruit-smiles/og.png">
+<link rel="artifact-thumbnail" href="og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -299,7 +316,7 @@ const LIGHT=T.map(f=>mix(f[2],'#ffffff',.5));
 let balls=[],parts=[],texts=[],score=0,best=+store.get('fs_best',0)||0,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
 let wildFrom=null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
 let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
-let pw={}, snap=null, blend=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',true), paused=false, lastBonk=0;
+let pw={}, snap=null, blend=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
 let W=0,H=0,dpr=1,S=1,OX=0,OY=0;
 
 const rnd=(a,b)=>a+Math.random()*(b-a);

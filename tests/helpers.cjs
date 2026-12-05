@@ -42,8 +42,9 @@ async function closeBrowser() {
 // downloads: 'ok', 'decline' or 'none' gives the page a stand-in for the platform's downloads capability;
 // (left out, the page is a plain web page of its own, as on GitHub Pages);
 // share: 'ok', 'cancel' or 'needsTap' gives the page a phone's share sheet (see shareSide);
+// music: true or false saves that music choice before the first load (left out, the game's own default: off);
 // colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
-async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, colorScheme, noWebp } = {}) {
+async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, music, colorScheme, noWebp } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
@@ -79,6 +80,9 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       return Math.sqrt(s / d.length);
     };
   });
+  if (music !== undefined) await context.addInitScript(m => {
+    try { if (!localStorage.getItem('__fs_music_set')) { localStorage.setItem('fs_music', JSON.stringify(m)); localStorage.setItem('__fs_music_set', '1'); } } catch (e) {}
+  }, music);
   if (downloads) await context.addInitScript(downloadsSide, downloads);
   if (share) await context.addInitScript(shareSide, share);
   if (noWebp) await context.addInitScript(() => {

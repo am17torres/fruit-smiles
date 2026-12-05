@@ -33,8 +33,35 @@ async function mergeTwoWatermelons(g) {
 }
 
 describe('audio', () => {
-  test('pressing Play starts music you can hear', async () => {
+  test('a fresh load starts with music off, and sound effects still play', async () => {
     const g = await openGame();
+    let s = await g.state();
+    assert.equal(s.musicOn, false);
+    assert.equal(s.musOn, false);
+    await g.page.waitForTimeout(700);
+    assert.ok(await g.peakLevel(400) < SILENT, 'no music');
+    await g.tapWorld(190, 200);
+    assert.ok(await g.peakLevel(500) > AUDIBLE, 'the drop should make a sound');
+    await g.page.tap('#pauseB');
+    assert.equal(await g.page.textContent('#oMus'), 'Music off');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('turning music on plays it, and it is still on next time', async () => {
+    const g = await openGame();
+    await toggleInPauseMenu(g, ['#oMus']);
+    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
+    await g.reload();
+    await g.page.tap('#play');
+    await g.page.waitForFunction(() => window.__fs.s.playing);
+    assert.equal((await g.state()).musicOn, true, 'remembered');
+    assert.ok(await g.peakLevel() > AUDIBLE, 'and playing');
+    await g.close();
+  });
+
+  test('with music on, pressing Play starts music you can hear', async () => {
+    const g = await openGame({ music: true });
     const s = await g.state();
     assert.equal(s.acState, 'running');
     assert.equal(s.musOn, true);
@@ -43,8 +70,8 @@ describe('audio', () => {
     await g.close();
   });
 
-  test('sound effects play when music is off', async () => {
-    const g = await openGame();
+  test('sound effects play when music is turned off', async () => {
+    const g = await openGame({ music: true });
     await toggleInPauseMenu(g, ['#oMus']);
     await g.page.waitForTimeout(700);
     assert.ok(await g.peakLevel(300) < SILENT, 'music should be silent');
@@ -54,7 +81,7 @@ describe('audio', () => {
   });
 
   test('turning off music and sounds gives silence', async () => {
-    const g = await openGame();
+    const g = await openGame({ music: true });
     await toggleInPauseMenu(g, ['#oMus', '#oSfx']);
     await g.page.waitForTimeout(700);
     await g.tapWorld(190, 200);
@@ -63,7 +90,7 @@ describe('audio', () => {
   });
 
   test('sound wakes up after the phone interrupts it', async () => {
-    const g = await openGame();
+    const g = await openGame({ music: true });
     // what iPhone Safari does on an app switch or lock screen: the context goes to the
     // iOS-only 'interrupted' state (not 'suspended'), and stays there until resumed
     await g.page.evaluate(async () => {
@@ -81,7 +108,7 @@ describe('audio', () => {
   });
 
   test('pause stops the music and resume brings it back', async () => {
-    const g = await openGame();
+    const g = await openGame({ music: true });
     await g.page.tap('#pauseB');
     await g.page.waitForTimeout(600);
     assert.ok(await g.peakLevel(300) < SILENT);
