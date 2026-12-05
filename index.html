@@ -53,14 +53,25 @@ body{font-family:Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
 .cloth{position:absolute;left:-30%;right:-30%;top:calc(var(--fy) - 16px);bottom:0;perspective:420px}
 .cloth>div{position:absolute;inset:0 0 -80% 0;transform-origin:top;transform:rotateX(52deg);background:repeating-linear-gradient(90deg,var(--check) 0 34px,transparent 34px 68px),repeating-linear-gradient(0deg,var(--check) 0 34px,transparent 34px 68px),var(--cloth);box-shadow:0 -6px 0 rgba(0,0,0,.08)}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.top,.bar{position:fixed;left:0;right:0;display:flex;align-items:center;gap:10px;pointer-events:none;padding-left:calc(env(safe-area-inset-left) + 14px);padding-right:calc(env(safe-area-inset-right) + 14px)}
-.top{top:0;padding-top:calc(env(safe-area-inset-top) + 10px);justify-content:space-between}
-.bar{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 12px);justify-content:center}
+.top,.bar{position:fixed;left:var(--gx,12px);width:var(--gw,calc(100% - 24px));pointer-events:none}
+/* the top bar: the menu over column 1, then the score across columns 2-5 */
+.top{top:calc(env(safe-area-inset-top) + 10px);display:grid;grid-template-columns:var(--gc,64px) 1fr;gap:8px}
+/* the bottom: the track to the next reward, then the power-ups, one per column */
+.bar{bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column}
 .tile{flex:1 1 0;max-width:118px;height:54px;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1}
 .tile small{font-size:12px;font-weight:600;color:#5d6b8c;letter-spacing:.02em}
 .tile b{font-size:22px;height:24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile.sm b{font-size:18px}.tile.xs b{font-size:15px}
-#nextC{width:26px;height:26px;display:block}
+.sb{height:54px;min-width:0;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18);display:flex;align-items:center;justify-content:space-between;padding:0 14px;line-height:1}
+.sb small{display:block;font-size:12px;font-weight:600;color:#5d6b8c;letter-spacing:.02em}
+.sb .cur{min-width:0}.sb .cur b{display:block;margin-top:3px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sb.sm .cur b{font-size:22px}.sb.xs .cur b{font-size:18px}
+.sb .bst{flex:none;text-align:right;border-left:2px solid #e6eef3;padding-left:12px;margin-left:10px}
+.sb .bst b{display:block;margin-top:4px;font-size:16px;font-weight:700;color:#5d6b8c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sb .bst i{display:none}
+.sb .bst.nb small{color:#d98c00}.sb .bst.nb b{display:none}.sb .bst.nb i{display:block;margin:2px 0 0 auto;width:24px;height:20px}
+#tNext{flex:none;max-width:none;width:100%;height:var(--nh,62px);gap:2px}
+#nextC{width:var(--nf,30px);height:var(--nf,30px);display:block}
 button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pw,.ic{pointer-events:auto;position:relative;border:0;background:#fff;color:var(--ink);border-radius:20px;height:58px;min-width:58px;padding:6px 10px 4px;display:grid;place-items:center;box-shadow:0 5px 0 rgba(0,40,60,.2);transition:transform .12s}
 .pw span{font-size:13px;font-weight:600;line-height:1}
@@ -71,7 +82,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pw.on{background:var(--coral);color:#fff;animation:wob .5s infinite alternate}
 .pw.on .red{stroke:#fff} /* a lit button is red itself: the rainbow's red band turns white so it still shows */
 .ic{height:44px;min-width:44px;border-radius:15px;padding:0}
-#pauseB{flex:none;width:54px;height:54px;border-radius:18px}
+#pauseB{width:auto;height:54px;border-radius:18px}
 .ic svg{width:22px;height:22px}
 .gap{flex:1;max-width:30px}
 button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
@@ -97,23 +108,21 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
 .ic.off{opacity:.55}
 .tip{margin:0!important;font-size:14px!important;color:#5d6b8c}.tip[hidden]{display:none}
-#meter{position:fixed;left:var(--mx,-99px);top:var(--mt,0);height:var(--mh,0);width:34px;display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;z-index:2}
-.mb{width:34px;height:34px;flex:none;border-radius:12px;background:#fff;display:grid;place-items:center;color:var(--ink);box-shadow:0 4px 0 rgba(0,40,60,.2);transition:background .2s}
+#meter{position:relative;height:18px;flex:none;pointer-events:none;z-index:2}
+.mt{position:absolute;left:0;right:12px;top:0;bottom:0;border-radius:9px;background:rgba(255,255,255,.55);border:2px solid #fff;overflow:hidden;box-shadow:0 0 0 2px rgba(29,43,79,.18);transition:box-shadow .2s}
+.mf{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ff9a26,#ffd23a);border-radius:0 7px 7px 0;transition:width .5s cubic-bezier(.3,1.4,.5,1)}
+#mText{position:absolute;left:10px;right:40px;top:0;line-height:14px;font-size:11px;font-weight:700;color:#5b4300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb{position:absolute;right:-2px;top:50%;margin-top:-16px;width:32px;height:32px;border-radius:11px;background:#fff;display:grid;place-items:center;color:var(--ink);box-shadow:0 3px 0 rgba(0,40,60,.2);transition:background .2s}
 .mb svg{width:22px;height:22px}
-.mt{position:relative;flex:1;width:20px;border-radius:12px;background:rgba(255,255,255,.4);border:3px solid #fff;overflow:hidden;box-shadow:0 0 0 2px rgba(29,43,79,.22);transition:box-shadow .2s}
-.mf{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#ff4d6d,#ff9a26 55%,#ffe14a);border-radius:6px 6px 0 0;transition:height .5s cubic-bezier(.3,1.4,.5,1)}
-.mf::after{content:"";position:absolute;left:2px;top:5px;bottom:5px;width:3px;border-radius:2px;background:rgba(255,255,255,.65)}
-.mk{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 calc(25% - 2px),rgba(255,255,255,.75) calc(25% - 2px) 25%)}
 #meter.near .mb{animation:wob .45s infinite alternate}
-#meter.full .mt{box-shadow:0 0 0 2px #fff,0 0 22px 6px #ffe14a}
+#meter.full .mt{box-shadow:0 0 0 2px #fff,0 0 18px 5px #ffe14a}
 .mb.got{background:#ffe14a;animation:got .6s}
 .tray{position:relative}
 .fly{position:fixed;z-index:4;width:42px;height:42px;border-radius:14px;background:#fff;display:grid;place-items:center;color:var(--ink);pointer-events:none;box-shadow:0 0 0 3px #ffe14a,0 0 20px 4px rgba(255,225,74,.9)}
 .fly svg{width:26px;height:26px}
 .spark{position:fixed;z-index:4;border-radius:50%;pointer-events:none;background:#fff6b0;box-shadow:0 0 8px 2px rgba(255,225,74,.9)}
-.top{justify-content:center;gap:8px}
-#legend{position:fixed;left:var(--lx,-99px);top:var(--mt,0);height:var(--mh,0);width:34px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:2;pointer-events:none}
-.lt{position:relative;flex:1;width:34px;border-radius:17px;background:rgba(255,255,255,.4);border:3px solid #fff;box-shadow:0 0 0 2px rgba(29,43,79,.22);overflow:hidden}
+#legend{position:fixed;left:var(--gx,-99px);top:var(--ct,0);height:var(--ch,0);width:var(--gc,34px);display:flex;flex-direction:column;align-items:stretch;gap:8px;z-index:2;pointer-events:none}
+.lt{position:relative;flex:1;min-height:0;border-radius:18px;background:rgba(255,255,255,.4);border:3px solid #fff;box-shadow:0 0 0 2px rgba(29,43,79,.22);overflow:hidden}
 #legC{position:absolute;inset:0;width:100%;height:100%}
 .gcard h1{font-size:34px}.gcard p{text-wrap:balance}
 .glist{display:grid;gap:2px;max-height:min(54vh,470px);overflow:auto;margin:10px -6px 0;padding:0 4px;text-align:left;touch-action:pan-y}
@@ -132,27 +141,26 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .pi.bl{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ff4d6d,#ffd93b,#4fd067,#4cc9f0,#a77bff,#ff4d6d) border-box;box-shadow:none}
 .pi.bl svg{width:26px;height:26px}
 .pi.sec{color:#a77bff;background:#f4efff;box-shadow:0 0 0 2px #e4daff}
-.bar{gap:8px;justify-content:center;align-items:flex-start}
 .pw{grid-template-rows:28px auto;align-content:center;row-gap:2px}.pw svg{display:block}
-.tray{pointer-events:auto;flex:0 1 auto;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 30px 8px 10px;scroll-padding-left:10px;touch-action:pan-x;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 8px,#000 calc(100% - 26px),transparent)}
+.tray{pointer-events:auto;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -10px;padding:10px 10px 4px;scroll-padding-left:10px;touch-action:pan-x;scrollbar-width:none}
+/* scrolled: fade whatever peeks in at an edge, so only whole buttons read as there */
+.tray.more{--mr:34px}.tray.back{--ml:10px}
+.tray.more,.tray.back{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--ml,0px),#000 calc(100% - var(--mr,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--ml,0px),#000 calc(100% - var(--mr,0px)),transparent)}
 .tray::-webkit-scrollbar{display:none}
-.tray.fit{padding-right:10px;-webkit-mask-image:none;mask-image:none}
-.tray .pw{flex:none;scroll-snap-align:start;width:62px}
+.tray .pw{flex:none;scroll-snap-align:start;width:var(--gc,62px);min-width:0;height:var(--sh,62px);padding:6px 2px 4px}
+.tray .pw[hidden]{display:none}
+.tray .pw.incoming{opacity:.45}
+.slot{flex:none;width:var(--gc,62px);height:var(--sh,62px);border-radius:20px;border:2px dashed rgba(255,255,255,.75);background:rgba(255,255,255,.18);box-sizing:border-box}
+.tray.tight .pw span{display:none}
 .pw.got{animation:got .6s}
 @keyframes got{40%{transform:scale(1.25) rotate(-6deg)}}
-#blendB{position:fixed;z-index:3;right:calc(env(safe-area-inset-right) + 14px);top:var(--bt,120px);width:72px;height:76px;border:0;border-radius:24px;display:grid;place-items:center;padding:6px 0 4px;color:var(--ink);font-weight:700;font-size:13px;line-height:1;
- background:linear-gradient(#fff,#fff) padding-box,conic-gradient(from var(--ang,0deg),#ff4d6d,#ffd93b,#4fd067,#4cc9f0,#a77bff,#ff4d6d) border-box;border:4px solid transparent;box-shadow:0 0 22px rgba(255,255,255,.8),0 5px 0 rgba(0,40,60,.2);animation:glow 1.6s ease-in-out infinite alternate}
-#blendB[hidden]{display:none}
-#blendB.side{right:auto;left:var(--bx);top:var(--mt)}
-#blendB svg{width:34px;height:34px}
-#blendB b{position:absolute;top:-9px;right:-9px;background:var(--coral);color:#fff;font-size:13px;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;border:2px solid #fff}
-#blendB.new{animation:unlock .9s cubic-bezier(.3,1.6,.5,1),glow 1.6s ease-in-out .9s infinite alternate}
-@keyframes glow{to{transform:translateY(-4px) rotate(3deg);box-shadow:0 0 34px rgba(255,230,120,.95),0 9px 0 rgba(0,40,60,.15)}}
+#blendB{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ff4d6d,#ffd93b,#4fd067,#4cc9f0,#a77bff,#ff4d6d) border-box;box-shadow:0 0 14px rgba(255,255,255,.85),0 5px 0 rgba(0,40,60,.2)}
+#blendB.new{animation:unlock .9s cubic-bezier(.3,1.6,.5,1)}
 @keyframes unlock{0%{transform:scale(0) rotate(-180deg)}}
 @media (prefers-reduced-motion:reduce){.pw.on,.card,.rays,.cloud,#blendB,#meter .mb{animation:none}.mf{transition:none}}
 
-/* instant replay: the camera at the top of the fruit column, and its card */
-#clipB{position:relative;flex:none;width:34px;height:34px;border:0;padding:0;border-radius:12px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);pointer-events:auto;transition:opacity .2s}
+/* instant replay: the camera at the bottom of the fruit column, by your thumb, and its card */
+#clipB{position:relative;flex:none;width:100%;height:44px;border:0;padding:0;border-radius:15px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);pointer-events:auto;transition:opacity .2s}
 #clipB::after{content:"";position:absolute;inset:-5px}
 #clipB svg{width:22px;height:22px}
 #clipB:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 rgba(0,40,60,.2)}
@@ -190,24 +198,20 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
   <div class="cloth"><div></div></div>
 </div>
 <canvas id="c" aria-label="Fruit drop jar"></canvas>
+<div id="safe" aria-hidden="true" style="position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:0;height:0;pointer-events:none"></div>
 
 <div class="top" id="top">
   <button class="ic" id="pauseB" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4.5 5.5h15M4.5 12h15M4.5 18.5h15"/></svg></button>
-  <div class="tile" id="tScore"><small>Score</small><b id="score">0</b></div>
-  <div class="tile" id="tBest"><small>Best</small><b id="best">0</b></div>
-  <div class="tile" id="tNext"><small>Next</small><canvas id="nextC" width="64" height="64"></canvas></div>
+  <div class="sb" id="tScore"><div class="cur"><small>Score</small><b id="score">0</b></div><div class="bst" id="tBest"><small id="bestL">Best</small><b id="best">0</b><i aria-hidden="true"><svg viewBox="0 0 24 20"><path d="M2 6l5 4 5-8 5 8 5-4-2 12H4z" fill="#ffc21a" stroke="#d98c00" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.8" fill="#fff"/></svg></i></div></div>
 </div>
 
-<button id="blendB" hidden aria-label="Blender: blend every fruit into a smoothie"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2.5h11L16 14H8z" fill="#ffb3c4" stroke="#1d2b4f" stroke-width="1.8"/><path d="M7.2 8h9.6L16 14H8z" fill="#ff5a8a"/><path d="M10 11l4-1.5" stroke="#fff" stroke-width="1.6"/><rect x="5.5" y="14.5" width="13" height="7" rx="2.5" fill="#1d2b4f"/><circle cx="12" cy="18" r="1.6" fill="#ffd93b"/></svg><span>Blender</span><b>1</b></button>
-
-<div id="meter" role="progressbar" aria-label="Progress to the next power-up" aria-valuemin="0" aria-valuemax="100"><div class="mb" id="mBadge"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg></div><div class="mt"><div class="mf" id="mFill"></div><div class="mk"></div></div></div>
-
-<div id="legend"><button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button><span class="lt" aria-hidden="true"><canvas id="legC"></canvas></span></div>
+<div id="legend"><div class="tile" id="tNext"><small>Next</small><canvas id="nextC" width="96" height="96"></canvas></div><span class="lt" aria-hidden="true"><canvas id="legC"></canvas></span><button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button></div>
 
 <div id="hint">Tap a fruit to pop it</div>
 
 <div class="bar" id="bar">
-  <div class="tray" id="tray"><button class="pw" id="pUndo" aria-label="Undo last drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg><span>Undo</span><b>3</b></button></div>
+  <div id="meter" role="progressbar" aria-label="Progress to the next power-up" aria-valuemin="0" aria-valuemax="100"><div class="mt"><div class="mf" id="mFill"></div><span id="mText"></span></div><div class="mb" id="mBadge"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg></div></div>
+  <div class="tray" id="tray"><button class="pw" id="blendB" data-k="blend" hidden aria-label="Blender: blend every fruit into a smoothie"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2.5h11L16 14H8z" fill="#ffb3c4" stroke="#1d2b4f" stroke-width="1.8"/><path d="M7.2 8h9.6L16 14H8z" fill="#ff5a8a"/><path d="M10 11l4-1.5" stroke="#fff" stroke-width="1.6"/><rect x="5.5" y="14.5" width="13" height="7" rx="2.5" fill="#1d2b4f"/><circle cx="12" cy="18" r="1.6" fill="#ffd93b"/></svg><span>Blender</span><b>1</b></button><button class="pw" id="pUndo" data-k="undo" aria-label="Undo last drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg><span>Undo</span><b>3</b></button></div>
 </div>
 
 <div class="ov" id="start">
@@ -313,7 +317,7 @@ const mix=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const
 const LIGHT=T.map(f=>mix(f[2],'#ffffff',.5));
 
 // ---------- state ----------
-let balls=[],parts=[],texts=[],score=0,best=+store.get('fs_best',0)||0,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
+let balls=[],parts=[],texts=[],score=0,best=+store.get('fs_best',0)||0,best0=best,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
 let wildFrom=null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
 let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,recent=[],uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
 let pw={}, snap=null, blend=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
@@ -332,9 +336,9 @@ const PW=[ // key, label, icon
  ['shake','Shake',SV+'<path d="M3 7c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0M3 12c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0M3 17c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0"/></svg>'],
  ['wild','Rainbow','<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round"><path class="red" d="M2.5 19a9.5 9.5 0 0119 0" stroke="#ff4d6d"/><path d="M6 19a6 6 0 0112 0" stroke="#ffc93d"/><path d="M9.5 19a2.5 2.5 0 015 0" stroke="#43c95c"/></svg>']];
 const PNAME={pop:'Pop',grow:'Grow',swap:'Swap',magnet:'Magnet',shake:'Shake',wild:'Rainbow',undo:'Undo'};
-$('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join(''));
+$('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join(''));
 
-function reset(){wildFrom=null;balls=[];parts=[];texts=[];score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0};snap=null;blend=null;magnetT=0;hud();drawNext();setMode('')}
+function reset(){best0=best;wildFrom=null;balls=[];parts=[];texts=[];score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0};snap=null;blend=null;magnetT=0;hud();drawNext();setMode('')}
 
 // ---------- audio ----------
 let ac=null;
@@ -383,15 +387,28 @@ function musicSync(){const want=musicOn&&playing&&!paused&&!over;if(want)audio()
  mus.out.gain.cancelScheduledValues(ac.currentTime);mus.out.gain.setTargetAtTime(want?.55:0,ac.currentTime,want?.25:.08)}
 
 // ---------- layout ----------
+// One grid for everything: five equal columns with 8 px gutters. Column 1 holds the menu, the fruit column (Next, the
+// ladder, the camera) and the first power-up; the jar fills columns 2-5 exactly, so every edge lines up. The column width
+// is whatever lets the jar be as big as the screen allows: the width on a phone, the height on a wide screen (where the
+// whole grid then sits centred, grouped round the jar).
+const GU=8,RIM=14.5,FOOT=18; // gutter; the jar's glass reaches RIM past its walls, and its shadow FOOT below its floor
 function layout(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
- const tb=$('top').getBoundingClientRect().bottom+8, bb=H-$('bar').getBoundingClientRect().top+10;
- // the jar sits in the middle: fruit guide column on its left, power-up meter on its right
- const aw=W-24, ah=H-tb-bb, need=JH+HEAD+24, side=42, rim=14.5;S=Math.min((aw-2*side)/(JW+2*rim),ah/need);
- OX=(W-JW*S)/2;OY=tb+HEAD*S+Math.max(0,(ah-need*S)/2);
- const rs=document.documentElement.style;rs.setProperty('--fy',(OY+(JH+8)*S)+'px');rs.setProperty('--bt',(tb+6)+'px');
- rs.setProperty('--mx',(OX+(JW+rim)*S+8)+'px');rs.setProperty('--lx',(OX-rim*S-8-34)+'px');rs.setProperty('--mt',(OY-12*S)+'px');rs.setProperty('--mh',((JH+18)*S)+'px');legDirty=true;
- const mr=OX+(JW+rim)*S+8+34;rs.setProperty('--bx',(mr+16)+'px');$('blendB').classList.toggle('side',W-mr>16+76+24);
- const tr=$('tray');tr.classList.remove('fit');tr.classList.toggle('fit',tr.scrollWidth<=tr.clientWidth+1)}
+ const rs=document.documentElement.style,sh=H<600?54:62;rs.setProperty('--sh',sh+'px');
+ const sa=$('safe').getBoundingClientRect(),L0=sa.left+12,R0=sa.right-12;
+ const tb=$('top').getBoundingClientRect().bottom+GU,bb=H-$('bar').getBoundingClientRect().top+GU,ah=H-tb-bb,need=HEAD+JH+FOOT;
+ const cw=(R0-L0-4*GU)/5,chh=(ah/need*(JW+2*RIM)-3*GU)/4,C=Math.max(36,Math.min(cw,chh)),gw=5*C+4*GU,gx=L0+(R0-L0-gw)/2;
+ // the jar fills columns 2-5; only on a very short screen (a phone on its side) is it smaller, centred in them
+ S=Math.min((4*C+3*GU)/(JW+2*RIM),ah/need);OX=gx+C+GU+(4*C+3*GU-(JW+2*RIM)*S)/2+RIM*S;OY=H-bb-(JH+FOOT)*S; // just above the reward track; spare height goes to the sky above
+ const ct=OY-HEAD*S,ch=(HEAD+JH+RIM)*S,nh=Math.round(Math.min(C*.95,66));
+ for(const[k,v]of[['--gx',gx],['--gw',gw],['--gc',C],['--ct',ct],['--ch',ch],['--nh',nh],['--nf',Math.round(Math.min(C-14,nh-18))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
+ legDirty=true;drawNext();trayFit()}
+// the tray shows what you hold, Blender first; empty slots keep its shape until five columns are filled
+function trayFit(){const tr=$('tray'),shown=[...tr.querySelectorAll('.pw')].filter(b=>!b.hidden).length;
+ let slots=tr.querySelectorAll('.slot').length;const want=Math.max(0,5-shown);
+ while(slots<want){tr.insertAdjacentHTML('beforeend','<div class="slot" aria-hidden="true"></div>');slots++}
+ while(slots>want){tr.querySelector('.slot').remove();slots--}
+ tr.classList.toggle('tight',parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gc'))<56);
+ tr.classList.toggle('more',tr.scrollWidth>tr.clientWidth+1&&tr.scrollLeft+tr.clientWidth<tr.scrollWidth-4);tr.classList.toggle('back',tr.scrollLeft>4)}
 addEventListener('resize',layout);
 
 // ---------- physics: rigid ovals and two-lobed fruit ----------
@@ -502,7 +519,7 @@ function step(h){
  if(balls.some(b=>b.dead))balls=balls.filter(b=>!b.dead);
  for(const b of balls){b.x+=b.vx*h;b.y+=b.vy*h;b.a+=b.w*h}}
 
-function unlockBlender(msg){pw.blend++;const bb=$('blendB');bb.hidden=false;bb.classList.remove('new');void bb.offsetWidth;bb.classList.add('new');store.set('fs_blender',true);setTimeout(()=>say(JW/2,JH*.42,msg,24,'#ff9ad0',true),700);hud()}
+function unlockBlender(msg){pw.blend++;const bb=$('blendB');bb.hidden=false;trayFit();$('tray').scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'});bb.classList.remove('new');void bb.offsetWidth;bb.classList.add('new');store.set('fs_blender',true);setTimeout(()=>say(JW/2,JH*.42,msg,24,'#ff9ad0',true),700);hud()}
 // Blender demo: pack the jar nearly to the top (no two matching fruits touching, so nothing merges) and hand over a Blender
 let demo=false,noMerge=false;
 function seedBlenderDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
@@ -779,13 +796,13 @@ function frame(now){let dt=Math.min(.034,(now-last)/1000);last=now;if(paused){dr
 
 // ---------- UI ----------
 const GIFT='<svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg>';let meterBusy=false;
-function meter(){if(meterBusy)return;const p=clamp((score-powerFrom)/Math.max(1,nextPower-powerFrom),0,1);$('mFill').style.height=(p*100)+'%';$('meter').classList.toggle('near',p>.8);$('meter').setAttribute('aria-valuenow',Math.round(p*100))}
+function meter(){const left=Math.max(0,nextPower-score),n=left.toLocaleString();$('mText').textContent=$('meter').clientWidth<270?n+' to go':n+(left===1?' point':' points')+' to the next power-up';if(meterBusy)return;const p=clamp((score-powerFrom)/Math.max(1,nextPower-powerFrom),0,1);$('mFill').style.width=(p*100)+'%';$('meter').classList.toggle('near',p>.8);$('meter').setAttribute('aria-valuenow',Math.round(p*100))}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function meterAward(ks){meterBusy=true;const f=$('mFill'),m=$('meter'),bd=$('mBadge');m.classList.remove('near');
  for(const k of ks)pending[k]=(pending[k]||0)+1;hud();
- f.style.transition='height .2s ease-out';f.style.height='100%';m.classList.add('full');tone(1046,.2,'triangle',.1,1.5);
+ f.style.transition='width .2s ease-out';f.style.width='100%';m.classList.add('full');tone(1046,.2,'triangle',.1,1.5);
  setTimeout(()=>{bd.classList.remove('got');void bd.offsetWidth;bd.classList.add('got');ks.forEach((k,i)=>setTimeout(()=>fly(k),i*120));
-  f.style.transition='height .4s ease-in';f.style.height='0';m.classList.remove('full')},220);
+  f.style.transition='width .4s ease-in';f.style.width='0';m.classList.remove('full')},220);
  setTimeout(()=>{f.style.transition='';meterBusy=false;meter()},700);
  setTimeout(()=>bd.classList.remove('got'),850)}
 // the earned icon arcs from the gift box into its button: about half a second, never blocks play
@@ -802,15 +819,21 @@ function fly(k){const btn=$(k==='undo'?'pUndo':'p_'+k),svg=btn.querySelector('sv
  [10,8,6,5,4].forEach((sz,i)=>{const sp=document.createElement('div');sp.className='spark';sp.style.cssText=`left:${x0}px;top:${y0}px;width:${sz}px;height:${sz}px`;document.body.appendChild(sp);
   sp.animate(kf.map(f=>({...f,opacity:.9-i*.12})),{duration:480,delay:35+i*35,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>sp.remove()});
  const el=mk('fly');el.animate(kf,{duration:480,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}).onfinish=()=>{el.remove();land()}}
-function hud(){meter();if(score>best&&!demo)saveBest();const st=score.toLocaleString(),bt=best.toLocaleString(),L=Math.max(st.length,bt.length);$('score').textContent=st;$('best').textContent=bt;
- for(const id of['tScore','tBest']){$(id).classList.toggle('sm',L>5&&L<=7);$(id).classList.toggle('xs',L>7)}
- for(const[k]of PW){const b=$('p_'+k);b.querySelector('b').textContent=Math.max(0,pw[k]-(pending[k]||0));const on=mode===k||(k==='wild'&&wildFrom!=null);b.disabled=!pw[k]&&!on;b.classList.toggle('on',on)}
- const u=$('pUndo');u.querySelector('b').textContent=Math.max(0,pw.undo-(pending.undo||0));u.disabled=!pw.undo||!snap;
- const bb=$('blendB');bb.hidden=!pw.blend;bb.querySelector('b').textContent=pw.blend}
+function hud(){meter();if(score>best&&!demo)saveBest();const st=score.toLocaleString(),L=st.length;$('score').textContent=st;$('best').textContent=best.toLocaleString();
+ $('tScore').classList.toggle('sm',L>7&&L<=9);$('tScore').classList.toggle('xs',L>9);
+ // past the best you came in with: the crown says so, rather than a second copy of the same number
+ const nb=!demo&&score>0&&score>best0;$('tBest').classList.toggle('nb',nb);$('bestL').textContent=nb?'New best!':'Best';
+ const show=(b,n,on)=>{const was=b.hidden;b.hidden=!(n>0||on);b.querySelector('b').textContent=Math.max(0,n-(pending[b.dataset.k]||0));b.classList.toggle('incoming',n>0&&n<=(pending[b.dataset.k]||0)&&!on);return was!==b.hidden};
+ // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
+ const tr=$('tray'),at0=tr.scrollLeft<4;let moved=false;
+ for(const[k]of PW){const b=$('p_'+k),on=mode===k||(k==='wild'&&wildFrom!=null);moved=show(b,pw[k],on)||moved;b.disabled=!pw[k]&&!on;b.classList.toggle('on',on)}
+ const u=$('pUndo');moved=show(u,pw.undo,false)||moved;u.disabled=!pw.undo||!snap;
+ const bb=$('blendB'),had=!bb.hidden;moved=show(bb,pw.blend,false)||moved;bb.disabled=!pw.blend;
+ if(moved){trayFit();if(at0){tr.scrollLeft=0;trayFit()}}if(!had&&!bb.hidden)tr.scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'})}
 // the best is the highest score in this browser, whichever copy of the game made it: read what is stored before writing over it
 function saveBest(){best=Math.max(best,score,+store.get('fs_best',0)||0);store.set('fs_best',best)}
 addEventListener('storage',e=>{if(e.key!=='fs_best')return;const v=+store.get('fs_best',0)||0;if(v>best){best=v;hud()}});
-function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,64,64);g.translate(32,35);fruit(g,next,23/Math.max(SX(next),SY(next)),'normal',false,0,0)}
+function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(1.5,0,0,1.5,0,0);g.clearRect(0,0,64,64);g.translate(32,34);fruit(g,next,26/Math.max(SX(next),SY(next)),'normal',false,0,0)}
 function ladder(c){const w=c.clientWidth||320,h=c.clientHeight||70,r2=window.devicePixelRatio||1;c.width=w*r2;c.height=h*r2;const g=c.getContext('2d');g.scale(r2,r2);
  const hw=i=>T[i][1]*SX(i),tot=T.reduce((a,f,i)=>a+hw(i)*2,0),sc=Math.min((w-12)/tot*1.4,(h-16)/(T[MAX][1]*SY(MAX)*2.25));
  const rr=i=>Math.max(5,T[i][1]*sc),span=T.reduce((a,f,i)=>a+rr(i)*SX(i)*2*(i<MAX?.74:1),0);let x=Math.max(6,(w-span)/2);
@@ -879,7 +902,7 @@ $('pUndo').onclick=$('oUndo').onclick=undo;
 for(const sv of document.querySelectorAll('.pw svg')){try{const g=sv.getBBox();if(g.width)sv.setAttribute('viewBox',`${(g.x+g.width/2-12).toFixed(2)} ${(g.y+g.height/2-12).toFixed(2)} 24 24`)}catch(e){}}
 $('blendB').onclick=startBlend;
 $('oGuide').onclick=openGuide;$('gClose').onclick=closeGuide;$('oPow').onclick=openPowers;$('pClose').onclick=closePowers;
-const trayEl=$('tray');trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+const trayEl=$('tray');trayEl.addEventListener('scroll',trayFit,{passive:true});trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('play').onclick=start;$('again').onclick=start;
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 $('pauseB').onclick=()=>{audio();setPause(!paused)};

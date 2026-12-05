@@ -337,16 +337,16 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
 });
 
 describe('the camera button', () => {
-  test('sits at the top of the fruit column, where the ? was, on phones and wide screens', async () => {
+  test('sits at the bottom of the fruit column, by your thumb, on phones and wide screens', async () => {
     for (const o of [{}, { viewport: { width: 360, height: 640 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }, { viewport: { width: 844, height: 390 } }]) {
       const g = await openGame(o);
       if (o.start === false) await g.page.click('#play');
-      const cam = await box(g, '#clipB'), leg = await box(g, '#legend'), col = await box(g, '#legend .lt'), bar = await box(g, '#top');
+      const cam = await box(g, '#clipB'), leg = await box(g, '#legend'), col = await box(g, '#legend .lt'), tray = await box(g, '#tray');
       const at = `${JSON.stringify(o)}: camera ${JSON.stringify(cam)}, column ${JSON.stringify(col)}`;
-      assert.ok(Math.abs(cam.top - leg.top) < 1 && Math.abs(cam.left - col.left) < 1 && Math.abs(cam.right - col.right) < 1, at);
-      assert.ok(cam.bottom <= col.top - 4, 'just above the column: ' + at);
-      assert.ok(cam.top >= bar.bottom + 4 && cam.left >= 0, 'below the top bar, on screen');
-      // the column is not a button, but the camera on top of it is
+      assert.ok(Math.abs(cam.bottom - leg.bottom) < 1 && Math.abs(cam.left - col.left) < 1 && Math.abs(cam.right - col.right) < 1, at);
+      assert.ok(cam.top >= col.bottom + 4, 'just below the ladder: ' + at);
+      assert.ok(cam.bottom <= tray.top && cam.left >= 0 && cam.bottom - cam.top >= 40, 'above the tray, on screen, easy to hit: ' + at);
+      // the column is not a button, but the camera under it is
       const hit = await g.page.evaluate(c => { const e = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2); return e && e.closest('button') ? e.closest('button').id : ''; }, cam);
       assert.equal(hit, 'clipB', at);
       await g.close();

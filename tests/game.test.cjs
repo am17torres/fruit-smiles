@@ -329,10 +329,23 @@ describe('power-up rewards', () => {
     await g.close();
   });
 
-  test('the meter shows progress to the next reward', async () => {
+  test('the track over the tray fills toward the next reward and says how many points are left', async () => {
     const g = await openGame();
     await g.page.evaluate(() => window.__fs.setScore(250));
-    assert.equal(await g.page.evaluate(() => document.getElementById('mFill').style.height), '50%');
+    const r = await g.page.evaluate(() => ({ fill: document.getElementById('mFill').style.width, text: document.getElementById('mText').textContent,
+      track: document.getElementById('meter').getBoundingClientRect(), tray: document.getElementById('tray').getBoundingClientRect() }));
+    assert.equal(r.fill, '50%');
+    assert.equal(r.text, '250 points to the next power-up');
+    assert.ok(r.track.bottom <= r.tray.top + 1, 'the track sits over the tray');
+    await g.close();
+  });
+
+  test('on a narrow screen the words get shorter rather than cut off', async () => {
+    const g = await openGame({ viewport: { width: 844, height: 390 } });
+    await g.page.evaluate(() => window.__fs.setScore(250));
+    const r = await g.page.evaluate(() => { const t = document.getElementById('mText'); return { text: t.textContent, fits: t.scrollWidth <= t.clientWidth }; });
+    assert.equal(r.text, '250 to go');
+    assert.ok(r.fits);
     await g.close();
   });
 });
@@ -642,10 +655,89 @@ describe('core play', () => {
 });
 
 describe('layout', () => {
+  // the edges of things, in screen pixels
+  const grid = g => g.page.evaluate(() => {
+    const box = e => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+    const f = window.__fs, RIM = 14.5, slots = [...document.querySelectorAll('#tray .pw:not([hidden]), #tray .slot')].map(box);
+    return { menu: box('#pauseB'), next: box('#tNext'), ladder: box('#legend .lt'), cam: box('#clipB'), score: box('#tScore'), track: box('#meter'),
+      slots, jarL: f.toScreen(-RIM, 0).x, jarR: f.toScreen(f.JW + RIM, 0).x, W: innerWidth, sw: document.documentElement.scrollWidth };
+  });
+  const near = (a, b, at) => assert.ok(Math.abs(a - b) < 1.5, `${a} vs ${b}: ${at}`);
+  const SIZES = [{}, { viewport: { width: 360, height: 640 } }, { viewport: { width: 390, height: 844 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }];
+
+  test('column 1 holds the menu, Next, the fruit ladder, the camera and the first power-up, all one width', async () => {
+    for (const o of SIZES) {
+      const g = await openGame(o);
+      if (o.start === false) await g.page.click('#play');
+      await g.page.evaluate(() => window.__fs.give('pop'));
+      const r = await grid(g), at = JSON.stringify(o);
+      for (const k of ['next', 'ladder', 'cam']) { near(r[k].l, r.menu.l, k + ' ' + at); near(r[k].w, r.menu.w, k + ' ' + at); }
+      near(r.slots[0].l, r.menu.l, 'first slot ' + at); near(r.slots[0].w, r.menu.w, 'first slot ' + at);
+      assert.ok(r.next.b <= r.ladder.t && r.ladder.b <= r.cam.t, 'Next, then the ladder, then the camera: ' + at);
+      await g.close();
+    }
+  });
+
+  test('the jar fills columns 2-5: the score box above it and the tray below line up with its edges', async () => {
+    for (const o of SIZES) {
+      const g = await openGame(o);
+      if (o.start === false) await g.page.click('#play');
+      const r = await grid(g), at = JSON.stringify(o);
+      near(r.score.l, r.jarL, 'score left ' + at); near(r.score.r, r.jarR, 'score right ' + at);
+      assert.equal(r.slots.length, 5, at);
+      near(r.slots[1].l, r.jarL, 'slot 2 ' + at); near(r.slots[4].r, r.jarR, 'slot 5 ' + at);
+      near(r.track.l, r.menu.l, 'track left ' + at); near(r.track.r, r.jarR, 'track right ' + at);
+      for (let i = 1; i < 5; i++) near(r.slots[i].l - r.slots[i - 1].r, 8, 'gutter ' + at);
+      // a tall phone has height to spare: it goes to the sky between the top bar and the play area, keeping the play area by your thumb
+      if (o.viewport && o.viewport.height === 844) assert.ok(r.next.t - r.menu.b >= 8, at); else near(r.next.t - r.menu.b, 8, 'gutter under the menu ' + at);
+      assert.ok(r.sw <= r.W, 'nothing spills sideways: ' + at);
+      await g.close();
+    }
+  });
+
+  test('on a wide screen the whole grid is centred round the jar', async () => {
+    const g = await openGame({ device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false });
+    await g.page.click('#play');
+    const r = await grid(g);
+    near((r.menu.l + r.jarR) / 2, r.W / 2, 'centred');
+    assert.ok(r.jarR - r.jarL > 400, `the jar is big: ${r.jarR - r.jarL}`);
+    await g.close();
+  });
+
+  test('the tray shows only what you hold, with empty slots until five are filled', async () => {
+    const g = await openGame();
+    const count = () => g.page.evaluate(() => ({ held: [...document.querySelectorAll('#tray .pw')].filter(b => !b.hidden).map(b => b.id), slots: document.querySelectorAll('#tray .slot').length }));
+    assert.deepEqual(await count(), { held: [], slots: 5 });
+    await g.page.evaluate(() => { window.__fs.give('magnet'); window.__fs.give('undo'); });
+    assert.deepEqual(await count(), { held: ['pUndo', 'p_magnet'], slots: 3 }, 'Undo first, then the others in their usual order');
+    await g.page.evaluate(() => { for (const k of ['pop', 'grow', 'swap', 'shake', 'wild']) window.__fs.give(k); });
+    const r = await count();
+    assert.equal(r.held.length, 7); assert.equal(r.slots, 0);
+    assert.ok(await g.page.evaluate(() => { const t = document.getElementById('tray'); return t.scrollWidth > t.clientWidth && t.classList.contains('more'); }), 'more than five: it scrolls, and the edge fades to say so');
+    await g.page.evaluate(() => { const f = window.__fs; f.give('magnet', -1); });
+    assert.equal((await count()).held.includes('p_magnet'), false, 'used up: it leaves the tray');
+    await g.close();
+  });
+
+  test('the Blender arrives in the first slot, and the tray scrolls back to show it', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { for (const k of ['undo', 'pop', 'grow', 'swap', 'magnet', 'shake', 'wild']) window.__fs.give(k); const t = document.getElementById('tray'); t.scrollLeft = t.scrollWidth; });
+    await g.page.waitForTimeout(200);
+    await g.page.evaluate(() => window.__fs.give('blend'));
+    await g.page.waitForFunction(() => document.getElementById('tray').scrollLeft < 1, null, { timeout: 2000 });
+    const r = await grid(g), first = await g.page.evaluate(() => [...document.querySelectorAll('#tray .pw')].find(b => !b.hidden).id);
+    assert.equal(first, 'blendB');
+    const b = await g.page.evaluate(() => document.getElementById('blendB').getBoundingClientRect().left);
+    near(b, r.menu.l, 'under the fruit column');
+    await g.close();
+  });
+
   test('power-up icons and labels line up', async () => {
     const g = await openGame();
-    const m = await g.page.evaluate(() => [...document.querySelectorAll('.pw')].map(b => ({
+    await g.page.evaluate(() => { for (const k of ['blend', 'undo', 'pop', 'grow', 'swap']) window.__fs.give(k); });
+    const m = await g.page.evaluate(() => [...document.querySelectorAll('.pw')].filter(b => !b.hidden).map(b => ({
       id: b.id, btn: b.getBoundingClientRect().top, icon: b.querySelector('svg').getBoundingClientRect().top, label: b.querySelector('span').getBoundingClientRect().top })));
+    assert.equal(m.length, 5);
     for (const k of ['btn', 'icon', 'label']) {
       const v = m.map(x => x[k]);
       assert.ok(Math.max(...v) - Math.min(...v) < 0.6, `${k} tops differ: ${JSON.stringify(m)}`);
@@ -653,47 +745,27 @@ describe('layout', () => {
     await g.close();
   });
 
-  test('everything fits a small 360px phone', async () => {
-    const g = await openGame({ viewport: { width: 360, height: 640 } });
-    const r = await g.page.evaluate(() => ({
-      sw: document.documentElement.scrollWidth,
-      meter: document.getElementById('meter').getBoundingClientRect().right,
-      next: document.getElementById('tNext').getBoundingClientRect().right,
-      legend: document.getElementById('legend').getBoundingClientRect().left }));
-    assert.ok(r.sw <= 360, `page is ${r.sw}px wide`);
-    assert.ok(r.meter <= 360 && r.next <= 360 && r.legend >= 0, JSON.stringify(r));
-    await g.close();
-  });
-
-  test('on a wide screen the power-ups sit under the jar and the Blender beside it', async () => {
-    const g = await openGame({ device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false });
-    await g.page.click('#play');
-    await g.page.evaluate(() => window.__fs.give('blend'));
-    const r = await g.page.evaluate(() => { const box = s => document.querySelector(s).getBoundingClientRect(), pws = [...document.querySelectorAll('.pw')].map(b => b.getBoundingClientRect()), f = window.__fs;
-      return { left: Math.min(...pws.map(b => b.left)), right: Math.max(...pws.map(b => b.right)), meter: box('#meter').right, blend: box('#blendB').left, jarL: f.toScreen(0, 0).x, jarR: f.toScreen(f.JW, 0).x }; });
-    const mid = (r.left + r.right) / 2, jarMid = (r.jarL + r.jarR) / 2;
-    // was: the power-ups lined up from the bottom-left corner and the Blender sat out at the screen's right edge
-    assert.ok(Math.abs(mid - jarMid) < 12, `power-ups centred under the jar: ${JSON.stringify(r)}`);
-    assert.ok(r.blend > r.meter && r.blend - r.meter < 40, `Blender beside the jar: ${JSON.stringify(r)}`);
-    await g.close();
-  });
-
-  test('on a phone the Blender keeps its corner and the power-up tray still scrolls', async () => {
-    const g = await openGame();
-    await g.page.evaluate(() => window.__fs.give('blend'));
-    const r = await g.page.evaluate(() => { const t = document.getElementById('tray');
-      return { W: innerWidth, blend: document.getElementById('blendB').getBoundingClientRect().right, first: t.querySelector('.pw').id, scrolls: t.scrollWidth > t.clientWidth }; });
-    assert.ok(r.W - r.blend < 20 && r.first === 'pUndo' && r.scrolls, JSON.stringify(r));
-    await g.close();
+  test('everything fits a small 360px phone, and a phone on its side', async () => {
+    for (const vp of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) {
+      const g = await openGame({ viewport: vp });
+      const r = await g.page.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect();
+        return { sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, top: b('#top').top, tray: b('#tray').bottom, leg: b('#legend').top, topB: b('#top').bottom, jarTop: window.__fs.toScreen(0, -24).y }; });
+      const at = JSON.stringify({ vp, r });
+      assert.ok(r.sw <= vp.width && r.sh <= vp.height, at);
+      assert.ok(r.tray <= vp.height && r.top >= 0, at);
+      assert.ok(r.leg >= r.topB && r.jarTop >= r.topB, 'nothing slides under the top bar: ' + at);
+      await g.close();
+    }
   });
 });
 
 describe('Undo in the power-up tray', () => {
   test('Undo is the first power-up in the tray, and looks like the rest', async () => {
     const g = await openGame();
+    await g.page.evaluate(() => { window.__fs.give('undo'); window.__fs.give('pop'); });
     const r = await g.page.evaluate(() => {
       const u = document.getElementById('pUndo'), p = document.getElementById('p_pop'), cs = e => getComputedStyle(e), ub = u.getBoundingClientRect(), pb = p.getBoundingClientRect();
-      return { parent: u.parentElement.id, first: u.parentElement.firstElementChild.id, cls: u.className, w: [ub.width, pb.width], h: [ub.height, pb.height], top: [ub.top, pb.top], bg: [cs(u).backgroundColor, cs(p).backgroundColor] };
+      return { parent: u.parentElement.id, first: [...u.parentElement.children].find(b => !b.hidden).id, cls: u.className, w: [ub.width, pb.width], h: [ub.height, pb.height], top: [ub.top, pb.top], bg: [cs(u).backgroundColor, cs(p).backgroundColor] };
     });
     assert.equal(r.parent, 'tray');
     assert.equal(r.first, 'pUndo');
@@ -707,7 +779,7 @@ describe('Undo in the power-up tray', () => {
 
   test('it scrolls with the tray, and still works', async () => {
     const g = await openGame();
-    await g.page.evaluate(() => { const t = document.getElementById('tray'); t.scrollLeft = t.scrollWidth; });
+    await g.page.evaluate(() => { for (const k of ['undo', 'pop', 'grow', 'swap', 'magnet', 'shake', 'wild']) window.__fs.give(k); const t = document.getElementById('tray'); t.scrollLeft = t.scrollWidth; });
     await g.page.waitForTimeout(200);
     const gone = await g.page.evaluate(() => document.getElementById('pUndo').getBoundingClientRect().right <= document.getElementById('tray').getBoundingClientRect().left + 10);
     assert.ok(gone, 'scrolled away with the others');
@@ -718,7 +790,7 @@ describe('Undo in the power-up tray', () => {
     await g.page.tap('#pUndo');
     const s = await g.state();
     assert.equal(s.n, n0, 'the drop was taken back');
-    assert.equal(s.pw.undo, 0);
+    assert.equal(s.pw.undo, 1, 'two held, one used');
     await g.close();
   });
 });
@@ -904,25 +976,42 @@ describe('fruit', () => {
 });
 
 describe('HUD', () => {
-  const tiles = ['pauseB', 'tScore', 'tBest', 'tNext'];
-  test('pause, score, best and next are the same size', async () => {
+  test('the top row is the menu, then one box for Score and Best, the same height', async () => {
     const g = await openGame();
-    const r = await g.page.evaluate(ids => ids.map(id => { const b = document.getElementById(id).getBoundingClientRect(); return { id, top: b.top, h: b.height, w: b.width }; }), tiles);
-    for (const k of ['top', 'h']) assert.ok(Math.max(...r.map(x => x[k])) - Math.min(...r.map(x => x[k])) < 0.5, `${k}: ${JSON.stringify(r)}`);
-    const w = r.slice(1).map(x => x.w);
-    assert.ok(Math.max(...w) - Math.min(...w) < 0.5, `score, best and next are equally wide: ${w}`);
+    const r = await g.page.evaluate(() => ['pauseB', 'tScore'].map(id => { const b = document.getElementById(id).getBoundingClientRect(); return { top: b.top, h: b.height }; }));
+    assert.ok(Math.abs(r[0].top - r[1].top) < 0.5 && Math.abs(r[0].h - r[1].h) < 0.5, JSON.stringify(r));
+    assert.equal(await g.page.evaluate(() => document.getElementById('tBest').parentElement.id), 'tScore', 'Best lives inside the score box');
     await g.close();
   });
 
-  test('score and best always share one text size, even with big numbers', async () => {
-    const g = await openGame();
-    for (const v of [0, 98765, 12345678]) {
-      await g.page.evaluate(v => window.__fs.setScore(v), v);
-      const [a, b] = await g.page.evaluate(() => ['score', 'best'].map(id => getComputedStyle(document.getElementById(id)).fontSize));
-      assert.equal(a, b, `at ${v}`);
-      const fits = await g.page.evaluate(() => ['tScore', 'tBest'].every(id => { const t = document.getElementById(id); return t.querySelector('b').scrollWidth <= t.clientWidth; }));
-      assert.ok(fits, `numbers fit their tiles at ${v}`);
+  test('the score is the big number, Best is smaller beside it, and six or more digits fit', async () => {
+    for (const vp of [undefined, { width: 360, height: 640 }]) {
+      const g = await openGame(vp ? { viewport: vp } : {});
+      await g.page.evaluate(() => localStorage.setItem('fs_best', '120480'));
+      await g.reload();
+      for (const v of [0, 98765, 104250, 1234567]) {
+        await g.page.evaluate(v => window.__fs.setScore(v), v);
+        const r = await g.page.evaluate(() => { const sz = id => parseFloat(getComputedStyle(document.getElementById(id)).fontSize), box = document.getElementById('tScore');
+          return { score: sz('score'), best: sz('best'), fits: box.scrollWidth <= box.clientWidth && document.querySelector('#tScore .cur').scrollWidth <= document.querySelector('#tScore .cur').clientWidth + 0.5 }; });
+        assert.ok(r.score > r.best, `score bigger than best at ${v}: ${JSON.stringify(r)}`);
+        assert.ok(r.fits, `fits at ${v} on ${JSON.stringify(vp)}`);
+      }
+      await g.close();
     }
+  });
+
+  test('past your best, the Best side shows a crown instead of a second copy of the number', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => localStorage.setItem('fs_best', '120480'));
+    await g.reload();
+    await g.page.tap('#play');
+    const side = () => g.page.evaluate(() => ({ label: document.getElementById('bestL').textContent, crown: getComputedStyle(document.querySelector('#tBest i')).display !== 'none', number: getComputedStyle(document.getElementById('best')).display !== 'none', best: document.getElementById('best').textContent }));
+    await g.page.evaluate(() => window.__fs.setScore(104250));
+    assert.deepEqual(await side(), { label: 'Best', crown: false, number: true, best: '120,480' });
+    await g.page.evaluate(() => window.__fs.setScore(125900));
+    assert.deepEqual(await side(), { label: 'New best!', crown: true, number: false, best: '125,900' }, 'the best is still saved as the score climbs');
+    await g.page.tap('#pauseB'); await g.page.tap('#oRestart');
+    assert.deepEqual(await side(), { label: 'Best', crown: false, number: true, best: '125,900' }, 'a new game starts with the new best to beat');
     await g.close();
   });
 });
@@ -1007,12 +1096,12 @@ describe('score and best', () => {
 });
 
 describe('fruit guide', () => {
-  test('no ? beside the jar: the camera has its place at the top of the fruit column', async () => {
+  test('the fruit column: Next on top, then the ladder, then the camera; no ? anywhere', async () => {
     const g = await openGame();
     assert.equal(await g.page.isVisible('#legend'), true, 'the guide column is on screen');
-    const r = await g.page.evaluate(() => ({ q: document.querySelectorAll('#legQ, #legend .mb').length, first: document.getElementById('legend').firstElementChild.id,
+    const r = await g.page.evaluate(() => ({ q: document.querySelectorAll('#legQ, #legend .mb').length, order: [...document.getElementById('legend').children].map(e => e.id || e.className),
       text: [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.textContent.trim() === '?').length }));
-    assert.deepEqual(r, { q: 0, first: 'clipB', text: 0 });
+    assert.deepEqual(r, { q: 0, order: ['tNext', 'lt', 'clipB'], text: 0 });
     await g.close();
   });
 
@@ -1091,7 +1180,7 @@ describe('power-ups page', () => {
     }
     // the icons are the tray's own
     const same = await g.page.evaluate(() => [...document.querySelectorAll('#pList .pr')].slice(0, 7).map(r => r.querySelector('svg').innerHTML)
-      .every((h, i) => h === document.querySelectorAll('#tray .pw svg')[i].innerHTML));
+      .every((h, i) => h === document.querySelectorAll('#tray .pw:not(#blendB) svg')[i].innerHTML));
     assert.ok(same, 'each icon matches its button');
     assert.match(rows.find(r => r.name === 'Undo').what, /last drop/);
     assert.match(rows.find(r => r.name === 'Pop').what, /pop/i);
