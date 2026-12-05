@@ -140,6 +140,8 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .pi svg{width:28px;height:28px;display:block}
 .pi.bl{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ff4d6d,#ffd93b,#4fd067,#4cc9f0,#a77bff,#ff4d6d) border-box;box-shadow:none}
 .pi.bl svg{width:26px;height:26px}
+.pi.pt{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ffd93b,#ff9a3c,#ffd93b,#fff3b0,#ffd93b,#ff9a3c,#ffd93b) border-box;box-shadow:0 0 10px rgba(255,210,50,.8)}
+.pi.pt svg{width:26px;height:26px}
 .pi.sec{color:#a77bff;background:#f4efff;box-shadow:0 0 0 2px #e4daff}
 .pw{grid-template-rows:28px auto;align-content:center;row-gap:2px}.pw svg{display:block}
 .tray{pointer-events:auto;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -10px;padding:10px 10px 4px;scroll-padding-left:10px;touch-action:pan-x;scrollbar-width:none}
@@ -155,9 +157,12 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .pw.got{animation:got .6s}
 @keyframes got{40%{transform:scale(1.25) rotate(-6deg)}}
 #blendB{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ff4d6d,#ffd93b,#4fd067,#4cc9f0,#a77bff,#ff4d6d) border-box;box-shadow:0 0 14px rgba(255,255,255,.85),0 5px 0 rgba(0,40,60,.2)}
-#blendB.new{animation:unlock .9s cubic-bezier(.3,1.6,.5,1)}
+#blendB.new,#partyB.new{animation:unlock .9s cubic-bezier(.3,1.6,.5,1)}
+/* the top prize: gold, and glowing */
+#partyB{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ffd93b,#ff9a3c,#ffd93b,#fff3b0,#ffd93b,#ff9a3c,#ffd93b) border-box;box-shadow:0 0 16px rgba(255,210,50,.95),0 5px 0 rgba(0,40,60,.2)}
+#partyB.on{background:linear-gradient(#ffe97a,#ffd23b) padding-box,conic-gradient(#ffd93b,#ff9a3c,#ffd93b,#fff3b0,#ffd93b,#ff9a3c,#ffd93b) border-box;color:var(--ink)}
 @keyframes unlock{0%{transform:scale(0) rotate(-180deg)}}
-@media (prefers-reduced-motion:reduce){.pw.on,.card,.rays,.cloud,#blendB,#meter .mb{animation:none}.mf{transition:none}}
+@media (prefers-reduced-motion:reduce){.pw.on,.card,.rays,.cloud,#blendB,#partyB,#meter .mb{animation:none}.mf{transition:none}}
 
 /* instant replay: the camera at the right of the top bar, and its card */
 #clipB{position:relative;width:auto;height:var(--sh,62px);border:0;padding:0;border-radius:18px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);pointer-events:auto;transition:opacity .2s}
@@ -212,7 +217,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 
 <div class="bar" id="bar">
   <div id="meter" role="progressbar" aria-label="Progress to the next power-up" aria-valuemin="0" aria-valuemax="100"><div class="mt"><div class="mf" id="mFill"></div><span id="mText"></span></div><div class="mb" id="mBadge"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg></div></div>
-  <div class="tray" id="tray"><button class="pw" id="blendB" data-k="blend" hidden aria-label="Blender: blend every fruit into a smoothie"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2.5h11L16 14H8z" fill="#ffb3c4" stroke="#1d2b4f" stroke-width="1.8"/><path d="M7.2 8h9.6L16 14H8z" fill="#ff5a8a"/><path d="M10 11l4-1.5" stroke="#fff" stroke-width="1.6"/><rect x="5.5" y="14.5" width="13" height="7" rx="2.5" fill="#1d2b4f"/><circle cx="12" cy="18" r="1.6" fill="#ffd93b"/></svg><span>Blender</span><b>1</b></button><button class="pw" id="pUndo" data-k="undo" aria-label="Undo last drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg><span>Undo</span><b>3</b></button></div>
+  <div class="tray" id="tray"><button class="pw" id="partyB" data-k="party" hidden aria-label="Fruit Party: every matching pair squishes together"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l4.6-11.4 6.8 6.8z" fill="#ffd93b" stroke="#1d2b4f" stroke-width="1.8"/><path d="M5.6 15.5l2.9 2.9M7 12.2l4.8 4.8" stroke="#ff4d6d" stroke-width="1.6"/><path d="M10.5 9.8c.2-2.8 2.4-4 4.6-3.2" stroke="#a77bff" stroke-width="1.8"/><path d="M14.2 13.5c2.8-.2 4-2.4 3.2-4.6" stroke="#4cc9f0" stroke-width="1.8"/><circle cx="12.6" cy="3.6" r="1.4" fill="#4fd067"/><circle cx="20.6" cy="13.4" r="1.4" fill="#ff4d6d"/><circle cx="19.8" cy="4.6" r="1.3" fill="#ffd93b" stroke="#1d2b4f" stroke-width="1"/></svg><span>Party</span><b>1</b></button><button class="pw" id="blendB" data-k="blend" hidden aria-label="Blender: blend every fruit into a smoothie"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2.5h11L16 14H8z" fill="#ffb3c4" stroke="#1d2b4f" stroke-width="1.8"/><path d="M7.2 8h9.6L16 14H8z" fill="#ff5a8a"/><path d="M10 11l4-1.5" stroke="#fff" stroke-width="1.6"/><rect x="5.5" y="14.5" width="13" height="7" rx="2.5" fill="#1d2b4f"/><circle cx="12" cy="18" r="1.6" fill="#ffd93b"/></svg><span>Blender</span><b>1</b></button><button class="pw" id="pUndo" data-k="undo" aria-label="Undo last drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg><span>Undo</span><b>3</b></button></div>
 </div>
 
 <div class="ov" id="start">
@@ -321,7 +326,7 @@ const LIGHT=T.map(f=>mix(f[2],'#ffffff',.5));
 let balls=[],parts=[],texts=[],score=0,best=+store.get('fs_best',0)||0,best0=best,combo=0,topCombo=0,lastMerge=-9,biggest=-1;
 let wildFrom=null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
 let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,recent=[],uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
-let pw={}, snap=null, blend=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
+let pw={}, snap=null, blend=null, party=null, shock=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
 let W=0,H=0,dpr=1,S=1,OX=0,OY=0;
 
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -339,7 +344,7 @@ const PW=[ // key, label, icon
 const PNAME={pop:'Pop',grow:'Grow',swap:'Swap',magnet:'Magnet',shake:'Shake',wild:'Rainbow',undo:'Undo'};
 $('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join(''));
 
-function reset(){best0=best;wildFrom=null;balls=[];parts=[];texts=[];score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0};snap=null;blend=null;magnetT=0;hud();drawNext();setMode('')}
+function reset(){best0=best;wildFrom=null;balls=[];parts=[];texts=[];stageFree=0;score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0,party:0};snap=null;blend=null;party=null;shock=null;magnetT=0;hud();drawNext();setMode('')}
 
 // ---------- audio ----------
 let ac=null;
@@ -362,6 +367,8 @@ const sBonk=(v,t)=>{if(noMerge||time-lastBonk<.06)return;lastBonk=time;tone(240-
 function sWhirr(){if(muted||!ac)return;const t=ac.currentTime,f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.setValueAtTime(400,t);f.frequency.linearRampToValueAtTime(2200,t+3);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.3);g.gain.setValueAtTime(.09,t+3);g.gain.exponentialRampToValueAtTime(.001,t+3.6);f.connect(g).connect(ac.destination);
  for(const d of[0,7]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(60+d,t);o.frequency.exponentialRampToValueAtTime(210+d,t+3.1);o.connect(f);o.start(t);o.stop(t+3.7)}}
+const sParty=()=>{[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.14,'square',.045,1.02),i*55));setTimeout(()=>tone(1568,.45,'triangle',.1,1.4),300)};
+const sFanfare=()=>{[[523,0],[659,120],[784,240],[1046,360],[784,520],[1046,640]].forEach(([f,d])=>setTimeout(()=>tone(f,d>500?.35:.16,'triangle',.13,1.01),d+700))};
 const sWarn=()=>{tone(700,.16,'square',.05,.85);setTimeout(()=>tone(520,.3,'square',.05,.7),170)};
 const sGurgle=()=>{for(let i=0;i<9;i++)setTimeout(()=>tone(rnd(140,300)-i*8,.14,'sine',.16,.45),i*150+rnd(0,60))};
 // ---------- music: a sunny four-chord loop, scheduled ahead on the audio clock ----------
@@ -471,16 +478,16 @@ function spawn(t,x,y,vx,vy,r0,a){const b={id:uid++,t,x,y,vx:vx||0,vy:vy||0,w:0,R
  prep(b);balls.push(b);if(t>seen){seen=t;legDirty=true}return b}
 function setTier(b,t){b.t=t;b.R=rad(t);prep(b)}
 
-function drop(){if(over||!playing||cool>0||mode||blend||lastDrop===2)return;const r=rad(held),hx=r*SX(held);aimX=clamp(aimX,hx,JW-hx);
+function drop(){if(over||!playing||cool>0||mode||blend||party||lastDrop===2)return;const r=rad(held),hx=r*SX(held);aimX=clamp(aimX,hx,JW-hx);
  snap={balls:balls.map(b=>({...b})),score,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom,recent:[...recent]};
  spawn(held,aimX,-r*SY(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
  if(lastDrop===1){lastDrop=2;judgeT=time}}
 
 const SHOUT={[WM]:['WATERMELON!','#4fd067'],[PUMP]:['PUMPKIN!','#ff9a3c']};
 function merge(a,b){a.dead=b.dead=true;const t=a.t<0?b.t:a.t;const wa=a.R*a.R,wb=b.R*b.R,x=(a.x*wa+b.x*wb)/(wa+wb),y=(a.y*wa+b.y*wb)/(wa+wb);
- combo=time-lastMerge<1.1?combo+1:1;lastMerge=time;topCombo=Math.max(topCombo,combo);
+ combo=time-lastMerge<1.1?combo+1:1;if(party)combo=Math.min(combo,PARTY_MAX);lastMerge=time;topCombo=Math.max(topCombo,combo);
  const base=(t+1)*(t+2)/2*2;let gain=base*combo;
- if(t===MAX){gain=1000*combo;burst(x,y,T[MAX][2],60,true);burst(x,y,'#ffd93b',40);shakeAmp=22;sBoom();sYay();say(x,y-40,'MEGA SPLASH!',40,'#ffd93b');unlockBlender('Bonus Blender!')}
+ if(t===MAX){gain=3000*combo;megaSplash(x,y)}
  else{const nt=t+1;
   // an oval is born lying along the line between its two parents, so it fills the space they left
   let ang=0;if(SX(nt)!==SY(nt)){const L=Math.atan2(b.y-a.y,b.x-a.x);ang=SX(nt)>SY(nt)?L:L-Math.PI/2;ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2}
@@ -489,10 +496,26 @@ function merge(a,b){a.dead=b.dead=true;const t=a.t<0?b.t:a.t;const wa=a.R*a.R,wb
   if(SHOUT[nt]){sYay();say(x,y-60,SHOUT[nt][0],34,SHOUT[nt][1])}
   // the secret: squishing two watermelons together unlocks the Blender
   if(t===WM)unlockBlender('Secret unlocked: Blender!')}
- score+=gain;say(x,y,'+'+gain,18+Math.min(14,t*2),'#fff');
+ score+=gain;if(party)party.bump=time;else say(x,y,'+'+gain.toLocaleString(),18+Math.min(14,t*2),'#fff');
  if(combo>=2){texts=texts.filter(x=>!x.combo);say(JW/2,JH*.32,'Combo ×'+combo+'!',26+Math.min(22,combo*4),['#ffd93b','#ff4d6d','#9be055','#6a86ff'][combo%4],true);texts[texts.length-1].combo=1}
- checkPowers();
+ if(!shock&&!party)checkPowers(); // during a Mega splash or a Fruit Party, the rewards wait for it to finish
  hud()}
+
+// MEGA SPLASH: two pumpkins burst, and the shockwave bursts every other fruit in the jar as it passes them, each worth
+// what it would make in a smoothie. When it has passed, the prize: a Fruit Party.
+const WAVE=900; // how fast the shockwave spreads, in jar units a second
+let lastShockPop=0;
+function megaSplash(x,y){burst(x,y,T[MAX][2],60,true);burst(x,y,'#ffd93b',40);shakeAmp=22;sBoom();sYay();
+ parts.push({ring:1,x,y,r:30,R:760,c:'#ffd93b',life:.8,max:.8},{ring:1,x,y,r:10,R:620,c:'#fff',life:.65,max:.65});
+ announce('MEGA SPLASH!',44,'#ffd93b',{hold:2,now:true});
+ let end=time+.1;for(const o of balls){if(o.dead||o.doom)continue;o.doom=time+.12+Math.hypot(o.x-x,o.y-y)/WAVE;o.mood='worry';o.moodT=o.doom;end=Math.max(end,o.doom)}
+ shock=shock||{pts:0,n:0,end};shock.n++;shock.end=Math.max(shock.end,end)}
+function shockTick(){let popped=false;
+ for(const o of balls){if(!o.doom||o.dead||time<o.doom)continue;o.dead=true;popped=true;const v=o.t<0?10:(o.t+1)*(o.t+2)*3;shock.pts+=v;score+=v;
+  const c=o.t<0?'#fff':T[o.t][2];burst(o.x,o.y,c,10+Math.max(0,o.t)*2);ring(o.x,o.y,o.r,'#fff');if(time-lastShockPop>.045){lastShockPop=time;sPop(Math.max(0,o.t),3)}}
+ if(popped){balls=balls.filter(b=>!b.dead);hud()}
+ if(time>=shock.end){const S=shock;shock=null;if(S.pts)announce('Shockwave +'+S.pts.toLocaleString(),28,'#fff');
+  for(let i=0;i<S.n;i++)unlockParty('You won a Fruit Party!');if(!party)checkPowers();hud()}}
 
 function scrunch(q,o,vn,ang){const m=(o.r/q.r)**1.2;if(m<=.35)return;const k2=Math.min(.14,-vn/4400*Math.min(1.4,m));q.hit=Math.max(q.hit,time+.22+Math.min(.25,-vn/3000));
  if(k2>q.sqK*.6||time-q.sqT>.25){q.sqT=time;q.sqK=k2;q.sqA=ang}}
@@ -500,7 +523,7 @@ function scrunch(q,o,vn,ang){const m=(o.r/q.r)**1.2;if(m<=.35)return;const k2=Ma
 // pair of parts gets its own contact (each remembered under its own key for the warm start)
 function touchPair(a,b){let first=true;const key=(a.id*4096+b.id)*4;
  for(const pa of a.P)for(const pb of b.P){place(a);place(b);const c=contact(pa,pb);if(!c)continue;
-  if(first){first=false;if(!over&&!noMerge&&((a.t===b.t&&a.t>=0)||(a.t<0)!==(b.t<0))){merge(a,b);return true}} // matching fruit merge anywhere, up above the line too
+  if(first){first=false;if(!over&&!noMerge&&!a.doom&&!b.doom&&((a.t===b.t&&a.t>=0)||(a.t<0)!==(b.t<0))){merge(a,b);return true}} // matching fruit merge anywhere, up above the line too
   const[nx,ny,pen]=c,sa=SP(pa,nx,ny),sb=SP(pb,nx,ny),px=(pa.x+sa[0]+pb.x-sb[0])/2,py=(pa.y+sa[1]+pb.y-sb[1])/2;
   const vn=addContact(a,b,nx,ny,pen,px,py,.06,.4,.4,key+pa.i*2+pb.i);
   if(vn<-170){const ang=Math.atan2(ny,nx);scrunch(a,b,vn,ang);scrunch(b,a,vn,ang);sBonk(-vn,Math.min(a.t,b.t)<0?3:Math.min(a.t,b.t))}}
@@ -509,14 +532,14 @@ function step(h){
  if(time<magnetT){for(const a of balls){a.mag=null;if(a.t<0)continue;let bd=1e9;for(const b of balls){if(b===a||b.t!==a.t)continue;const d=(b.x-a.x)**2+(b.y-a.y)**2;if(d<bd){bd=d;a.mag=b}}
   if(a.mag){const d=Math.sqrt(bd)||1;a.vx+=(a.mag.x-a.x)/d*2000*h;a.vy+=(a.mag.y-a.y)/d*2000*h}}}
  // gravity first, then contacts settle the velocities, then everything moves: resting fruit never sink, so nothing needs shoving back out
- for(const b of balls){b.vy+=G*h;b.vx*=.9995;b.vy*=.9995;b.w=clamp(b.w*(b.touch?ROLL:.999),-20,20);b.touch=0;b.r+=(b.R-b.r)*Math.min(1,h*14);prep(b)}
+ for(const b of balls){if(b.ghost){prep(b);continue}b.vy+=G*h;b.vx*=.9995;b.vy*=.9995;b.w=clamp(b.w*(b.touch?ROLL:.999),-20,20);b.touch=0;b.r+=(b.R-b.r)*Math.min(1,h*14);prep(b)}
  const n=balls.length;CT=[];
- for(let i=0;i<n;i++){const a=balls[i];if(a.dead)continue;
-  for(let j=i+1;j<n;j++){const b=balls[j];if(b.dead)continue;
+ for(let i=0;i<n;i++){const a=balls[i];if(a.dead||a.ghost)continue;
+  for(let j=i+1;j<n;j++){const b=balls[j];if(b.dead||b.ghost)continue;
    const dx=b.x-a.x,dy=b.y-a.y,rs=a.e+b.e;if(dx*dx+dy*dy>=rs*rs)continue;
    if(touchPair(a,b))break}}
  // jar walls and floor, part by part (a two-lobed fruit can rest on both lobes)
- for(const b of balls){if(b.dead)continue;
+ for(const b of balls){if(b.dead||b.ghost)continue;
   for(const p of b.P){place(b);const k=-1-b.id*6-p.i*3,hw=ext(p,1,0);
    if(p.x-hw<0){const q=SP(p,-1,0);addContact(b,WALL,-1,0,hw-p.x,p.x+q[0],p.y+q[1],.12,.35,1,k)}
    if(p.x+hw>JW){const q=SP(p,1,0);addContact(b,WALL,1,0,p.x+hw-JW,p.x+q[0],p.y+q[1],.12,.35,1,k-1)}
@@ -524,20 +547,26 @@ function step(h){
     if(vn<-200){b.hit=time+.25+Math.min(.2,-vn/3500);b.sqT=time;b.sqK=Math.min(.14,-vn/4000);b.sqA=Math.PI/2;sBonk(-vn,Math.max(0,b.t))}}}}
  solveContacts(12);WS=new Map();for(const c of CT)WS.set(c.key,[c.jn,c.jt]);CT=[];
  if(balls.some(b=>b.dead))balls=balls.filter(b=>!b.dead);
- for(const b of balls){b.x+=b.vx*h;b.y+=b.vy*h;b.a+=b.w*h}}
+ for(const b of balls){if(b.ghost)continue;b.x+=b.vx*h;b.y+=b.vy*h;b.a+=b.w*h}}
 
-function unlockBlender(msg){pw.blend++;const bb=$('blendB');bb.hidden=false;trayFit();$('tray').scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'});bb.classList.remove('new');void bb.offsetWidth;bb.classList.add('new');store.set('fs_blender',true);setTimeout(()=>say(JW/2,JH*.42,msg,24,'#ff9ad0',true),700);hud()}
+// the two special power-ups arrive with a flourish at the front of the tray, and are remembered as found
+let specialAt=-9,flights=0;
+function unlock(k,msg,col,size){pw[k]++;specialAt=time;const el=$(k==='blend'?'blendB':'partyB');el.hidden=false;trayFit();$('tray').scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'});
+ el.classList.remove('new');void el.offsetWidth;el.classList.add('new');store.set(k==='blend'?'fs_blender':'fs_party',true);announce(msg,size,col,{after:.7,hold:1.5});hud()}
+const unlockBlender=msg=>unlock('blend',msg,'#ff9ad0',24),unlockParty=msg=>{unlock('party',msg,'#ffd93b',28);sFanfare()};
 // Blender demo: pack the jar nearly to the top (no two matching fruits touching, so nothing merges) and hand over a Blender
 let demo=false,noMerge=false;
-function seedBlenderDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
- const settle=sec=>{for(let i=0;i<sec*240;i++)step(1/240)};
- const top=()=>Math.min(JH,...balls.map(topOf)),close=(a,b,pad)=>Math.hypot(a.x-b.x,a.y-b.y)<a.e+b.e+pad;
- // no two matching fruits may touch, or they'd merge the moment play starts
- const unmatch=(pad,sec)=>{for(let pass=0;pass<8;pass++){let fixed=0;
-  for(const a of balls)for(const b of balls){if(a===b||a.t!==b.t||!close(a,b,pad))continue;
-   const near=balls.filter(o=>o!==b&&close(o,b,12)).map(o=>o.t);
-   const alt=[b.t-1,b.t+1,b.t-2,b.t+2,b.t-3,b.t+3].find(x=>x>=STRAW&&x<=COCO&&!near.includes(x));if(alt){setTier(b,alt);b.r=b.R;prep(b);fixed++}}
-  settle(sec);if(!fixed)break}};
+// building a demo jar: run the physics on its own for a while, and make sure no two matching fruits touch (or they'd
+// merge the moment play starts) by turning one of each such pair into a fruit none of its neighbours is
+const settle=sec=>{for(let i=0;i<sec*240;i++)step(1/240)},closeTo=(a,b,pad)=>Math.hypot(a.x-b.x,a.y-b.y)<a.e+b.e+pad;
+function unmatch(pad,sec,lo=STRAW,hi=COCO){for(let pass=0;pass<8;pass++){let fixed=0;
+ for(const a of balls)for(const b of balls){if(a===b||a.t!==b.t||a.t>hi||!closeTo(a,b,pad))continue;
+  const near=balls.filter(o=>o!==b&&closeTo(o,b,12)).map(o=>o.t);
+  const alt=[b.t-1,b.t+1,b.t-2,b.t+2,b.t-3,b.t+3].find(x=>x>=lo&&x<=hi&&!near.includes(x));if(alt!=null){setTier(b,alt);b.r=b.R;prep(b);fixed++}}
+ settle(sec);if(!fixed)break}}
+function demoStill(){for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT=0;b.hit=0;b.sqT=-9}}
+function seedPile(){balls=[];parts=[];texts=[];stageFree=0;shock=null;snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
+ const top=()=>Math.min(JH,...balls.map(topOf));
  for(let round=0;round<5;round++){
   for(let k=0;k<40&&top()>62;k++){const t=STRAW+Math.floor(Math.random()*(top()<200?5:COCO)),r=T[t][1],hx=r*SX(t);spawn(t,rnd(hx,JW-hx),-r*SY(t)-10,0,0,0,rnd(-.3,.3));settle(.6)}
   balls=balls.filter(b=>topOf(b)>8);unmatch(4,.5);
@@ -545,16 +574,19 @@ function seedBlenderDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDr
  settle(1);
  // the last fixes can swap a fruit for a bigger one: keep the pile under the line, with no matching pair touching
  for(let k=0;k<6;k++){unmatch(6,.4);if(top()>=20)break;balls=balls.filter(b=>topOf(b)>=20);settle(.5)}
- noMerge=false;
- for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT=0;b.hit=0;b.sqT=-9}
- biggest=COCO;pw.blend=0;unlockBlender('Blender demo: tap the Blender!');hud()}
-// Mega Splash demo: a pumpkin with a watermelon resting on it, and a watermelon in your hand. Drop it on the other one:
-// they make a second pumpkin, which lands on the first, and two pumpkins burst in a MEGA SPLASH
-function seedMegaDemo(){balls=[];parts=[];texts=[];snap=null;dangerT=0;lastDrop=0;demo=true;
- const settle=sec=>{for(let i=0;i<sec*240;i++)step(1/240)},hy=t=>T[t][1]*SY(t);
+ noMerge=false;demoStill();biggest=COCO}
+function seedBlenderDemo(){seedPile();pw.blend=0;unlockBlender('Blender demo: tap the Blender!');hud()}
+// Fruit Party demo: the same packed jar, full of fruit that would match if only they could meet, and a Fruit Party
+function seedPartyDemo(){seedPile();pw.party=0;unlockParty('Party demo: tap Fruit Party!');hud()}
+// Mega Splash demo: a pumpkin with a watermelon resting on it, small fruit tucked down the sides, and a watermelon in
+// your hand. Drop it on the other one: they make a second pumpkin, which lands on the first, two pumpkins burst in a
+// MEGA SPLASH, and its shockwave bursts the small fruit
+function seedMegaDemo(){balls=[];parts=[];texts=[];stageFree=0;shock=null;snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
+ const hy=t=>T[t][1]*SY(t);
  spawn(PUMP,JW/2,JH-hy(PUMP),0,0,0,0);settle(1);
- spawn(WM,JW/2,JH-2*hy(PUMP)-hy(WM)-2,0,0,0,0);settle(1.5);
- for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT=0;b.hit=0;b.sqT=-9}
+ for(let k=0;k<8;k++){const t=[LIME,STRAW,BLUE,STRAW][k>>1],hx=T[t][1]*SX(t),side=k%2;spawn(t,side?JW-hx-1:hx+1,JH*.3,0,0,0,0);settle(.4)}
+ spawn(WM,JW/2,JH-2*hy(PUMP)-hy(WM)-2,0,0,0,0);settle(1.5);unmatch(6,.5,BLUE,PLUM);
+ noMerge=false;demoStill();
  held=WM;next=randTier();wildFrom=null;biggest=PUMP;drawNext();
  say(JW/2,JH*.1,'Drop the watermelon!',26,'#fff',true);texts[texts.length-1].life=texts[texts.length-1].max=3;hud()}
 // Rewards are random, but a power-up given recently is less likely to come straight back: the one just given is a fifth
@@ -564,13 +596,50 @@ const RECENT=[.2,.5,.8];
 function pickPower(){const ks=Object.keys(PNAME),w=ks.map(k=>{const i=recent.lastIndexOf(k);return i<0?1:RECENT[recent.length-1-i]??1});
  let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<ks.length;i++){r-=w[i];if(r<0)return ks[i]}return ks[ks.length-1]}
 function checkPowers(){const got=[];
- while(score>=nextPower){powerFrom=nextPower;nextPower+=Math.round(nextPower*.45+350);const k=pickPower();recent=[...recent,k].slice(-RECENT.length);pw[k]++;say(JW/2,JH*.5,'Bonus: +1 '+PNAME[k],24,'#fff',true);got.push(k)}
+ while(score>=nextPower){powerFrom=nextPower;nextPower+=Math.round(nextPower*.45+350);const k=pickPower();recent=[...recent,k].slice(-RECENT.length);pw[k]++;announce('Bonus: +1 '+PNAME[k],24,'#fff');got.push(k)}
  if(got.length)meterAward(got)}
+// ---------- Fruit Party: every matching pair in the jar hops together and squishes, one after another ----------
+// The smallest pair goes first, so each squish can set up the next (two kiwis make an apple, which pairs with the apple
+// already there...), and as they come less than a second apart the combo climbs with every one. It ends when nothing
+// in the jar matches. A party with no pairs to squish isn't used up.
+const PARTY_MAX=10; // a party's combo tops out here, so it pays two or three Blenders' worth, not more than the Mega splash that won it
+const CONF=['#ff4d6d','#ffd93b','#4fd067','#4cc9f0','#a77bff','#ff9a3c'];
+function partyPair(){let best=null;
+ for(const a of balls){if(a.t<0||a.dead||a.doom||a.ghost)continue;
+  for(const b of balls){if(b===a||b.t!==a.t||b.dead||b.doom||b.ghost)continue;const d=(a.x-b.x)**2+(a.y-b.y)**2;
+   if(!best||a.t<best.t||(a.t===best.t&&d<best.d))best={a,b,t:a.t,d}}}
+ if(!best)return null;
+ return best.a.y>=best.b.y?[best.a,best.b]:[best.b,best.a]} // the higher one hops down onto the lower one, which stays put
+function confetti(x,y,n,spread){for(let i=0;i<n;i++)parts.push({x:x+rnd(-spread,spread),y,vx:rnd(-160,160),vy:rnd(-420,-120),r:rnd(2.5,5.5),c:CONF[i%CONF.length],life:rnd(.7,1.3),max:1.3})}
+function startParty(){audio();if(!pw.party||party||blend||over||!playing||paused||shock)return;
+ if(!partyPair()){say(JW/2,JH*.5,'No pairs yet: save it!',24,'#fff',true);return}
+ pw.party--;clipPower('party');snap=null;setMode('');magnetT=0;party={n:0,pts:score,wait:.5,hop:null,bump:-9};
+ announce('Fruit Party!',40,'#ffd93b',{hold:1.4});sParty();confetti(JW/2,20,50,JW/2-20);for(const b of balls){b.mood='happy';b.moodT=time+1.5}hud()}
+function updateParty(dt){const P=party;
+ if(P.hop){const H=P.hop,m=H.m,an=H.an;
+  if(an.dead||m.dead){m.ghost=false;P.hop=null;return} // one of the pair went in a Mega splash's shockwave
+  H.t+=dt;const u=Math.min(1,H.t/H.dur),e=u*u*(3-2*u);
+  m.x=H.x0+(an.x-H.x0)*e;m.y=H.y0+(an.y-H.y0)*e-H.arc*Math.sin(Math.PI*u);m.a+=dt*8*H.spin;
+  if(Math.random()<dt*45)parts.push({x:m.x,y:m.y,vx:rnd(-40,40),vy:rnd(-80,10),r:rnd(2,3.5),c:CONF[(Math.random()*CONF.length)|0],life:.45,max:.45});
+  if(u>=1){m.ghost=false;m.x=an.x;m.y=an.y;merge(an,m);P.n++;P.hop=null;P.wait=Math.max(.08,.28-P.n*.012);confetti(an.x,an.y,10,an.r*.5)}
+  return}
+ P.wait-=dt;if(P.wait>0)return;
+ const pr=partyPair();if(!pr||P.n>=120){endParty();return}
+ const[an,m]=pr,d=Math.hypot(an.x-m.x,an.y-m.y);
+ m.ghost=true;m.vx=m.vy=m.w=0;m.mood=an.mood='happy';m.moodT=an.moodT=time+1;tone(620+Math.min(12,P.n)*40,.1,'triangle',.08,1.6);
+ balls=balls.filter(b=>b!==m);balls.push(m); // drawn on top while it hops
+ P.hop={m,an,t:0,dur:clamp(d/900,.2,.42),x0:m.x,y0:m.y,arc:28+d*.22,spin:m.x<an.x?1:-1}}
+function endParty(){const P=party;party=null;if(demo){endDemo();return}
+ const got=score-P.pts;if(got)announce('Party over! +'+got.toLocaleString(),30,'#ffd93b',{hold:1.6});if(!shock)checkPowers();hud()}
+
 // ---------- blender: a 3D whirlpool seen from the side ----------
 const SW=3.2,HOLD=3.8,DRAIN=5.4,CX=JW/2;
-function startBlend(){audio();if(!pw.blend||blend||over||!playing||paused)return;
- if(!balls.length){say(JW/2,JH*.5,'Nothing to blend yet!',24,'#fff',true);return}
- pw.blend--;clipPower('blend');snap=null;lastDrop=0;dangerT=0;setMode('');let A=0,rgb=[0,0,0],pts=0;const cols=[];
+function startBlend(){audio();if(!pw.blend||blend||party||shock||over||!playing||paused)return;
+ // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
+ // Blender never costs you the big fruit you're building towards a Mega splash
+ const keep=balls.filter(b=>b.t>=0).reduce((k,b)=>!k||b.t>k.t||(b.t===k.t&&b.y>k.y)?b:k,null),go=balls.filter(b=>b!==keep);
+ if(!go.length){say(JW/2,JH*.5,'Nothing to blend yet!',24,'#fff',true);return}
+ balls=go;pw.blend--;clipPower('blend');snap=null;lastDrop=0;dangerT=0;setMode('');let A=0,rgb=[0,0,0],pts=0;const cols=[];
  balls.forEach((b,i)=>{b.order=i});
  for(const b of balls){const a=b.r*b.r,c=b.t<0?'#ff7ab0':T[b.t][2];A+=a;[1,3,5].forEach((i,j)=>rgb[j]+=parseInt(c.slice(i,i+2),16)*a);pts+=b.t<0?10:(b.t+1)*(b.t+2)*3;
   if(b.t>=0&&!cols.includes(LIGHT[b.t]))cols.push(LIGHT[b.t]);
@@ -578,8 +647,12 @@ function startBlend(){audio();if(!pw.blend||blend||over||!playing||paused)return
  const [r_,g_,b_]=rgb.map(x=>x/A/255),mx=Math.max(r_,g_,b_),mn=Math.min(r_,g_,b_),dd=mx-mn;let hue=0;
  if(dd>0){hue=mx===r_?((g_-b_)/dd+6)%6:mx===g_?(b_-r_)/dd+2:(r_-g_)/dd+4;hue*=60}if(dd<.08)hue=340;
  blend={t:0,spin:0,vd:0,L:0,pts,done:false,col:`hsl(${hue|0} 92% 60%)`,lite:`hsl(${hue|0} 100% 80%)`,deep:`hsl(${hue|0} 75% 42%)`,cols:cols.length?cols:['#fff'],maxL:clamp(Math.PI*A/JW*1.3,240,JH*.72),w:0};
+ if(keep){const m=Math.max(SX(keep.t),SY(keep.t)),rk=Math.min(keep.r,54/m);keep.mood='happy';keep.moodT=time+99;keep.sqT=-9;
+  blend.keep={b:keep,x0:keep.x,y0:keep.y,r0:keep.r,a0:keep.a,rk,ky:rk*m+20,al:0}}
  sWhirr();hud()}
 function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
+ // the kept fruit floats up to the top of the jar in its bubble, shrinking to fit, and bobs there
+ if(B.keep){const K=B.keep,b=K.b,u=ss(0,.75,t);K.al=u;b.x=K.x0+(CX-K.x0)*u;b.y=K.y0+(K.ky-K.y0)*u+Math.sin(t*2.4)*4*u;b.r=K.r0+(K.rk-K.r0)*u;b.a=K.a0*(1-u)+Math.sin(t*1.7)*.12*u}
  // angular speed: spin-up, full whirl, coast while holding, then the drain spins hardest
  B.w=t<SW?.6+(e**1.6)*15:t<HOLD?9:9+ss(HOLD,DRAIN,t)*8;B.spin+=B.w*dt;
  if(t<SW){
@@ -592,11 +665,20 @@ function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
    b.depth=Math.sin(b.pa);const sc=1+b.depth*.22;b.r=Math.max(.5,b.r0*sc*shrink);b.a+=B.w*dt*1.6;
    b.x=clamp(CX+Math.cos(b.pa)*b.pr,b.r,JW-b.r);b.y=clamp(b.py+b.depth*b.pr*.18,-80,JH-b.r);
    if(b.depth>0&&Math.random()<dt*14){const v=B.w*b.pr*.5;parts.push({x:b.x,y:b.y,vx:-Math.sin(b.pa)*v+rnd(-40,40),vy:rnd(-320,-120),r:rnd(2,6)*(b.r0/40+.5),c:b.t<0?'#fff':T[b.t][2],life:rnd(.35,.7),max:.7})}}}
- else if(!B.done){B.done=true;balls=[];score+=B.pts;checkPowers();hud();sYay();say(JW/2,JH-B.maxL-50,'Smoothie! +'+B.pts,34,'#fff',true);
+ else if(!B.done){B.done=true;balls=[];score+=B.pts;checkPowers();hud();sYay();const K=B.keep;
+  say(JW/2,K?Math.max(JH-B.maxL-50,K.ky+K.rk*Math.max(SX(K.b.t),SY(K.b.t))+40):JH-B.maxL-50,'Smoothie! +'+B.pts.toLocaleString(),34,'#fff',true);
   for(let k=0;k<34;k++)parts.push({x:CX+rnd(-60,60),y:JH-B.maxL+B.vd*.6,vx:rnd(-160,160),vy:rnd(-480,-180),r:rnd(3,8),c:k%3?B.lite:'#fff',life:rnd(.6,1.1),max:1.1})}
  else if(t<HOLD){B.vd=Math.min(B.L*.7,120+Math.sin(t*9)*10);shakeAmp=Math.max(shakeAmp,2)}
  else if(t<DRAIN){const k=(t-HOLD)/(DRAIN-HOLD);if(!B.gurgled){B.gurgled=1;sGurgle()}B.L=B.maxL*(1-ss(0,1,k));B.vd=Math.min(B.L*.85,120+k*80)}
- else{blend=null;cool=0;dangerT=0;lastDrop=0;if(demo){demo=false;reset();say(JW/2,JH*.5,'Demo over. Now it counts!',26,'#fff',true)}else say(JW/2,JH*.55,'Squeaky clean!',26,'#fff',true)}}
+ else{const K=B.keep;blend=null;cool=0;dangerT=0;lastDrop=0;
+  // the bubble pops and the kept fruit drops back into the clean jar, growing back to its size on the way down
+  if(K){const b=K.b;b.vx=0;b.vy=-40;b.w=0;b.born=time;b.moodT=time+1.2;prep(b);balls.push(b);ring(b.x,b.y,K.rk*1.5,'#fff');burst(b.x,b.y,'#fff',14);tone(1250,.14,'sine',.12,.6)}
+  if(demo)endDemo();else say(JW/2,JH*.55,K?'Your '+T[K.b.t][0].toLowerCase()+' is safe!':'Squeaky clean!',26,'#fff',true)}}
+function endDemo(){demo=false;reset();say(JW/2,JH*.5,'Demo over. Now it counts!',26,'#fff',true)}
+// the fruit the Blender keeps, in its bubble
+function drawKeep(K){const b=K.b,R=Math.max(b.r*SX(b.t),b.r*SY(b.t))+9;drawBall(b);
+ ctx.save();ctx.globalAlpha=K.al;ctx.fillStyle='rgba(255,255,255,.14)';ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.x,b.y,R,0,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.ellipse(b.x-R*.45,b.y-R*.52,R*.2,R*.09,-.65,0,7);ctx.fill();ctx.restore()}
 function surfY(x,B){const y0=JH-B.L,u=(x-CX)/(48+B.vd*.25);return y0+B.vd*Math.exp(-u*u)+Math.sin(x*.045+B.spin*.7)*4*(1-B.vd/200)+Math.sin(x*.025-time*5)*3}
 function drawSmoothie(g){const B=blend;if(!B)return;
  if(B.L>.5){const y0=JH-B.L;g.save();g.beginPath();g.roundRect(0,-12,JW,JH+12,[4,4,26,26]);g.clip();
@@ -619,9 +701,9 @@ function drawSmoothie(g){const B=blend;if(!B)return;
  g.fillStyle='#1d2b4f';g.beginPath();g.arc(0,0,9,0,7);g.fill();g.fillStyle='#ffd93b';g.beginPath();g.arc(0,0,3.5,0,7);g.fill();g.restore()}
 
 // ---------- undo ----------
-function undo(){audio();if(!snap||!pw.undo||blend||!playing||paused)return;const u=pw.undo-1,sn=snap;snap=null;
+function undo(){audio();if(!snap||!pw.undo||blend||party||!playing||paused)return;const u=pw.undo-1,sn=snap;snap=null;
  balls=sn.balls.map(b=>({...b,P:null,hit:0,sqT:time,sqK:.12,sqA:-Math.PI/2,mood:'happy',moodT:time+.7}));balls.forEach(prep);
- ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);recent=[...(sn.recent||[])];wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];dangerT=0;lastDrop=0;cool=.25;magnetT=0;
+ ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);recent=[...(sn.recent||[])];wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];stageFree=0;shock=null;dangerT=0;lastDrop=0;cool=.25;magnetT=0;
  clipPower('undo');say(JW/2,JH*.4,'Undo!',36,'#ffe14a',true);tone(900,.35,'sine',.15,.35);tone(1300,.25,'triangle',.06,.4);
  if(over){over=false;$('over').hidden=true;musicSync()}
  setMode('');drawNext();hud()}
@@ -629,7 +711,16 @@ function undo(){audio();if(!snap||!pw.undo||blend||!playing||paused)return;const
 // ---------- effects ----------
 function burst(x,y,col,n,big){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(80,big?700:340);parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,r:rnd(2,big?9:5),c:Math.random()<.3?'#fff':col,life:rnd(.5,1),max:1})}}
 function ring(x,y,r,c){parts.push({ring:1,x,y,r:r*.6,R:r*1.5,c,life:.35,max:.35})}
-function say(x,y,txt,size,col,center){if(center)texts=texts.filter(t=>!t.center||Math.abs(t.y-y)>45);texts.push({x,y,txt,size,col,life:center?1.3:.9,max:center?1.3:.9,center})}
+// Big announcements take turns in the middle of the jar, so they never land on top of one another: each waits for the
+// one before it to have its moment. hold: how long it shows; after: the least it waits (to let something else show first);
+// now: it can't wait (a Mega splash), so it takes the stage at once and everything still waiting moves back behind it.
+let stageFree=0;
+function announce(txt,size,col,{hold=1.3,after=0,now=false}={}){
+ if(now){const d=hold*.8;for(const t of texts)if(t.wait>0)t.wait+=d;stageFree=Math.max(stageFree,time)+d}
+ const w=now?0:Math.max(after,stageFree-time);if(!now)stageFree=time+w+hold*.8;
+ texts.push({x:JW/2,y:JH*.5,txt,size,col,life:hold,max:hold,center:true,wait:w,stage:1});if(!w)onStage(texts[texts.length-1])}
+function onStage(t){texts=texts.filter(o=>o===t||!o.center||o.wait>0||Math.abs(o.y-t.y)>45)}
+function say(x,y,txt,size,col,center){if(center)texts=texts.filter(t=>!t.center||t.wait>0||Math.abs(t.y-y)>45);texts.push({x,y,txt,size,col,life:center?1.3:.9,max:center?1.3:.9,center})}
 
 // ---------- drawing ----------
 // the outline of two overlapping circles side by side: centres at (±lr,0), radius lk
@@ -775,19 +866,23 @@ function draw(){
  if(blend){const bk=balls.filter(b=>b.depth<0).sort((a,b)=>a.depth-b.depth);for(const b of bk)drawBall(b)}
  drawSmoothie(ctx);
  // aim guide + held fruit
- if(playing&&!over&&!blend){const r=rad(held),hx=r*SX(held),hy=r*SY(held),x=clamp(aimX,hx,JW-hx),y=-hy-18,cx=pressing&&cancelAim;
+ if(playing&&!over&&!blend&&!party){const r=rad(held),hx=r*SX(held),hy=r*SY(held),x=clamp(aimX,hx,JW-hx),y=-hy-18,cx=pressing&&cancelAim;
   if(!cx){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=3;ctx.setLineDash([2,10]);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y+hy);ctx.lineTo(x,JH);ctx.stroke();ctx.setLineDash([])}
   if(!mode){const k=cool>0?Math.max(0,1-cool/.5):1,e=k<1?k*k*(3-2*k):1;if(e>0){ctx.save();if(cx)ctx.globalAlpha=.35;ctx.translate(x,y);ctx.scale(e,e);ctx.rotate(Math.sin(time*3)*.12);fruit(ctx,held,r,'normal',false,0,1);ctx.restore()}}}
  for(const b of blend?balls.filter(b=>b.depth>=0).sort((a,b)=>a.depth-b.depth):balls)drawBall(b);
+ if(blend&&blend.keep)drawKeep(blend.keep);
  if(time<magnetT){ctx.strokeStyle='rgba(255,77,109,'+(.55+.3*Math.sin(time*12))+')';ctx.lineWidth=4;ctx.setLineDash([3,9]);ctx.lineCap='round';
   for(const a of balls)if(a.mag&&(a.mag.mag!==a||a.id<a.mag.id)){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.mag.x,a.mag.y);ctx.stroke()}ctx.setLineDash([])}
  for(const p of parts){const k=p.life/p.max;ctx.globalAlpha=Math.max(0,k);
   if(p.ring){ctx.strokeStyle=p.c;ctx.lineWidth=6*k;ctx.beginPath();ctx.arc(p.x,p.y,p.R-(p.R-p.r)*k,0,7);ctx.stroke()}
   else{ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*(.4+k*.6),0,7);ctx.fill()}}
  ctx.globalAlpha=1;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
- for(const t of texts){const k=t.life/t.max,s=t.center?(k>.85?1+(k-.85)*4:1):1;ctx.globalAlpha=Math.min(1,k*2.5);
+ for(const t of texts){if(t.wait>0)continue;const k=t.life/t.max,s=t.center?(k>.85?1+(k-.85)*4:1):1;ctx.globalAlpha=Math.min(1,k*2.5);
   ctx.font=`700 ${t.size*s}px Fredoka,system-ui,sans-serif`;ctx.lineWidth=t.size*.22;ctx.strokeStyle='rgba(29,43,79,.85)';ctx.strokeText(t.txt,t.x,t.y);ctx.fillStyle=t.col;ctx.fillText(t.txt,t.x,t.y)}
  ctx.globalAlpha=1;
+ // the party's running total, up where the fruit you're holding usually waits
+ if(party&&score>party.pts){const k=1+Math.max(0,.16-(time-party.bump))*1.6,tx='Party +'+(score-party.pts).toLocaleString();ctx.save();ctx.translate(JW/2,-HEAD*.42);ctx.scale(k,k);
+  ctx.font='700 34px Fredoka,system-ui,sans-serif';ctx.lineWidth=7;ctx.strokeStyle='rgba(29,43,79,.85)';ctx.strokeText(tx,0,0);ctx.fillStyle='#ffd93b';ctx.fillText(tx,0,0);ctx.restore()}
  if(pressing&&cancelAim&&playing&&!over){ctx.font='700 20px Fredoka,system-ui,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(29,43,79,.85)';ctx.strokeText('Let go to cancel',JW/2,26);ctx.fillStyle='#fff';ctx.fillText('Let go to cancel',JW/2,26)}
  if(lastDrop&&!over){const m=lastDrop===1?'Too full! One last drop':'Will it fit?',k=lastDrop===1?1+.05*Math.sin(time*8):1;ctx.save();ctx.translate(JW/2,-HEAD+16);ctx.scale(k,k);
   ctx.font='700 22px Fredoka,system-ui,sans-serif';ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.strokeText(m,0,0);ctx.fillStyle='#ff3d5a';ctx.fillText(m,0,0);ctx.restore()}
@@ -796,14 +891,15 @@ function draw(){
 // ---------- loop ----------
 let last=performance.now();
 function frame(now){let dt=Math.min(.034,(now-last)/1000);last=now;if(paused){draw();requestAnimationFrame(frame);return}time+=dt;
- if(playing){if(blend)updateBlend(dt);else{const n=Math.ceil(dt/(1/240));for(let i=0;i<n;i++)step(dt/n)}}
+ if(playing){if(blend)updateBlend(dt);else{const n=Math.ceil(dt/(1/240));for(let i=0;i<n;i++)step(dt/n);if(party)updateParty(dt);if(shock)shockTick()}}
  cool=Math.max(0,cool-dt);shakeAmp*=.86;if(shakeAmp<.3)shakeAmp=0;
  for(const p of parts){p.life-=dt;if(!p.ring){p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98}}parts=parts.filter(p=>p.life>0);
- for(const t of texts){t.life-=dt;t.y-=(t.center?20:50)*dt}texts=texts.filter(t=>t.life>0);
+ const woke=[];for(const t of texts){if(t.wait>0){t.wait-=dt;if(t.wait<=0){t.wait=0;woke.push(t)}continue}t.life-=dt;t.y-=(t.center?20:50)*dt}
+ woke.forEach(onStage);texts=texts.filter(t=>t.life>0);
  if(legDirty)drawLegend();
  // Too full? No countdown: the player gets one last drop. Once that drop (and any merges it sets off) settles,
  // the jar is judged: still over the line ends the game, back under it and play goes on.
- if(playing&&!over&&!blend){const risky=balls.some(b=>topOf(b)<0&&time-b.born>1.2&&Math.abs(b.vy)<120);
+ if(playing&&!over&&!blend&&!party){const risky=balls.some(b=>!b.doom&&topOf(b)<0&&time-b.born>1.2&&Math.abs(b.vy)<120);
   if(lastDrop===2){const calm=time-judgeT>1.3&&balls.every(b=>Math.hypot(b.vx,b.vy)<90);
    if(calm||time-judgeT>5){if(risky)gameOver();else{lastDrop=0;dangerT=0;say(JW/2,JH*.4,'Phew! Keep going',30,'#9be055',true)}}}
   else if(lastDrop===1){if(!risky){dangerT-=dt;if(dangerT<=0){lastDrop=0;dangerT=0}}else dangerT=.6}
@@ -823,7 +919,7 @@ function meterAward(ks){meterBusy=true;const f=$('mFill'),m=$('meter'),bd=$('mBa
  setTimeout(()=>bd.classList.remove('got'),850)}
 // the earned icon arcs from the gift box into its button: about half a second, never blocks play
 function fly(k){const btn=$(k==='undo'?'pUndo':'p_'+k),svg=btn.querySelector('svg');
- const land=()=>{pending[k]=Math.max(0,(pending[k]||0)-1);hud();btn.classList.remove('got');void btn.offsetWidth;btn.classList.add('got');tone(1318,.12,'sine',.1,1.3)};
+ flights++;const land=()=>{pending[k]=Math.max(0,(pending[k]||0)-1);if(!--flights&&time-specialAt<6)$('tray').scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'});hud();btn.classList.remove('got');void btn.offsetWidth;btn.classList.add('got');tone(1318,.12,'sine',.1,1.3)};
  if(reduceMotion){land();return}
  let shift=0;{const tr=$('tray'),tl=tr.getBoundingClientRect(),bl=btn.getBoundingClientRect();
   if(bl.left<tl.left+10||bl.right>tl.right-26){const to=clamp(btn.offsetLeft-10,0,tr.scrollWidth-tr.clientWidth);shift=to-tr.scrollLeft;tr.scrollTo({left:to,behavior:'smooth'})}}
@@ -846,7 +942,8 @@ function hud(){meter();if(score>best&&!demo)saveBest();const st=score.toLocaleSt
  for(const[k]of PW){const b=$('p_'+k),on=mode===k||(k==='wild'&&wildFrom!=null);moved=show(b,pw[k],on)||moved;b.disabled=!pw[k]&&!on;b.classList.toggle('on',on)}
  const u=$('pUndo');moved=show(u,pw.undo,false)||moved;u.disabled=!pw.undo||!snap;
  const bb=$('blendB'),had=!bb.hidden;moved=show(bb,pw.blend,false)||moved;bb.disabled=!pw.blend;
- if(moved){trayFit();if(at0){tr.scrollLeft=0;trayFit()}}if(!had&&!bb.hidden)tr.scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'})}
+ const pb=$('partyB'),hadP=!pb.hidden;moved=show(pb,pw.party,!!party)||moved;pb.disabled=!pw.party&&!party;pb.classList.toggle('on',!!party);pb.querySelector('b').style.visibility=pw.party?'':'hidden';
+ if(moved){trayFit();if(at0){tr.scrollLeft=0;trayFit()}}if((!had&&!bb.hidden)||(!hadP&&!pb.hidden))tr.scrollTo({left:0,behavior:reduceMotion?'auto':'smooth'})}
 // the best is the highest score in this browser, whichever copy of the game made it: read what is stored before writing over it
 function saveBest(){best=Math.max(best,score,+store.get('fs_best',0)||0);store.set('fs_best',best)}
 addEventListener('storage',e=>{if(e.key!=='fs_best')return;const v=+store.get('fs_best',0)||0;if(v>best){best=v;hud()}});
@@ -871,14 +968,18 @@ function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
   $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash!</span>`)+`</div>`).join('')}
  $('pause').hidden=true;$('guide').hidden=false;listFade($('gList'))}
 function closeGuide(){$('guide').hidden=true;$('pause').hidden=false}
-// the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've found one
+// the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
+// found one, and then the Fruit Party is the next secret
 const PDESC={undo:'Take back your last drop.',pop:'Tap a fruit to pop it out of the jar.',grow:'Tap a fruit to make it the next one up.',
  swap:'Swap the fruit you’re holding with the one that comes next.',magnet:'For 3 seconds, matching fruit pull toward each other.',
  shake:'Bounce every fruit in the jar to shake things up.',wild:'Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.',
- blend:'Whirls every fruit in the jar into a smoothie, for points. Squish two watermelons or make a Mega splash to win one.'};
+ blend:'Whirls every fruit in the jar into a smoothie, for points, and keeps your biggest fruit safe. Squish two watermelons to win one.',
+ party:'Every matching pair in the jar hops together and squishes, one after another, and the combo climbs with every squish. Make a Mega splash to win one.'};
 function openPowers(){const ic=sel=>{const v=document.querySelector(sel);return v?v.outerHTML:''},row=(cls,icon,name,what)=>`<div class="pr"><span class="${cls}">${icon}</span><span><b>${name}</b>${what}</span></div>`;
  $('pList').innerHTML=[['undo','#pUndo svg'],...PW.map(([k])=>[k,'#p_'+k+' svg'])].map(([k,sel])=>row('pi',ic(sel),PNAME[k],PDESC[k])).join('')+
-  (store.get('fs_blender',false)?row('pi bl',ic('#blendB svg'),'Blender',PDESC.blend):row('pi sec','?','Secret','There’s one more power-up to find. Keep squishing fruit!'));
+  (store.get('fs_blender',false)?row('pi bl',ic('#blendB svg'),'Blender',PDESC.blend):row('pi sec','?','Secret','There’s one more power-up to find. Keep squishing fruit!'))+
+  // once you've found the Blender, a second secret: something better still
+  (store.get('fs_party',false)?row('pi pt',ic('#partyB svg'),'Fruit Party',PDESC.party):store.get('fs_blender',false)?row('pi sec','?','Secret','There’s one more, even better than the Blender. Think big!'):'');
  $('pause').hidden=true;$('powers').hidden=false;listFade($('pList'))}
 function closePowers(){$('powers').hidden=true;$('pause').hidden=false}
 function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow it':'Tap a fruit to pop it';$('hint').style.display=m?'block':'none';hud()}
@@ -894,7 +995,7 @@ let pressing=false,pressArm=false,cancelAim=false;
 cv.addEventListener('pointerdown',e=>{audio();if(!playing||over||paused)return;const p=toWorld(e);
  if(mode==='pop'){const b=balls.find(b=>inside(b,p.x,p.y,6));if(b){b.dead=true;balls=balls.filter(x=>!x.dead);burst(b.x,b.y,b.t<0?'#fff':T[b.t][2],24);ring(b.x,b.y,b.r,'#fff');sPop(2,1);pw.pop--;setMode('');clipPower('pop')}return}
  if(mode==='grow'){const b=balls.find(b=>inside(b,p.x,p.y,6));if(b){if(b.t<0||b.t>=MAX){say(b.x,b.y-b.r,'Already huge!',20,'#fff')}else{setTier(b,b.t+1);if(b.t>seen){seen=b.t;legDirty=true}b.mood='happy';b.moodT=time+1;b.sqT=time;b.sqK=.25;b.sqA=-Math.PI/2;biggest=Math.max(biggest,b.t);ring(b.x,b.y,b.R,T[b.t][2]);burst(b.x,b.y,T[b.t][2],18);tone(500,.3,'triangle',.14,2);pw.grow--;setMode('');clipPower('grow')}}return}
- if(blend)return;
+ if(blend||party)return;
  pressing=true;pressArm=p.y>=0;cancelAim=false;aimX=p.x;cv.setPointerCapture?.(e.pointerId)});
 // drag a press from inside the jar back up above the top line to cancel the drop
 cv.addEventListener('pointermove',e=>{if(!playing)return;const p=toWorld(e);if(pressing){if(p.y>=0)pressArm=true;cancelAim=pressArm&&p.y<0}if(e.pointerType==='mouse'||pressing)aimX=p.x});
@@ -903,7 +1004,7 @@ cv.addEventListener('pointercancel',()=>{pressing=false;cancelAim=false});
 addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(!playing||over)return;if(!$('guide').hidden){if(e.key==='Escape')closeGuide();return}if(!$('powers').hidden){if(e.key==='Escape')closePowers();return}if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
 addEventListener('keydown',e=>{if((e.key==='z'||e.key==='Z')&&playing&&!paused&&!clip.open){e.preventDefault();undo()}});
 
-function usePower(k){audio();if(over||!playing||paused||blend)return;
+function usePower(k){audio();if(over||!playing||paused||blend||party)return;
  if(k==='pop'||k==='grow'){if(mode===k)setMode('');else if(pw[k]>0&&balls.length)setMode(k);return}
  // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
  if(k==='wild'&&held<0&&wildFrom!=null){held=wildFrom;wildFrom=null;pw.wild++;cool=Math.min(cool,.15);tone(660,.25,'triangle',.1,.5);hud();clipPowerBack('wild');return}
@@ -917,7 +1018,7 @@ for(const[k]of PW)$('p_'+k).onclick=()=>usePower(k);
 $('pUndo').onclick=$('oUndo').onclick=undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
 for(const sv of document.querySelectorAll('.pw svg')){try{const g=sv.getBBox();if(g.width)sv.setAttribute('viewBox',`${(g.x+g.width/2-12).toFixed(2)} ${(g.y+g.height/2-12).toFixed(2)} 24 24`)}catch(e){}}
-$('blendB').onclick=startBlend;
+$('blendB').onclick=startBlend;$('partyB').onclick=startParty;
 $('oGuide').onclick=openGuide;$('gClose').onclick=closeGuide;$('oPow').onclick=openPowers;$('pClose').onclick=closePowers;
 const trayEl=$('tray');trayEl.addEventListener('scroll',trayFit,{passive:true});trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('play').onclick=start;$('again').onclick=start;
@@ -932,13 +1033,13 @@ optLabels();
 $('oFs').onclick=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}};
 document.addEventListener('fullscreenchange',()=>setTimeout(layout,60));
 
-// a demo by link: the game's address ending #blender-demo or #mega-demo
-const DEMOS={'#blender-demo':['Play Blender demo',seedBlenderDemo],'#mega-demo':['Play Mega Splash demo',seedMegaDemo]},playTxt=$('play').textContent;
+// a demo by link: the game's address ending #blender-demo, #mega-demo or #party-demo
+const DEMOS={'#blender-demo':['Play Blender demo',seedBlenderDemo],'#mega-demo':['Play Mega Splash demo',seedMegaDemo],'#party-demo':['Play Fruit Party demo',seedPartyDemo]},playTxt=$('play').textContent;
 function startDemo(seed=seedBlenderDemo){start();seed()}
 let titleTaps=0,titleT=0;$('title').addEventListener('click',()=>{const n=performance.now();titleTaps=n-titleT<700?titleTaps+1:1;titleT=n;if(titleTaps>=5){titleTaps=0;startDemo()}});
 const demoLink=()=>DEMOS[location.hash],playLabel=()=>{$('play').textContent=demoLink()?demoLink()[0]:playTxt};playLabel();
 $('play').onclick=()=>{const d=demoLink();if(d)startDemo(d[1]);else start()};
-addEventListener('hashchange',()=>{playLabel();const d=demoLink();if(d&&playing&&!over&&!blend)d[1]()});
+addEventListener('hashchange',()=>{playLabel();const d=demoLink();if(d&&playing&&!over&&!blend&&!party)d[1]()});
 // ---------- instant replay ----------
 // While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
 // pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
@@ -995,9 +1096,9 @@ function clipGrab(){
 // a power-up used while recording gets a badge in the replay: its icon and name pop in at the top left (clear of
 // the fruit you're holding, most of the time), hold,
 // then fade. Badges used close together stack, up to three.
-const BADGE=1.8,BFONT='700 16px Fredoka,system-ui,sans-serif',BNAME={...PNAME,blend:'Blender'},clipIcons={},bctx=document.createElement('canvas').getContext('2d');
+const BADGE=1.8,BFONT='700 16px Fredoka,system-ui,sans-serif',BNAME={...PNAME,blend:'Blender',party:'Fruit Party'},clipIcons={},bctx=document.createElement('canvas').getContext('2d');
 // each icon as an image, from the button it lives on (power-up tray, Undo, Blender)
-for(const[k,sel]of[...PW.map(([k])=>[k,'#p_'+k+' svg']),['undo','#pUndo svg'],['blend','#blendB svg']]){const sv=document.querySelector(sel);if(!sv)continue;
+for(const[k,sel]of[...PW.map(([k])=>[k,'#p_'+k+' svg']),['undo','#pUndo svg'],['blend','#blendB svg'],['party','#partyB svg']]){const sv=document.querySelector(sel);if(!sv)continue;
  const c=sv.cloneNode(true);c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('width','48');c.setAttribute('height','48');c.setAttribute('style','color:#1d2b4f');
  const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));clipIcons[k]=im}
 function clipPower(k){const used=new Set(clip.events.filter(e=>time-e.t<BADGE&&!e.end).map(e=>e.slot));let slot=0;while(used.has(slot)&&slot<2)slot++;clip.events.push({k,t:time,slot,end:0})}
@@ -1127,7 +1228,7 @@ $('clipGif').onclick=()=>clipSave('gif');$('clipWebp').onclick=()=>clipSave('web
 clipUI();
 
 if(window.__FS_TEST__)window.__fs={
- get s(){return{score,best,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
+ get s(){return{score,best,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
@@ -1137,7 +1238,9 @@ if(window.__FS_TEST__)window.__fs={
  get clip(){const f=clip.frames;return{events:clip.events.map(e=>({k:e.k,t:e.t,end:e.end,slot:e.slot})),ts:f.map(x=>x.t),n:f.length,span:f.length?f[f.length-1].t-f[0].t:0,last:f.length?f[f.length-1].t:0,open:clip.open,busy:clip.busy,cost:clip.grabs?clip.cost/clip.grabs:0,webp:canWebp,dl:clip.dl===undefined?'pending':clip.dl?'ok':'none',made:clip.made,W:CL_W,H:CL_H,overT:clip.overT}},
  clipBadgeBox:(k,slot)=>badgeBox({k,slot:slot||0}),clipIconsReady:()=>Object.fromEntries(Object.entries(clipIcons).map(([k,im])=>[k,im.complete&&im.naturalWidth>0])),
  clipCanvas:i=>{const f=clip.open?clip.shown:clip.frames;return f[i<0?f.length+i:i].c},
- toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),seedMega:()=>seedMegaDemo(),get demo(){return demo}};
+ toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),seedMega:()=>seedMegaDemo(),seedParty:()=>seedPartyDemo(),
+ get keep(){const K=blend&&blend.keep;return K?{t:K.b.t,x:K.b.x,y:K.b.y,r:K.b.r,R:K.b.R}:null},
+ get texts(){return texts.map(t=>({txt:t.txt,wait:t.wait||0,on:!(t.wait>0),y:t.y,life:t.life,stage:!!t.stage}))},get demo(){return demo}};
 reset();layout();requestAnimationFrame(frame);
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);

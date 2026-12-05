@@ -419,7 +419,7 @@ describe('power-ups in the replay', () => {
     await g.page.tap('#blendB', { force: true }); // it wobbles; a finger can still tap it
     await g.page.waitForTimeout(300);
     assert.deepEqual(await keys(), ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild', 'undo', 'blend']);
-    assert.deepEqual(await g.page.evaluate(() => window.__fs.clipIconsReady()), { pop: true, grow: true, swap: true, magnet: true, shake: true, wild: true, undo: true, blend: true });
+    assert.deepEqual(await g.page.evaluate(() => window.__fs.clipIconsReady()), { pop: true, grow: true, swap: true, magnet: true, shake: true, wild: true, undo: true, blend: true, party: true });
     assert.deepEqual(g.errors, []);
     await g.close();
   });

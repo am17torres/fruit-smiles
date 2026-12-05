@@ -323,7 +323,7 @@ describe('power-up rewards', () => {
 
   test('a new game starts with no power-ups', async () => {
     const g = await openGame();
-    assert.deepEqual((await g.state()).pw, { pop: 0, grow: 0, swap: 0, magnet: 0, shake: 0, wild: 0, undo: 0, blend: 0 });
+    assert.deepEqual((await g.state()).pw, { pop: 0, grow: 0, swap: 0, magnet: 0, shake: 0, wild: 0, undo: 0, blend: 0, party: 0 });
     const disabled = await g.page.evaluate(() => [...document.querySelectorAll('.pw')].every(b => b.disabled));
     assert.ok(disabled, 'every power-up button starts greyed out');
     await g.close();
@@ -379,7 +379,7 @@ describe('blender', () => {
     await g.close();
   });
 
-  test('blending empties the jar, scores, and hands control back', async () => {
+  test('blending turns everything but your biggest fruit into a smoothie, scores, and hands control back', async () => {
     const g = await openGame();
     await mergeTwoWatermelons(g);
     await g.page.evaluate(() => { const f = window.__fs; f.spawn(3, 60, f.JH - 32); f.spawn(5, 300, f.JH - 47); f.spawn(2, 190, f.JH - 26); });
@@ -393,7 +393,7 @@ describe('blender', () => {
     await g.page.waitForTimeout(5600);
     const s = await g.state();
     assert.equal(s.blend, false);
-    assert.equal(s.n, 0, 'jar is empty');
+    assert.deepEqual(s.tiers, [11], 'only the pumpkin is left');
     assert.ok(s.score > before.score, 'smoothie points were added');
     assert.equal(s.pw.blend, 0);
     assert.equal(await g.page.isVisible('#blendB'), false);
@@ -482,16 +482,20 @@ describe('Mega Splash demo', () => {
       await g.page.waitForFunction(() => window.__fs.s.playing);
       await g.page.waitForTimeout(1500);
       let s = await g.state();
-      assert.deepEqual(s.tiers, [11, 10], 'a pumpkin, then a watermelon');
+      assert.deepEqual([s.tiers[0], s.tiers[s.tiers.length - 1]], [11, 10], 'a pumpkin, then a watermelon');
+      assert.ok(s.tiers.slice(1, -1).every(t => t <= 3), 'small fruit beside them, for the shockwave');
       assert.equal(s.held, 10, 'holding a watermelon');
-      assert.equal(s.n, 2, 'nothing merges by itself');
+      assert.ok(s.n >= 6, 'with small fruit beside them: ' + s.n);
+      await g.page.waitForTimeout(800);
+      assert.equal((await g.state()).n, s.n, 'nothing merges by itself');
       assert.equal(s.over, false);
       const p = await g.page.evaluate(x => window.__fs.toScreen(x, 300), x);
       await g.page.touchscreen.tap(p.x, p.y);
-      await g.page.waitForFunction(() => window.__fs.s.n === 0, null, { timeout: 5000 });
+      await g.page.waitForFunction(() => window.__fs.s.n === 0 && window.__fs.s.pw.party === 1, null, { timeout: 5000 });
       s = await g.state();
-      assert.ok(s.score >= 1000, 'the splash is worth 1,000 (doubled by the combo): ' + s.score);
-      assert.equal(s.pw.blend, 2, 'a Blender for the watermelons, a bonus one for the splash');
+      assert.ok(s.score >= 6000, 'the splash is worth 3,000, doubled by the combo: ' + s.score);
+      assert.equal(s.pw.blend, 1, 'a Blender for the watermelons');
+      assert.equal(s.pw.party, 1, 'and a Fruit Party for the splash');
       assert.equal(s.best, 0, 'demo points do not count as a best');
       assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_best')), null);
       assert.deepEqual(g.errors, []);
@@ -506,6 +510,184 @@ describe('Mega Splash demo', () => {
     await g.page.waitForFunction(() => document.getElementById('play').textContent !== 'Play');
     await g.page.evaluate(() => { location.hash = ''; });
     await g.page.waitForFunction(() => document.getElementById('play').textContent === 'Play');
+    await g.close();
+  });
+});
+
+// what the jar shows in its middle: the big announcements that take turns there
+const stageWatch = (g, ms) => g.page.evaluate(ms => new Promise(res => {
+  const seen = [], t0 = performance.now(); let most = 0;
+  const tick = () => { const on = window.__fs.texts.filter(t => t.stage && t.on).map(t => t.txt);
+    most = Math.max(most, on.length); for (const t of on) if (seen[seen.length - 1] !== t && !seen.includes(t)) seen.push(t);
+    if (performance.now() - t0 < ms) requestAnimationFrame(tick); else res({ seen, most }); };
+  tick();
+}), ms);
+const smoothie = t => (t + 1) * (t + 2) * 3; // what a fruit is worth in a smoothie, or to a Mega splash's shockwave
+
+describe('the Blender keeps your biggest fruit', () => {
+  test('it floats up in a bubble while the rest is blended, then drops back in: only the rest is scored', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(1, 25, f.JH - 25, 0); f.spawn(3, 352, f.JH - 40, 0); f.spawn(5, 50, 120, 0); f.give('blend'); });
+    await g.page.waitForTimeout(1500);
+    const s0 = await g.state();
+    assert.equal(s0.n, 4);
+    await g.page.tap('#blendB', { force: true });
+    await g.page.waitForTimeout(1300);
+    const mid = await g.page.evaluate(() => window.__fs.keep);
+    assert.equal(mid.t, 11, 'the pumpkin is the one kept');
+    assert.ok(mid.y < 110 && mid.r < mid.R * 0.6, 'up at the top of the jar, shrunk into its bubble: ' + JSON.stringify(mid));
+    await g.page.waitForFunction(() => !window.__fs.s.blend, null, { timeout: 9000 });
+    let s = await g.state();
+    assert.deepEqual(s.tiers, [11]);
+    assert.equal(s.score - s0.score, smoothie(1) + smoothie(3) + smoothie(5), 'the smoothie is the other three');
+    assert.equal(s.pw.blend, 0);
+    await g.page.waitForTimeout(1500);
+    const b = (await g.page.evaluate(() => window.__fs.balls()))[0];
+    assert.ok(b.y > 400 && Math.abs(b.r - (await g.page.evaluate(() => window.__fs.T[11][1]))) < 1, 'back on the floor at full size: ' + JSON.stringify(b));
+    assert.equal(s.over, false);
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('with only that one fruit in the jar there is nothing to blend, and the Blender is not used up', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 190, f.JH - 100, 0); f.give('blend'); });
+    await g.page.waitForTimeout(500);
+    await g.page.tap('#blendB', { force: true });
+    await g.page.waitForTimeout(300);
+    const s = await g.state();
+    assert.equal(s.blend, false);
+    assert.equal(s.pw.blend, 1);
+    assert.deepEqual(s.tiers, [10]);
+    await g.close();
+  });
+});
+
+describe('MEGA SPLASH', () => {
+  // two pumpkins, one about to land on the other, and small fruit around them
+  const twoPumpkins = g => g.page.evaluate(() => { const f = window.__fs; f.clear();
+    f.spawn(1, 25, f.JH - 25, 0); f.spawn(2, 352, f.JH - 32, 0); f.spawn(4, 30, 150, 0); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
+
+  test('pays 3,000, its shockwave bursts every other fruit for what it would make in a smoothie, and wins a Fruit Party', async () => {
+    const g = await openGame();
+    await twoPumpkins(g);
+    await g.page.waitForFunction(() => window.__fs.s.shock, null, { timeout: 3000 });
+    const t0 = Date.now();
+    await g.page.waitForFunction(() => !window.__fs.s.shock, null, { timeout: 3000 });
+    assert.ok(Date.now() - t0 < 1200, 'the shockwave passes in under a second');
+    const s = await g.state();
+    assert.equal(s.n, 0, 'the jar is empty');
+    assert.equal(s.score, 3000 + smoothie(1) + smoothie(2) + smoothie(4));
+    assert.equal(s.pw.party, 1, 'the prize: a Fruit Party');
+    assert.equal(s.pw.blend, 0, 'not a Blender');
+    assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_party')), 'true', 'remembered as found');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('takes the stage at once; the news after it waits its turn instead of piling up on it', async () => {
+    const g = await openGame();
+    // two watermelons squish into a pumpkin (that unlocks the Blender), and another pumpkin lands on it moments later
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 100, f.JH - 99, 0); f.spawn(f.WM, 280, f.JH - 99, 0); f.spawn(1, 25, f.JH - 25, 0); f.spawn(f.MAX, 190, f.JH - 380, 0); });
+    const w = await stageWatch(g, 7000);
+    assert.equal(w.most, 1, 'one announcement at a time: ' + JSON.stringify(w));
+    assert.equal(w.seen[0], 'MEGA SPLASH!', 'the splash goes first, ahead of the Blender news queued before it: ' + JSON.stringify(w.seen));
+    for (const m of ['Secret unlocked: Blender!', 'You won a Fruit Party!']) assert.ok(w.seen.includes(m), m + ' ' + JSON.stringify(w.seen));
+    assert.ok(w.seen.some(m => /^Shockwave \+\d/.test(m)), JSON.stringify(w.seen));
+    const bonus = w.seen.findIndex(m => /^Bonus/.test(m));
+    assert.ok(bonus > w.seen.indexOf('You won a Fruit Party!'), 'power-up rewards come after the prize: ' + JSON.stringify(w.seen));
+    await g.close();
+  });
+
+  test('the Fruit Party arrives at the front of the tray and stays in view while the rewards fly in', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; for (const k of ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild']) f.give(k); });
+    await twoPumpkins(g);
+    await g.page.waitForFunction(() => window.__fs.s.pw.party === 1, null, { timeout: 4000 });
+    await g.page.waitForTimeout(2500); // the rewards have landed
+    const r = await g.page.evaluate(() => { const tr = document.getElementById('tray'), pb = document.getElementById('partyB'), a = tr.getBoundingClientRect(), b = pb.getBoundingClientRect();
+      return { first: [...tr.querySelectorAll('.pw')].find(x => !x.hidden).id, scroll: tr.scrollLeft, inView: b.left >= a.left - 1 && b.right <= a.right + 1 }; });
+    assert.deepEqual(r, { first: 'partyB', scroll: 0, inView: true });
+    await g.close();
+  });
+});
+
+describe('Fruit Party', () => {
+  // pairs apart from each other: strawberries, limes, plums, then a kiwi and an apple waiting for theirs
+  const pairs = g => g.page.evaluate(() => { const f = window.__fs; f.clear();
+    for (const [t, x, y] of [[3, 40, 520], [3, 340, 520], [2, 120, 420], [2, 300, 300], [1, 60, 300], [1, 330, 200], [4, 190, 480], [5, 200, 200]]) f.spawn(t, x, y, 0); });
+
+  test('every matching pair hops together and squishes, smallest first, the combo climbing, until nothing matches', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.setScore(450));
+    await pairs(g);
+    await g.page.evaluate(() => { window.__fs.give('party'); window.__fs.give('shake'); });
+    await g.page.waitForTimeout(1500);
+    const s0 = await g.state();
+    await g.page.tap('#partyB');
+    assert.equal((await g.state()).party, true);
+    // while it runs: no drops, no other power-ups, no rewards on stage
+    await g.tapWorld(190, 100);
+    await g.page.tap('#p_shake');
+    const w = await stageWatch(g, 1800);
+    let s = await g.state();
+    assert.equal(s.held, s0.held, 'the drop was ignored');
+    assert.equal(s.pw.shake, 1, 'Shake was not used');
+    assert.ok(!w.seen.some(m => /^Bonus/.test(m)), 'no rewards mid-party: ' + JSON.stringify(w.seen));
+    await g.page.waitForFunction(() => !window.__fs.s.party, null, { timeout: 8000 });
+    s = await g.state();
+    // strawberries make a lime; two of the three limes a plum; two of the plums a kiwi; the kiwis an apple; the apples an orange
+    assert.deepEqual([...s.tiers].sort((a, b) => a - b), [2, 3, 6]);
+    assert.equal(s.score - s0.score, 6 * 1 + 12 * 2 + 20 * 3 + 30 * 4 + 42 * 5, 'each squish times its place in the combo');
+    assert.equal(s.pw.party, 0);
+    assert.ok(await g.page.evaluate(() => window.__fs.clip.events.some(e => e.k === 'party')), 'its badge is in the replay');
+    const after = await stageWatch(g, 2500);
+    assert.ok(after.seen.some(m => /^Party over! \+420$/.test(m)), JSON.stringify(after.seen));
+    assert.ok(after.seen.some(m => /^Bonus/.test(m)), 'the reward it earned comes once the party is over: ' + JSON.stringify(after.seen));
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('with nothing to pair up it is not used up', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(1, 60, f.JH - 30, 0); f.spawn(2, 190, f.JH - 35, 0); f.spawn(3, 320, f.JH - 40, 0); f.give('party'); });
+    await g.page.waitForTimeout(400);
+    await g.page.tap('#partyB');
+    await g.page.waitForTimeout(300);
+    const s = await g.state();
+    assert.equal(s.party, false);
+    assert.equal(s.pw.party, 1);
+    await g.close();
+  });
+
+  test('a party\'s combo tops out at ×10, so it never pays more than the Mega splash that won it', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.seedParty());
+    await g.page.waitForTimeout(1000);
+    await g.page.tap('#partyB');
+    const top = await g.page.evaluate(() => new Promise(res => { let m = 0; const tick = () => { const s = window.__fs.s; m = Math.max(m, s.combo); if (s.party) requestAnimationFrame(tick); else res(m); }; tick(); }));
+    assert.equal(top, 10);
+    await g.close();
+  });
+
+  test('the #party-demo link hands you a packed jar and a Fruit Party; when the party is over, a real game starts', async () => {
+    const g = await openGame({ start: false });
+    await g.page.evaluate(() => { location.hash = 'party-demo'; });
+    await g.page.waitForFunction(() => document.getElementById('play').textContent === 'Play Fruit Party demo');
+    await g.page.tap('#play');
+    await g.page.waitForTimeout(1200);
+    let s = await g.state();
+    assert.ok(s.n >= 15, 'a packed jar: ' + s.n);
+    assert.equal(s.pw.party, 1);
+    assert.equal(await g.page.isVisible('#partyB'), true);
+    await g.page.tap('#partyB');
+    await g.page.waitForFunction(() => !window.__fs.s.party, null, { timeout: 15000 });
+    s = await g.state();
+    assert.equal(await g.page.evaluate(() => window.__fs.demo), false);
+    assert.equal(s.score, 0, 'the demo points are gone: a fresh game');
+    assert.equal(s.n, 0);
+    assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_best')), null);
+    assert.deepEqual(g.errors, []);
     await g.close();
   });
 });
@@ -1241,7 +1423,7 @@ describe('power-ups page', () => {
     }
     // the icons are the tray's own
     const same = await g.page.evaluate(() => [...document.querySelectorAll('#pList .pr')].slice(0, 7).map(r => r.querySelector('svg').innerHTML)
-      .every((h, i) => h === document.querySelectorAll('#tray .pw:not(#blendB) svg')[i].innerHTML));
+      .every((h, i) => h === document.querySelectorAll('#tray .pw:not(#blendB):not(#partyB) svg')[i].innerHTML));
     assert.ok(same, 'each icon matches its button');
     assert.match(rows.find(r => r.name === 'Undo').what, /last drop/);
     assert.match(rows.find(r => r.name === 'Pop').what, /pop/i);
@@ -1253,21 +1435,37 @@ describe('power-ups page', () => {
     await g.close();
   });
 
-  test('the Blender stays a secret until you have found one', async () => {
+  test('the Blender stays a secret until you have found one, and then the Fruit Party is the next secret', async () => {
     const g = await openGame();
     await openPowers(g);
-    let last = (await rowsOf(g)).pop();
+    let rows = await rowsOf(g), last = rows[rows.length - 1];
     assert.equal(last.name, 'Secret');
+    assert.equal(rows.filter(r => r.name === 'Secret').length, 1, 'one secret at a time');
     assert.doesNotMatch(last.what, /Blender|watermelon/i, 'no spoilers');
     await g.page.tap('#pClose');
     await g.page.tap('#resume');
     await mergeTwoWatermelons(g);
     assert.equal((await g.state()).pw.blend, 1, 'found one');
     await openPowers(g);
-    last = (await rowsOf(g)).pop();
-    assert.equal(last.name, 'Blender');
+    rows = await rowsOf(g);
+    const bl = rows.find(r => r.name === 'Blender');
+    assert.ok(bl && bl.icon > 0, 'the Blender, with its icon');
+    assert.match(bl.what, /watermelon/);
+    assert.match(bl.what, /biggest fruit/);
+    last = rows[rows.length - 1];
+    assert.equal(last.name, 'Secret', 'and a new secret after it');
+    assert.match(last.what, /better than the Blender/);
+    assert.doesNotMatch(last.what, /Party|pumpkin|Mega/i, 'no spoilers');
+    await g.page.tap('#pClose');
+    await g.page.tap('#resume');
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
+    await g.page.waitForFunction(() => window.__fs.s.pw.party === 1, null, { timeout: 5000 });
+    await openPowers(g);
+    rows = await rowsOf(g);
+    assert.deepEqual(rows.map(r => r.name).slice(-2), ['Blender', 'Fruit Party']);
+    last = rows[rows.length - 1];
     assert.ok(last.icon > 0, 'with its icon');
-    assert.match(last.what, /watermelon/);
+    assert.match(last.what, /Mega splash/);
     await g.close();
   });
 
