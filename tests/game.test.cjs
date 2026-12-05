@@ -657,10 +657,10 @@ describe('core play', () => {
 describe('layout', () => {
   // the edges of things, in screen pixels
   const grid = g => g.page.evaluate(() => {
-    const box = e => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+    const box = e => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
     const f = window.__fs, RIM = 14.5, slots = [...document.querySelectorAll('#tray .pw:not([hidden]), #tray .slot')].map(box);
-    return { menu: box('#pauseB'), next: box('#tNext'), ladder: box('#legend .lt'), cam: box('#clipB'), score: box('#tScore'), track: box('#meter'),
-      slots, jarL: f.toScreen(-RIM, 0).x, jarR: f.toScreen(f.JW + RIM, 0).x, fill: f.toScreen(0, 0).y, W: innerWidth, sw: document.documentElement.scrollWidth };
+    return { menu: box('#pauseB'), next: box('#tNext'), nextFruit: box('#nextC'), ladder: box('#legend .lt'), cam: box('#clipB'), score: box('#tScore'), track: box('#meter'),
+      slots, jarL: f.toScreen(-RIM, 0).x, jarR: f.toScreen(f.JW + RIM, 0).x, fill: f.toScreen(0, 0).y, aim: f.toScreen(0, -130).y, W: innerWidth, sw: document.documentElement.scrollWidth };
   });
   const near = (a, b, at) => assert.ok(Math.abs(a - b) < 1.5, `${a} vs ${b}: ${at}`);
   const SIZES = [{}, { viewport: { width: 360, height: 640 } }, { viewport: { width: 390, height: 844 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }];
@@ -679,6 +679,23 @@ describe('layout', () => {
     }
   });
 
+  test('every box is as tall as a power-up: the top row, Next and the tray', async () => {
+    for (const o of [...SIZES, { viewport: { width: 844, height: 390 } }]) {
+      const g = await openGame(o);
+      if (o.start === false) await g.page.click('#play');
+      await g.page.evaluate(() => window.__fs.give('pop'));
+      const r = await grid(g), at = JSON.stringify(o), pw = r.slots[0];
+      assert.ok(pw.h >= 48, 'a power-up is a comfortable thumb target: ' + at);
+      for (const k of ['menu', 'score', 'cam', 'next']) near(r[k].h, pw.h, k + ' ' + at);
+      for (const sl of r.slots) near(sl.h, pw.h, 'slot ' + at);
+      assert.ok(r.nextFruit.t >= r.next.t && r.nextFruit.b <= r.next.b && r.nextFruit.w >= 30, 'the next fruit fits its box, under its label: ' + at);
+      assert.ok(r.next.t - r.menu.b >= 7.5, 'Next stays clear of the top bar: ' + at);
+      near(r.ladder.t - r.next.b, 8, 'Next sits just above the ladder: ' + at);
+      near(r.ladder.t, r.fill, 'which starts level with the fill line: ' + at);
+      await g.close();
+    }
+  });
+
   test('the jar fills columns 2-5: the score box and camera above it and the tray below line up with its edges', async () => {
     for (const o of SIZES) {
       const g = await openGame(o);
@@ -691,8 +708,10 @@ describe('layout', () => {
       near(r.slots[1].l, r.jarL, 'slot 2 ' + at); near(r.slots[4].r, r.jarR, 'slot 5 ' + at);
       near(r.track.l, r.menu.l, 'track left ' + at); near(r.track.r, r.jarR, 'track right ' + at);
       for (let i = 1; i < 5; i++) near(r.slots[i].l - r.slots[i - 1].r, 8, 'gutter ' + at);
-      // a tall phone has height to spare: it goes to the sky between the top bar and the play area, keeping the play area by your thumb
-      if (o.viewport && o.viewport.height === 844) assert.ok(r.next.t - r.menu.b >= 8, at); else near(r.next.t - r.menu.b, 8, 'gutter under the menu ' + at);
+      // the play area takes all the height it can: its aiming space, or Next above the fill line, reaches the gutter under the
+      // top bar. A tall phone has height to spare: it goes to the sky above, keeping the play area by your thumb
+      assert.ok(r.next.t - r.menu.b >= 7.5 && r.aim - r.menu.b >= 7.5, 'nothing under the top bar ' + at);
+      if (!(o.viewport && o.viewport.height === 844)) near(Math.min(r.next.t, r.aim) - r.menu.b, 8, 'gutter under the top bar ' + at);
       assert.ok(r.sw <= r.W, 'nothing spills sideways: ' + at);
       await g.close();
     }
