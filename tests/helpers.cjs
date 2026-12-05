@@ -3,11 +3,29 @@
 //  - window.__FS_TEST__ set, so the game exposes window.__fs (state + a few actions)
 //  - an analyser spliced in front of the speakers, so tests can measure real audio output
 //  - page errors collected, so any test can assert "no errors happened"
+//  - saved data (localStorage) that starts empty, then lasts across reloads and copies opened with openCopy()
 const path = require('path');
+const fs = require('fs');
+const http = require('http');
 const { chromium, devices } = require('playwright');
 const { downloadsSide } = require('./fake-downloads.cjs');
 
-const GAME = 'file://' + path.resolve(__dirname, '..', 'index.html');
+// The game is served from a local web server, as the real page is, not opened as a file:
+// a file:// page's saved data (localStorage) is sometimes lost across a reload in this browser.
+const FILE = path.resolve(__dirname, '..', 'index.html');
+let server, GAME;
+async function gameUrl() {
+  if (!server) {
+    server = http.createServer((req, res) => {
+      if (req.url.split('?')[0] !== '/index.html') { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(fs.readFileSync(FILE));
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    GAME = `http://127.0.0.1:${server.address().port}/index.html`;
+  }
+  return GAME;
+}
 
 let browser;
 async function getBrowser() {
@@ -17,6 +35,8 @@ async function getBrowser() {
 async function closeBrowser() {
   if (browser) await browser.close();
   browser = null;
+  if (server) await new Promise(r => server.close(r));
+  server = null;
 }
 
 // downloads: 'ok', 'decline' or 'none' gives the page a stand-in for the platform's downloads capability;
@@ -27,13 +47,10 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
   if (viewport) opts.viewport = viewport;
   if (colorScheme) opts.colorScheme = colorScheme;
   const context = await b.newContext(opts);
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => {
+  // every page in this context (a reload, or a second copy of the game) gets the same set-up
+  await context.addInitScript(() => {
     window.__FS_TEST__ = true;
-    try { localStorage.clear(); } catch (e) {}
+    try { if (!localStorage.getItem('__fs_test')) { localStorage.clear(); localStorage.setItem('__fs_test', '1'); } } catch (e) {}
     const A = window.AudioContext;
     window.__ctxs = [];
     window.AudioContext = class extends A {
@@ -60,13 +77,17 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       return Math.sqrt(s / d.length);
     };
   });
-  if (downloads) await page.addInitScript(downloadsSide, downloads);
-  if (noWebp) await page.addInitScript(() => {
+  if (downloads) await context.addInitScript(downloadsSide, downloads);
+  if (noWebp) await context.addInitScript(() => {
     const to = HTMLCanvasElement.prototype.toDataURL, tb = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toDataURL = function (t, ...r) { return to.call(this, t === 'image/webp' ? 'image/png' : t, ...r); };
     HTMLCanvasElement.prototype.toBlob = function (cb, t, ...r) { return tb.call(this, cb, t === 'image/webp' ? 'image/png' : t, ...r); };
   });
-  await page.goto(GAME);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(await gameUrl());
   await page.waitForFunction(() => window.__fs);
   if (start) {
     await page.tap('#play');
@@ -109,6 +130,10 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       const R = Math.random; Math.random = () => v;
       try { return (0, eval)(src)(); } finally { Math.random = R; }
     }, [v, `(${fn})`]),
+    // load the page again, as a player coming back later would (saved data kept)
+    reload: async () => { await page.reload(); await page.waitForFunction(() => window.__fs); },
+    // a second copy of the game open at the same time, sharing saved data (another tab, or the chat panel and the full page)
+    openCopy: async () => { const p = await context.newPage(); await p.goto(GAME); await p.waitForFunction(() => window.__fs); return p; },
     close: () => context.close(),
   };
   return api;
