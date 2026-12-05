@@ -5,6 +5,7 @@
 //  - page errors collected, so any test can assert "no errors happened"
 const path = require('path');
 const { chromium, devices } = require('playwright');
+const { pageSide } = require('./fake-room.cjs');
 
 const GAME = 'file://' + path.resolve(__dirname, '..', 'index.html');
 
@@ -18,7 +19,8 @@ async function closeBrowser() {
   browser = null;
 }
 
-async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
+// room: a relay from fake-room.cjs, so this page can play with others; roomMode: 'ok', 'none' or 'deny'
+async function openGame({ start = true, device = 'iPhone 13', viewport, room, roomMode } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
@@ -56,6 +58,8 @@ async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
       return Math.sqrt(s / d.length);
     };
   });
+  if (room) await room.attach(context, page, roomMode || 'ok');
+  else if (roomMode) await page.addInitScript(pageSide, roomMode);
   await page.goto(GAME);
   await page.waitForFunction(() => window.__fs);
   if (start) {
@@ -104,4 +108,4 @@ async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
   return api;
 }
 
-module.exports = { openGame, closeBrowser };
+module.exports = { openGame, closeBrowser, getBrowser };
