@@ -62,11 +62,14 @@ body{font-family:Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
 .tile small{font-size:12px;font-weight:600;color:#5d6b8c;letter-spacing:.02em}
 .tile b{font-size:22px;height:24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile.sm b{font-size:18px}.tile.xs b{font-size:15px}
-.sb{height:var(--sh,62px);min-width:0;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18);display:flex;align-items:center;justify-content:space-between;padding:0 14px;line-height:1}
+.sb{height:var(--sh,62px);min-width:0;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18);display:flex;align-items:center;padding:0;line-height:1}
 .sb small{display:block;font-size:12px;font-weight:600;color:#5d6b8c;letter-spacing:.02em;white-space:nowrap}
-.sb .cur{min-width:0}.sb .cur b{display:block;margin-top:3px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* the score takes 65% of the box and Best 35%, so the divider stays put as the numbers and stars change */
+.sb .cur{flex:1 1 0;min-width:0;padding:0 8px 0 14px}.sb .cur b{display:block;margin-top:3px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb.sm .cur b{font-size:22px}.sb.xs .cur b{font-size:18px}
-.sb .bst{flex:none;text-align:right;border-left:2px solid #e6eef3;padding-left:12px;margin-left:10px}
+.sb .bst{flex:0 0 35%;min-width:0;text-align:right;border-left:2px solid #e6eef3;padding:0 12px 0 10px}
+/* when Best would not fit its 35%: smaller numbers, a wrapped "New best!", and only then a wider Best side */
+.sb.bsm .bst b{font-size:14px}.sb.bxs .bst b{font-size:12px}.sb.bxs .bst small{font-size:11px}.sb.bwrap .bst.nb small{white-space:normal}.sb.bgrow .bst{flex:0 0 auto}
 .sb .bst b{display:block;margin-top:4px;font-size:16px;font-weight:700;color:#5d6b8c;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb .bst i{display:none}
 /* MEGA SPLASH stars: one per splash, three at most, beside the score they were earned with */
@@ -74,8 +77,8 @@ body{font-family:Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
 .stars svg{width:12px;height:12px;display:block}.stars svg.arr{visibility:hidden}.stars svg.got{animation:starIn .5s cubic-bezier(.3,1.8,.5,1)}
 @keyframes starIn{0%{transform:scale(2.2)}}
 .sb .bst.nb .stars{display:none}
-/* a narrow bar: the stars sit smaller, on a line of their own under their label */
-.sb.tight .cur .stars:not(:empty),.sb.tight .bst:not(.nb) .stars:not(:empty){display:flex;margin:2px 0 0;gap:0}.sb.tight .bst .stars{justify-content:flex-end}.sb.tight .stars svg{width:10px;height:10px}
+/* a side too narrow for its label and stars on one line: the stars move under the label (smaller only when space is very short) */
+.sb.tl .cur .stars:not(:empty),.sb.tr .bst:not(.nb) .stars:not(:empty){display:flex;margin:2px 0 0;gap:0}.sb.tr .bst .stars{justify-content:flex-end}.sb.tl .cur .stars svg,.sb.bxs .bst .stars svg{width:10px;height:10px}
 .row .stars svg{width:14px;height:14px}.mega .stars svg{width:16px;height:16px}
 .fst{display:flex;justify-content:center;gap:6px;margin:2px 0 10px}.fst svg{width:30px;height:30px}.fst svg.no{opacity:.22;filter:grayscale(1)}
 .fstar{position:fixed;width:22px;height:22px;z-index:30;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,214,60,.9))}.fstar svg{width:100%;height:100%;display:block}
@@ -963,8 +966,9 @@ function hud(){meter();if(!demo&&beats(stars,score,bestStars,best))saveBest();co
  starRow($('curS'),stars);starRow($('bestS'),bestStars);
  // past the best you came in with, and still the record (another copy may have saved a better one): the crown says so, rather than a second copy of the same number
  const nb=!demo&&score>0&&beats(stars,score,bestStars0,best0)&&score===best&&stars===bestStars;$('tBest').classList.toggle('nb',nb);$('bestL').textContent=nb?'New best!':'Best';
- // only when the box would not otherwise fit: first the stars move under their labels, then the score steps down a size
- const sb=$('tScore'),cur=sb.firstElementChild,over=()=>sb.scrollWidth>sb.clientWidth||cur.scrollWidth>cur.clientWidth;sb.classList.remove('tight','sm','xs');for(const c of['tight','sm','xs'])if(over())sb.classList.add(c);
+ // each side steps down only as far as it must to fit: Best inside its 35% first, then the score in the rest
+ const sb=$('tScore'),cur=sb.firstElementChild,bs=$('tBest'),spill=e=>[e,...e.children].some(c=>c.scrollWidth>c.clientWidth+.5);sb.classList.remove('tl','tr','sm','xs','bsm','bxs','bwrap','bgrow');
+ for(const c of['tr','bsm','bxs','bwrap','bgrow'])if(spill(bs))sb.classList.add(c);for(const c of['tl','sm','xs'])if(spill(cur))sb.classList.add(c);
  const show=(b,n,on)=>{const was=b.hidden;b.hidden=!(n>0||on);b.querySelector('b').textContent=Math.max(0,n-(pending[b.dataset.k]||0));b.classList.toggle('incoming',n>0&&n<=(pending[b.dataset.k]||0)&&!on);return was!==b.hidden};
  // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
  const tr=$('tray'),at0=tr.scrollLeft<4;let moved=false;
@@ -1266,7 +1270,7 @@ if(window.__FS_TEST__)window.__fs={
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
- setScore:v=>{score=v;checkPowers();hud()},
+ setScore:v=>{score=v;checkPowers();hud()},setStars:n=>{stars=n;hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,
  gameOver:()=>gameOver(),
  get clip(){const f=clip.frames;return{events:clip.events.map(e=>({k:e.k,t:e.t,end:e.end,slot:e.slot})),ts:f.map(x=>x.t),n:f.length,span:f.length?f[f.length-1].t-f[0].t:0,last:f.length?f[f.length-1].t:0,open:clip.open,busy:clip.busy,cost:clip.grabs?clip.cost/clip.grabs:0,webp:canWebp,dl:clip.dl===undefined?'pending':clip.dl?'ok':'none',made:clip.made,W:CL_W,H:CL_H,overT:clip.overT}},

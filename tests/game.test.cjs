@@ -1372,6 +1372,35 @@ describe('HUD', () => {
     }
   });
 
+  test('the score box splits 65 / 35 and holds it as the numbers and stars change; nothing ever spills out', async () => {
+    const states = [ // the saved record, then this game's score and stars
+      [{ score: 20000, stars: 0 }, 0, 0], [{ score: 45210, stars: 2 }, 12040, 1],
+      [{ score: 123456, stars: 3 }, 98765, 3], [{ score: 20000, stars: 1 }, 30500, 2], [{ score: 1234567, stars: 3 }, 1234560, 3]];
+    for (const [viewport, phone] of [[{ width: 430, height: 932 }, true], [{ width: 390, height: 844 }, true], [{ width: 360, height: 640 }, true], [{ width: 320, height: 568 }, false], [{ width: 844, height: 390 }, false]]) {
+      const g = await openGame({ viewport });
+      for (const [rec, sc, st] of states) {
+        if (viewport.width === 844 && sc >= 1e6) continue; // a sideways phone's box is too narrow for two numbers in the millions at once
+        await g.page.evaluate(r => localStorage.setItem('fs_record', JSON.stringify(r)), rec);
+        await g.reload(); await g.page.tap('#play');
+        await g.page.evaluate(([sc, st]) => { window.__fs.setStars(st); window.__fs.setScore(sc); }, [sc, st]);
+        await g.page.waitForTimeout(600); // stars popped in
+        const r = await g.page.evaluate(() => { const box = document.getElementById('tScore'), b = box.getBoundingClientRect(), d = document.getElementById('tBest').getBoundingClientRect();
+          const shown = [...box.querySelectorAll('small, b, .stars svg, i')].filter(e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
+          const fs = id => parseFloat(getComputedStyle(document.getElementById(id)).fontSize);
+          return { split: (d.left - b.left) / b.width * 100, spill: [box, ...box.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 0.5).map(e => e.id || e.className || e.tagName),
+            outside: shown.filter(e => { const r = e.getBoundingClientRect(); return r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom; }).map(e => e.id || e.tagName),
+            crossing: shown.filter(e => { const r = e.getBoundingClientRect(); return r.left < d.left - 0.5 && r.right > d.left + 0.5; }).map(e => e.id || e.tagName),
+            score: fs('score'), best: fs('best'), label: fs('bestL') }; });
+        const at = JSON.stringify({ viewport, rec, sc, st, r });
+        assert.deepEqual([r.spill, r.outside, r.crossing], [[], [], []], 'everything fits inside its side: ' + at);
+        if (phone && rec.score < 1e6) assert.ok(Math.abs(r.split - 65) < 1, 'the divider sits at 65%: ' + at);
+        else assert.ok(r.split > 55 && r.split < 66, 'a best in the millions, or the narrowest boxes: Best may take a little more room: ' + at);
+        assert.ok(r.score > r.best && r.best >= 12 && r.label >= 11, 'the score stays the big number, and Best stays readable: ' + at);
+      }
+      await g.close();
+    }
+  });
+
   test('past your best, the Best side shows a crown instead of a second copy of the number', async () => {
     const g = await openGame();
     await g.page.evaluate(() => localStorage.setItem('fs_best', '120480'));
