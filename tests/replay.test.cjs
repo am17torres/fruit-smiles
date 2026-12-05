@@ -70,10 +70,11 @@ describe('recording', () => {
     const g = await openGame();
     await playFor(g, 1.5);
     await g.page.tap('#pauseB');
+    const t0 = await g.page.evaluate(() => window.__fs.time); // the game's clock stands still while paused
     await g.page.tap('#oRestart');
     const c = await clipOf(g);
-    assert.ok(c.n < 8, `${c.n} frames left from the last game`);
-    assert.equal(await g.page.evaluate(() => document.getElementById('clipB').disabled), true);
+    assert.ok(c.ts.every(t => t > t0), `${c.ts.filter(t => t <= t0).length} frames left from the last game`);
+    assert.equal(await g.page.evaluate(() => document.getElementById('clipB').disabled), c.n < 8, 'the camera waits for new footage');
     await g.close();
   });
 
@@ -273,6 +274,96 @@ describe('the camera button', () => {
     const cam = await box(g, '#clipB'), q = await box(g, '#legQ'), bar = await box(g, '#top');
     assert.ok(cam.right <= q.left - 6 && Math.abs(cam.top - q.top) < 1, `camera ${JSON.stringify(cam)}, guide ${JSON.stringify(q)}`);
     assert.ok(cam.top >= bar.bottom && cam.left >= 0);
+    await g.close();
+  });
+});
+
+describe('power-ups in the replay', () => {
+  // what a kept frame shows inside a badge's box: white (the badge), dark ink (its icon and name), each as a share
+  const inBadge = (g, i, b) => g.page.evaluate(([i, b]) => {
+    const d = window.__fs.clipCanvas(i).getContext('2d').getImageData(b.x, b.y, b.w, b.h).data, n = b.w * b.h;
+    let white = 0, icon = 0, name = 0;
+    for (let y = 0, j = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, j += 4) {
+      const [r, gg, bl] = [d[j], d[j + 1], d[j + 2]];
+      if (r > 238 && gg > 238 && bl > 238) white++;
+      else if (r < 90 && gg < 100 && bl < 140) { if (x >= 6 && x < 32) icon++; else if (x >= 34) name++; }
+    }
+    return { white: white / n, icon, name };
+  }, [i, b]);
+  const frameAt = (c, t) => c.ts.findIndex(x => x >= t);
+  // how wide the badge is drawn in frame i: the span of pixels along its middle that differ from frame `ref`
+  const badgeWidth = (g, i, ref, b) => g.page.evaluate(([i, ref, b]) => {
+    const row = k => window.__fs.clipCanvas(k).getContext('2d').getImageData(0, b.y + (b.h >> 1) - 2, 240, 5).data;
+    const d = row(i), r = row(ref);
+    let lo = 1e9, hi = -1;
+    for (let j = 0; j < d.length; j += 4) if (Math.abs(d[j] - r[j]) + Math.abs(d[j + 1] - r[j + 1]) + Math.abs(d[j + 2] - r[j + 2]) > 24) { const x = (j / 4) % 240; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    return hi < 0 ? 0 : hi - lo + 1;
+  }, [i, ref, b]);
+
+  test('a power-up used while recording shows its icon and name: it pops in, holds, then fades', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('shake'));
+    await playFor(g, 1);
+    await g.page.tap('#p_shake');
+    await g.page.waitForTimeout(2300);
+    const c = await clipOf(g), use = c.events[0], b = await g.page.evaluate(() => window.__fs.clipBadgeBox('shake'));
+    assert.deepEqual(c.events.map(e => e.k), ['shake']);
+    const before = await inBadge(g, frameAt(c, use.t) - 1, b);
+    const held = await inBadge(g, frameAt(c, use.t + 0.6), b), gone = await inBadge(g, frameAt(c, use.t + 1.85), b);
+    assert.ok(before.white < 0.05, `no badge before: ${JSON.stringify(before)}`);
+    assert.ok(held.white > 0.55 && held.icon >= 8 && held.name >= 15, `badge with icon and name: ${JSON.stringify(held)}`);
+    // it pops in over a few frames: smaller at first, then a little bigger than its size, then settles
+    const ref = frameAt(c, use.t) - 1, widths = [];
+    for (let i = frameAt(c, use.t + 0.03); c.ts[i] < use.t + 0.6; i++) widths.push(await badgeWidth(g, i, ref, b));
+    const full = await badgeWidth(g, frameAt(c, use.t + 0.6), ref, b);
+    assert.ok(widths[0] < full * 0.95 && Math.max(...widths) > full, `it pops in: ${widths} then ${full}`);
+    assert.ok(gone.white < 0.05, `then it's gone: ${JSON.stringify(gone)}`);
+    await g.close();
+  });
+
+  test('every power-up gets its badge, at the moment it takes effect', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.noMerge = true; for (let i = 0; i < 6; i++) f.spawn(2 + (i % 3), 50 + i * 56, f.JH - 60, 0); for (const k of ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild', 'undo', 'blend']) f.give(k); });
+    await playFor(g, 1);
+    const keys = async () => (await clipOf(g)).events.map(e => e.k);
+    const fruitAt = () => g.page.evaluate(() => { const b = window.__fs.balls().filter(b => b.t >= 0).sort((a, b) => b.y - a.y)[0]; return { x: b.x, y: b.y }; });
+    for (const k of ['pop', 'grow']) {
+      await g.page.tap('#p_' + k);
+      assert.ok(!(await keys()).includes(k), `${k} armed is not yet used`);
+      const f = await fruitAt();
+      await g.tapWorld(f.x, f.y);
+      await g.page.waitForFunction(k => window.__fs.clip.events.some(e => e.k === k), k);
+    }
+    for (const k of ['swap', 'magnet', 'shake', 'wild']) { await g.page.tap('#p_' + k); await g.page.waitForTimeout(120); }
+    await g.page.waitForTimeout(400);
+    await g.tapWorld(190, 120); // drop (the rainbow), so there is something to undo
+    await g.page.waitForTimeout(500);
+    await g.page.tap('#pUndo');
+    await g.page.waitForTimeout(400);
+    await g.page.tap('#blendB', { force: true }); // it wobbles; a finger can still tap it
+    await g.page.waitForTimeout(300);
+    assert.deepEqual(await keys(), ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild', 'undo', 'blend']);
+    assert.deepEqual(await g.page.evaluate(() => window.__fs.clipIconsReady()), { pop: true, grow: true, swap: true, magnet: true, shake: true, wild: true, undo: true, blend: true });
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('a power-up put away unused shows no badge, and a Rainbow taken back loses its badge', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.give('pop'); f.give('wild'); f.spawn(1, 190, 400, 0); });
+    await playFor(g, 1);
+    await g.page.tap('#p_pop');
+    await g.page.tap('#p_pop', { force: true }); // a lit button wobbles
+    assert.deepEqual((await clipOf(g)).events, [], 'Pop armed and put away');
+    await g.page.tap('#p_wild');
+    await g.page.waitForTimeout(600);
+    await g.page.tap('#p_wild', { force: true });
+    await g.page.waitForTimeout(600);
+    const c = await clipOf(g), b = await g.page.evaluate(() => window.__fs.clipBadgeBox('wild'));
+    assert.equal(c.events.length, 1);
+    assert.ok(c.events[0].end > c.events[0].t, 'the badge was ended');
+    assert.ok((await inBadge(g, frameAt(c, c.events[0].t + 0.4), b)).white > 0.55, 'shown while the rainbow was in hand');
+    assert.ok((await inBadge(g, c.n - 1, b)).white < 0.05, 'gone once it was taken back');
     await g.close();
   });
 });

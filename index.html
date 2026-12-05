@@ -502,7 +502,7 @@ function checkPowers(){const got=[];
 const SW=3.2,HOLD=3.8,DRAIN=5.4,CX=JW/2;
 function startBlend(){audio();if(!pw.blend||blend||over||!playing||paused)return;
  if(!balls.length){say(JW/2,JH*.5,'Nothing to blend yet!',24,'#fff',true);return}
- pw.blend--;snap=null;lastDrop=0;dangerT=0;setMode('');let A=0,rgb=[0,0,0],pts=0;const cols=[];
+ pw.blend--;clipPower('blend');snap=null;lastDrop=0;dangerT=0;setMode('');let A=0,rgb=[0,0,0],pts=0;const cols=[];
  balls.forEach((b,i)=>{b.order=i});
  for(const b of balls){const a=b.r*b.r,c=b.t<0?'#ff7ab0':T[b.t][2];A+=a;[1,3,5].forEach((i,j)=>rgb[j]+=parseInt(c.slice(i,i+2),16)*a);pts+=b.t<0?10:(b.t+1)*(b.t+2)*3;
   if(b.t>=0&&!cols.includes(LIGHT[b.t]))cols.push(LIGHT[b.t]);
@@ -554,7 +554,7 @@ function drawSmoothie(g){const B=blend;if(!B)return;
 function undo(){audio();if(!snap||!pw.undo||blend||!playing||paused)return;const u=pw.undo-1,sn=snap;snap=null;
  balls=sn.balls.map(b=>({...b,P:null,hit:0,sqT:time,sqK:.12,sqA:-Math.PI/2,mood:'happy',moodT:time+.7}));balls.forEach(prep);
  ({score,held,next,biggest,topCombo,nextPower,powerFrom}=sn);wildFrom=sn.wildFrom??null;pw={...sn.pw,undo:u};pending={};combo=0;parts=[];texts=[];dangerT=0;lastDrop=0;cool=.25;magnetT=0;
- say(JW/2,JH*.4,'Undo!',36,'#ffe14a',true);tone(900,.35,'sine',.15,.35);tone(1300,.25,'triangle',.06,.4);
+ clipPower('undo');say(JW/2,JH*.4,'Undo!',36,'#ffe14a',true);tone(900,.35,'sine',.15,.35);tone(1300,.25,'triangle',.06,.4);
  if(over){over=false;$('over').hidden=true;musicSync()}
  setMode('');drawNext();hud()}
 
@@ -803,8 +803,8 @@ function start(){audio();demo=false;reset();clipClear();playing=true;paused=fals
 function toWorld(e){return{x:(e.clientX-OX)/S,y:(e.clientY-OY)/S}}
 let pressing=false,pressArm=false,cancelAim=false;
 cv.addEventListener('pointerdown',e=>{audio();if(!playing||over||paused)return;const p=toWorld(e);
- if(mode==='pop'){const b=balls.find(b=>inside(b,p.x,p.y,6));if(b){b.dead=true;balls=balls.filter(x=>!x.dead);burst(b.x,b.y,b.t<0?'#fff':T[b.t][2],24);ring(b.x,b.y,b.r,'#fff');sPop(2,1);pw.pop--;setMode('')}return}
- if(mode==='grow'){const b=balls.find(b=>inside(b,p.x,p.y,6));if(b){if(b.t<0||b.t>=MAX){say(b.x,b.y-b.r,'Already huge!',20,'#fff')}else{setTier(b,b.t+1);if(b.t>seen){seen=b.t;legDirty=true}b.mood='happy';b.moodT=time+1;b.sqT=time;b.sqK=.25;b.sqA=-Math.PI/2;biggest=Math.max(biggest,b.t);ring(b.x,b.y,b.R,T[b.t][2]);burst(b.x,b.y,T[b.t][2],18);tone(500,.3,'triangle',.14,2);pw.grow--;setMode('')}}return}
+ if(mode==='pop'){const b=balls.find(b=>inside(b,p.x,p.y,6));if(b){b.dead=true;balls=balls.filter(x=>!x.dead);burst(b.x,b.y,b.t<0?'#fff':T[b.t][2],24);ring(b.x,b.y,b.r,'#fff');sPop(2,1);pw.pop--;setMode('');clipPower('pop')}return}
+ if(mode==='grow'){const b=balls.find(b=>inside(b,p.x,p.y,6));if(b){if(b.t<0||b.t>=MAX){say(b.x,b.y-b.r,'Already huge!',20,'#fff')}else{setTier(b,b.t+1);if(b.t>seen){seen=b.t;legDirty=true}b.mood='happy';b.moodT=time+1;b.sqT=time;b.sqK=.25;b.sqA=-Math.PI/2;biggest=Math.max(biggest,b.t);ring(b.x,b.y,b.R,T[b.t][2]);burst(b.x,b.y,T[b.t][2],18);tone(500,.3,'triangle',.14,2);pw.grow--;setMode('');clipPower('grow')}}return}
  if(blend)return;
  pressing=true;pressArm=p.y>=0;cancelAim=false;aimX=p.x;cv.setPointerCapture?.(e.pointerId)});
 // drag a press from inside the jar back up above the top line to cancel the drop
@@ -817,13 +817,13 @@ addEventListener('keydown',e=>{if((e.key==='z'||e.key==='Z')&&playing&&!paused&&
 function usePower(k){audio();if(over||!playing||paused||blend)return;
  if(k==='pop'||k==='grow'){if(mode===k)setMode('');else if(pw[k]>0&&balls.length)setMode(k);return}
  // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
- if(k==='wild'&&held<0&&wildFrom!=null){held=wildFrom;wildFrom=null;pw.wild++;cool=Math.min(cool,.15);tone(660,.25,'triangle',.1,.5);hud();return}
+ if(k==='wild'&&held<0&&wildFrom!=null){held=wildFrom;wildFrom=null;pw.wild++;cool=Math.min(cool,.15);tone(660,.25,'triangle',.1,.5);hud();clipPowerBack('wild');return}
  if(!pw[k])return;
  if(k==='shake'){for(const b of balls){b.vy-=rnd(450,750)*Math.min(1.4,60/b.R+.5);b.vx+=rnd(-260,260);b.w+=rnd(-5,5);b.mood='worry';b.moodT=time+.8}shakeAmp=12;tone(200,.4,'square',.06,2)}
  if(k==='wild'){if(held<0)return;wildFrom=held;held=-1;cool=Math.min(cool,.15);tone(660,.3,'triangle',.12,2)}
  if(k==='swap'){if(held<0)return;[held,next]=[next,held];drawNext();cool=Math.min(cool,.2);tone(520,.14,'triangle',.12,1.4);setTimeout(()=>tone(760,.14,'triangle',.12,.7),90)}
  if(k==='magnet'){magnetT=time+3;for(const b of balls){b.mood='happy';b.moodT=time+3}tone(260,.7,'sine',.14,3);say(JW/2,JH*.4,'Magnet!',32,'#ff4d6d',true)}
- pw[k]--;setMode('');hud()}
+ pw[k]--;setMode('');hud();clipPower(k)}
 for(const[k]of PW)$('p_'+k).onclick=()=>usePower(k);
 $('pUndo').onclick=$('oUndo').onclick=undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
@@ -853,7 +853,7 @@ addEventListener('hashchange',()=>{if(location.hash==='#blender-demo'&&playing&&
 // pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
 // or a WebP where the browser can make one, and offers the file to save or share.
 const CLIP_SEC=5,CLIP_FPS=15,CLIP_HOLD=.5,CLIP_MIN=8,CL_W=240,CL_X0=-40,CL_Y0=-HEAD-6,CL_K=CL_W/(JW-2*CL_X0),CL_JH=Math.round((JH+40-CL_Y0)*CL_K),CL_FOOT=34,CL_H=CL_JH+CL_FOOT;
-const clip={frames:[],pool:[],bg:null,ver:0,cost:0,grabs:0,overT:0,open:false,busy:false,from:'',shown:[],shownVer:-1,files:{},made:0,raf:0,url:'',dl:undefined};
+const clip={frames:[],pool:[],events:[],bg:null,ver:0,cost:0,grabs:0,overT:0,open:false,busy:false,from:'',shown:[],shownVer:-1,files:{},made:0,raf:0,url:'',dl:undefined};
 const canWebp=(()=>{try{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL('image/webp').startsWith('data:image/webp')}catch(e){return false}})();
 $('clipC').width=CL_W;$('clipC').height=CL_H;
 // saving a file goes through the viewer (in the Claude app on a phone that is the share sheet); null where it can't
@@ -889,10 +889,30 @@ function clipGrab(){
  if(sx+sw>cv.width){const o=sx+sw-cv.width;sw-=o;dw-=o*kx}if(sy+sh>cv.height){const o=sy+sh-cv.height;sh-=o;dh-=o*ky}
  if(sw>1&&sh>1)g.drawImage(cv,sx,sy,sw,sh,dx,dy,dw,dh);
  g.font='700 18px Fredoka,system-ui,sans-serif';g.textAlign='right';g.textBaseline='middle';g.fillStyle='#1d2b4f';g.fillText(score.toLocaleString(),CL_W-12,CL_JH+CL_FOOT/2+1);
+ for(const e of clip.events){const a=time-e.t;if(a>=0&&a<BADGE&&!(e.end&&time-e.end>=.25))clipBadge(g,e,a)}
  f.t=time;f.score=score;clip.frames.push(f);clip.ver++;
  clip.cost+=performance.now()-t0;clip.grabs++;
  if(clip.frames.length===CLIP_MIN)clipUI()}
-function clipClear(){clip.pool.push(...clip.frames);clip.frames=[];clip.ver++;clipUI()}
+// a power-up used while recording gets a badge in the replay: its icon and name pop in at the top left (clear of
+// the fruit you're holding, most of the time), hold,
+// then fade. Badges used close together stack, up to three.
+const BADGE=1.8,BFONT='700 16px Fredoka,system-ui,sans-serif',BNAME={...PNAME,blend:'Blender'},clipIcons={},bctx=document.createElement('canvas').getContext('2d');
+// each icon as an image, from the button it lives on (power-up tray, Undo, Blender)
+for(const[k,sel]of[...PW.map(([k])=>[k,'#p_'+k+' svg']),['undo','#pUndo svg'],['blend','#blendB svg']]){const sv=document.querySelector(sel);if(!sv)continue;
+ const c=sv.cloneNode(true);c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('width','48');c.setAttribute('height','48');c.setAttribute('style','color:#1d2b4f');
+ const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));clipIcons[k]=im}
+function clipPower(k){const used=new Set(clip.events.filter(e=>time-e.t<BADGE&&!e.end).map(e=>e.slot));let slot=0;while(used.has(slot)&&slot<2)slot++;clip.events.push({k,t:time,slot,end:0})}
+// a Rainbow taken back before it drops wasn't used after all: its badge goes
+function clipPowerBack(k){for(const e of clip.events)if(e.k===k&&!e.end&&time-e.t<BADGE)e.end=time}
+function badgeBox(e){bctx.font=BFONT;const w=Math.round(8+22+6+bctx.measureText(BNAME[e.k]).width+12),h=32;return{x:10,y:8+e.slot*38,w,h}}
+function clipBadge(g,e,a){const b=badgeBox(e),k=Math.min(1,a/.4),f=1+2.70158*(k-1)**3+1.70158*(k-1)**2,s=.4+.6*f;
+ const al=Math.min(1,a/.12)*(a>BADGE-.35?(BADGE-a)/.35:1)*(e.end?Math.max(0,1-(time-e.end)/.25):1);if(al<=0)return;
+ g.save();g.globalAlpha=al;g.translate(b.x+b.w/2,b.y+b.h/2);g.scale(s,s);g.translate(-b.w/2,-b.h/2);
+ g.fillStyle='rgba(0,40,60,.25)';g.beginPath();g.roundRect(0,3,b.w,b.h,b.h/2);g.fill();
+ g.fillStyle='#fff';g.beginPath();g.roundRect(0,0,b.w,b.h,b.h/2);g.fill();
+ const im=clipIcons[e.k];if(im&&im.complete&&im.naturalWidth)g.drawImage(im,8,5,22,22);
+ g.font=BFONT;g.textAlign='left';g.textBaseline='middle';g.fillStyle='#1d2b4f';g.fillText(BNAME[e.k],36,b.h/2+1);g.restore()}
+function clipClear(){clip.pool.push(...clip.frames);clip.frames=[];clip.events=[];clip.ver++;clipUI()}
 function clipUI(){const ok=clip.frames.length>=CLIP_MIN;$('clipB').disabled=!ok;$('oClip').hidden=!ok;clipLabels()}
 function clipLabels(){const v=clip.dl?'Save':'Make';$('clipGif').textContent=v+' GIF';$('clipWebp').textContent=v+' WebP';
  $('clipGif').disabled=$('clipWebp').disabled=clip.busy;$('clipWebp').hidden=!canWebp;$('clipBtns').classList.toggle('one',!canWebp)}
@@ -1015,7 +1035,8 @@ if(window.__FS_TEST__)window.__fs={
  setScore:v=>{score=v;checkPowers();hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,
  gameOver:()=>gameOver(),
- get clip(){const f=clip.frames;return{n:f.length,span:f.length?f[f.length-1].t-f[0].t:0,last:f.length?f[f.length-1].t:0,open:clip.open,busy:clip.busy,cost:clip.grabs?clip.cost/clip.grabs:0,webp:canWebp,dl:clip.dl===undefined?'pending':clip.dl?'ok':'none',made:clip.made,W:CL_W,H:CL_H,overT:clip.overT}},
+ get clip(){const f=clip.frames;return{events:clip.events.map(e=>({k:e.k,t:e.t,end:e.end,slot:e.slot})),ts:f.map(x=>x.t),n:f.length,span:f.length?f[f.length-1].t-f[0].t:0,last:f.length?f[f.length-1].t:0,open:clip.open,busy:clip.busy,cost:clip.grabs?clip.cost/clip.grabs:0,webp:canWebp,dl:clip.dl===undefined?'pending':clip.dl?'ok':'none',made:clip.made,W:CL_W,H:CL_H,overT:clip.overT}},
+ clipBadgeBox:(k,slot)=>badgeBox({k,slot:slot||0}),clipIconsReady:()=>Object.fromEntries(Object.entries(clipIcons).map(([k,im])=>[k,im.complete&&im.naturalWidth>0])),
  clipCanvas:i=>{const f=clip.open?clip.shown:clip.frames;return f[i<0?f.length+i:i].c},
  toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),get demo(){return demo}};
 reset();layout();requestAnimationFrame(frame);
