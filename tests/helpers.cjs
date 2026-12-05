@@ -5,7 +5,7 @@
 //  - page errors collected, so any test can assert "no errors happened"
 const path = require('path');
 const { chromium, devices } = require('playwright');
-const { downloadsSide } = require('./fake-downloads.cjs');
+const { downloadsSide, shareSide } = require('./fake-downloads.cjs');
 
 const GAME = 'file://' + path.resolve(__dirname, '..', 'index.html');
 
@@ -20,8 +20,10 @@ async function closeBrowser() {
 }
 
 // downloads: 'ok', 'decline' or 'none' gives the page a stand-in for the platform's downloads capability;
+// (left out, the page is a plain web page of its own, as on GitHub Pages);
+// share: 'ok', 'cancel' or 'needsTap' gives the page a phone's share sheet (see shareSide);
 // colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
-async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, colorScheme, noWebp } = {}) {
+async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, colorScheme, noWebp } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
@@ -61,6 +63,7 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
     };
   });
   if (downloads) await page.addInitScript(downloadsSide, downloads);
+  if (share) await page.addInitScript(shareSide, share);
   if (noWebp) await page.addInitScript(() => {
     const to = HTMLCanvasElement.prototype.toDataURL, tb = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toDataURL = function (t, ...r) { return to.call(this, t === 'image/webp' ? 'image/png' : t, ...r); };

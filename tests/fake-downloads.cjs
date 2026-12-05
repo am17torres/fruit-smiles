@@ -27,6 +27,23 @@ function downloadsSide(mode) {
   };
 }
 
+// A stand-in for a phone's share sheet (navigator.share with files), for the game on a plain web page.
+// Records each offer in window.__shared (the File objects). Modes: 'ok' (shared), 'cancel' (the person closes the sheet),
+// 'needsTap' (the first offer is refused because the tap that asked for it is too long ago, as Safari does; later ones work).
+function shareSide(mode) {
+  window.__shared = [];
+  window.__shareCalls = 0;
+  const err = (name) => Object.assign(new Error(name), { name });
+  navigator.canShare = (d = {}) => Array.isArray(d.files) && d.files.length > 0 && d.files.every(f => f instanceof File);
+  navigator.share = async (d = {}) => {
+    window.__shareCalls++;
+    await new Promise(r => setTimeout(r, 30));
+    if (mode === 'cancel') throw err('AbortError');
+    if (mode === 'needsTap' && window.__shareCalls === 1) throw err('NotAllowedError');
+    window.__shared.push(...d.files);
+  };
+}
+
 // Runs inside a page: decode an animated GIF or WebP with the browser's own ImageDecoder and describe it.
 // Returns { type, w, h, frames, loop, ms (total), durs, pix: the last frame's RGBA as a plain array }
 async function describeImage(blob, type) {
@@ -46,4 +63,4 @@ async function describeImage(blob, type) {
   return out;
 }
 
-module.exports = { downloadsSide, describeImage };
+module.exports = { downloadsSide, shareSide, describeImage };

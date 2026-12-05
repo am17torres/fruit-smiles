@@ -5,6 +5,7 @@ const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { openGame, closeBrowser } = require('./helpers.cjs');
 const { describeImage } = require('./fake-downloads.cjs');
+const fs = require('fs');
 
 after(closeBrowser);
 
@@ -230,8 +231,8 @@ describe('saving', () => {
     await g.close();
   });
 
-  test('where saving files is not available, the replay is still made and shown, with how to keep it', async () => {
-    for (const downloads of ['none', undefined]) {
+  test('inside Claude without file saving, the replay is still made and shown, with how to keep it', async () => {
+    for (const downloads of ['none']) {
       const g = await openGame({ downloads });
       await g.page.waitForFunction(() => window.__fs.clip.dl !== 'pending');
       await playFor(g, 1);
@@ -254,6 +255,83 @@ describe('saving', () => {
     assert.equal(await visible(g, '#clipWebp'), false);
     const gif = await box(g, '#clipGif'), card = await box(g, '#clip .card');
     assert.ok(gif.right - gif.left > (card.right - card.left) * 0.7, 'Save GIF takes the whole row');
+    await g.close();
+  });
+});
+
+describe('saving on a plain web page (as on GitHub Pages)', () => {
+  // the share sheet's file, decoded in the page
+  const sharedFile = g => g.page.evaluate(async src => {
+    const describe = (0, eval)('(' + src + ')'), f = window.__shared[0];
+    return { name: f.name, type: f.type, size: f.size, ...(await describe(f, f.type)), pix: null };
+  }, describeImage.toString());
+
+  test('on a computer, Save GIF and Save WebP download the files (even where the browser could share)', async () => {
+    const g = await openGame({ device: 'Desktop Chrome', viewport: { width: 1280, height: 800 }, start: false, share: 'ok' });
+    await g.page.click('#play');
+    await busyJar(g);
+    await playFor(g, 2);
+    await g.page.click('#clipB');
+    await g.page.waitForFunction(() => window.__fs.clip.open);
+    assert.equal(await g.page.textContent('#clipGif'), 'Save GIF');
+    for (const [btn, ext, head] of [['#clipGif', 'gif', 'GIF89a'], ['#clipWebp', 'webp', 'RIFF']]) {
+      const [dl] = await Promise.all([g.page.waitForEvent('download', { timeout: 30000 }), g.page.click(btn)]);
+      assert.match(dl.suggestedFilename(), new RegExp(`^fruit-smiles-\\d+\\.${ext}$`));
+      const bytes = fs.readFileSync(await dl.path());
+      assert.equal(bytes.subarray(0, head.length).toString('latin1'), head, `a real ${ext} file`);
+      if (ext === 'webp') assert.equal(bytes.subarray(8, 12).toString('latin1'), 'WEBP');
+      assert.ok(bytes.length > 2000, `${bytes.length} bytes`);
+      await g.page.waitForFunction(() => /Saved!/.test(document.getElementById('clipMsg').textContent));
+    }
+    assert.equal(await g.page.evaluate(() => window.__shareCalls), 0, 'no share sheet on a computer');
+    await g.close();
+  });
+
+  test('on a phone, Save GIF opens the share sheet with the GIF', async () => {
+    const g = await openGame({ share: 'ok' });
+    await busyJar(g);
+    await playFor(g, 2);
+    await openReplay(g);
+    assert.equal(await g.page.textContent('#clipGif'), 'Save GIF');
+    await g.page.tap('#clipGif');
+    await g.page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 30000 });
+    const f = await sharedFile(g);
+    assert.match(f.name, /^fruit-smiles-\d+\.gif$/);
+    assert.equal(f.type, 'image/gif');
+    assert.ok(f.frames >= 8 && f.w === 240, JSON.stringify({ frames: f.frames, w: f.w }));
+    await g.page.waitForFunction(() => /Shared!/.test(document.getElementById('clipMsg').textContent));
+    await g.close();
+  });
+
+  test('closing the share sheet says it was not saved', async () => {
+    const g = await openGame({ share: 'cancel' });
+    await playFor(g, 1);
+    await openReplay(g);
+    await g.page.tap('#clipGif');
+    await g.page.waitForFunction(() => document.getElementById('clipMsg').textContent === 'Not saved.', null, { timeout: 30000 });
+    assert.equal(await g.page.evaluate(() => window.__shareCalls), 1);
+    await g.close();
+  });
+
+  test('if the phone wants a fresh tap before sharing, it asks for one, and the next tap shares at once', async () => {
+    const g = await openGame({ share: 'needsTap' });
+    await playFor(g, 1);
+    await openReplay(g);
+    await g.page.tap('#clipGif');
+    await g.page.waitForFunction(() => /Tap Save GIF again/.test(document.getElementById('clipMsg').textContent), null, { timeout: 30000 });
+    assert.equal(await g.page.evaluate(() => window.__shared.length), 0);
+    await g.page.tap('#clipGif');
+    await g.page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 5000 });
+    assert.equal((await clipOf(g)).made, 1, 'the GIF was made once: the second tap only shares it');
+    await g.close();
+  });
+
+  test('a phone that cannot share files downloads the replay instead', async () => {
+    const g = await openGame();
+    await playFor(g, 1);
+    await openReplay(g);
+    const [dl] = await Promise.all([g.page.waitForEvent('download', { timeout: 30000 }), g.page.tap('#clipGif')]);
+    assert.match(dl.suggestedFilename(), /^fruit-smiles-\d+\.gif$/);
     await g.close();
   });
 });

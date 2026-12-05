@@ -880,7 +880,15 @@ const clip={frames:[],pool:[],events:[],bg:null,ver:0,cost:0,grabs:0,overT:0,ope
 const canWebp=(()=>{try{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL('image/webp').startsWith('data:image/webp')}catch(e){return false}})();
 $('clipC').width=CL_W;$('clipC').height=CL_H;
 // saving a file goes through the viewer (in the Claude app on a phone that is the share sheet); null where it can't
-(async()=>{let d=null;try{const c=window.claude;d=c&&typeof c.use==='function'?await c.use('downloads'):null}catch(e){d=null}clip.dl=d||null;clipUI()})();
+// on a plain web page of its own (such as GitHub Pages) the browser saves the file itself: the share sheet on a phone, a download elsewhere.
+// Inside Claude's viewer (a frame, with window.claude) only the downloads capability can save.
+const plainPage=!window.claude&&window.top===window;
+const plainSaver={async save({filename,data}){const file=new File([data],filename,{type:data.type});
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file]});return{status:'shared'}}
+  catch(e){const n=e&&e.name;if(n==='AbortError'||n==='NotAllowedError')throw Object.assign(new Error(n),{code:n==='AbortError'?'declined':'needs_tap'})}}
+ const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.hidden=true;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
+(async()=>{let d=null;try{const c=window.claude;d=c&&typeof c.use==='function'?await c.use('downloads'):null}catch(e){d=null}clip.dl=d||(plainPage?plainSaver:null);clipUI()})();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{clip.bg=null})}catch(e){}
 new MutationObserver(()=>{clip.bg=null}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
 
@@ -961,11 +969,11 @@ async function clipSave(fmt){if(clip.busy||!clip.open)return;
    const blob=fmt==='gif'?await makeGif(clip.shown,prog):await makeWebp(clip.shown,prog);f=clip.files[fmt]={ver:clip.shownVer,blob};clip.made++}
   made=true;if(!clip.open)return;clipShow(f.blob);
   if(!clip.dl){clipMsg('Saving files isn’t available here. Press and hold the replay (or right-click it) to keep it.');return}
-  clipMsg('');await clip.dl.save({filename:`fruit-smiles-${clip.shown[clip.shown.length-1].score}.${fmt}`,data:f.blob});
-  clipMsg('Saved! Now send it to a friend.')}
+  clipMsg('');const r=await clip.dl.save({filename:`fruit-smiles-${clip.shown[clip.shown.length-1].score}.${fmt}`,data:f.blob});
+  clipMsg(r&&r.status==='shared'?'Shared! Make another any time.':'Saved! Now send it to a friend.')}
  catch(e){const c=e&&e.code;
   if(!made)clipMsg(`Couldn’t make the ${name}.`);
-  else{clipMsg(c==='declined'?'Not saved.':c==='rate_limited'?'One moment, then try again.':c==='too_large'?'That file is too big to save here.':c==='host_unavailable'?'This app can’t save files. Open the game in a browser to save your replay.':'Couldn’t save it here. Press and hold the replay (or right-click it) to keep it.');
+  else{clipMsg(c==='declined'?'Not saved.':c==='needs_tap'?`Your ${name} is ready. Tap Save ${name} again to share it.`:c==='rate_limited'?'One moment, then try again.':c==='too_large'?'That file is too big to save here.':c==='host_unavailable'?'This app can’t save files. Open the game in a browser to save your replay.':'Couldn’t save it here. Press and hold the replay (or right-click it) to keep it.');
    if(c==='host_unavailable'||c==='unavailable'||c==='not_granted'||c==='capability_disabled'||c==='capability_removed')clip.dl=null}}
  finally{clip.busy=false;clipLabels()}}
 
