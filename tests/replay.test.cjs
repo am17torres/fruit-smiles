@@ -259,22 +259,20 @@ describe('saving', () => {
 });
 
 describe('the camera button', () => {
-  test('sits above the fruit guide, clear of the top bar, on phones and wide screens', async () => {
-    for (const o of [{}, { viewport: { width: 360, height: 640 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }]) {
+  test('sits at the top of the fruit column, where the ? was, on phones and wide screens', async () => {
+    for (const o of [{}, { viewport: { width: 360, height: 640 } }, { device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false }, { viewport: { width: 844, height: 390 } }]) {
       const g = await openGame(o);
-      const cam = await box(g, '#clipB'), q = await box(g, '#legQ'), bar = await box(g, '#top');
-      assert.ok(Math.abs(cam.left - q.left) < 1 && cam.bottom <= q.top - 6, `${JSON.stringify(o)}: camera ${JSON.stringify(cam)}, guide ${JSON.stringify(q)}`);
+      if (o.start === false) await g.page.click('#play');
+      const cam = await box(g, '#clipB'), leg = await box(g, '#legend'), col = await box(g, '#legend .lt'), bar = await box(g, '#top');
+      const at = `${JSON.stringify(o)}: camera ${JSON.stringify(cam)}, column ${JSON.stringify(col)}`;
+      assert.ok(Math.abs(cam.top - leg.top) < 1 && Math.abs(cam.left - col.left) < 1 && Math.abs(cam.right - col.right) < 1, at);
+      assert.ok(cam.bottom <= col.top - 4, 'just above the column: ' + at);
       assert.ok(cam.top >= bar.bottom + 4 && cam.left >= 0, 'below the top bar, on screen');
+      // the column is not a button, but the camera on top of it is
+      const hit = await g.page.evaluate(c => { const e = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2); return e && e.closest('button') ? e.closest('button').id : ''; }, cam);
+      assert.equal(hit, 'clipB', at);
       await g.close();
     }
-  });
-
-  test('on a short, wide window it sits beside the fruit guide instead', async () => {
-    const g = await openGame({ viewport: { width: 844, height: 390 } });
-    const cam = await box(g, '#clipB'), q = await box(g, '#legQ'), bar = await box(g, '#top');
-    assert.ok(cam.right <= q.left - 6 && Math.abs(cam.top - q.top) < 1, `camera ${JSON.stringify(cam)}, guide ${JSON.stringify(q)}`);
-    assert.ok(cam.top >= bar.bottom && cam.left >= 0);
-    await g.close();
   });
 });
 

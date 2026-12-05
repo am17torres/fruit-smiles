@@ -21,6 +21,12 @@ async function toggleInPauseMenu(g, ids) {
   await g.page.tap('#resume');
 }
 
+// two watermelons side by side, squished into a pumpkin: that unlocks the Blender
+async function mergeTwoWatermelons(g) {
+  await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 100, f.JH - 99, 0); f.spawn(f.WM, 280, f.JH - 99, 0); });
+  await g.page.waitForTimeout(400);
+}
+
 describe('audio', () => {
   test('pressing Play starts music you can hear', async () => {
     const g = await openGame();
@@ -176,6 +182,25 @@ describe('power-up rewards', () => {
     await g.close();
   });
 
+  test('an Undo reward scrolls the tray back to Undo, at its start', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const t = document.getElementById('tray'); t.scrollLeft = t.scrollWidth; });
+    await g.page.waitForTimeout(200);
+    const hidden = await g.page.evaluate(() => document.getElementById('pUndo').getBoundingClientRect().right <= document.getElementById('tray').getBoundingClientRect().left + 10);
+    assert.ok(hidden, 'Undo scrolled out of sight first');
+    await g.withRandom(0.9, () => window.__fs.setScore(500)); // random 0.9 -> Undo
+    await g.page.waitForSelector('.fly');
+    await g.page.waitForSelector('.fly', { state: 'detached', timeout: 2000 });
+    await g.page.waitForTimeout(300);
+    const vis = await g.page.evaluate(() => {
+      const t = document.getElementById('tray').getBoundingClientRect(), b = document.getElementById('pUndo').getBoundingClientRect();
+      return { ok: b.left >= t.left - 1 && b.right <= t.right + 1, t: [t.left, t.right], b: [b.left, b.right], n: +document.querySelector('#pUndo b').textContent };
+    });
+    assert.ok(vis.ok, JSON.stringify(vis));
+    assert.equal(vis.n, 1);
+    await g.close();
+  });
+
   test('reward schedule: 500, then 1075, 1909, 3118', async () => {
     const g = await openGame();
     await g.page.evaluate(() => window.__fs.setScore(499));
@@ -206,10 +231,6 @@ describe('power-up rewards', () => {
 });
 
 describe('blender', () => {
-  async function mergeTwoWatermelons(g) {
-    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 100, f.JH - 99, 0); f.spawn(f.WM, 280, f.JH - 99, 0); });
-    await g.page.waitForTimeout(400);
-  }
 
   test('merging two watermelons makes a pumpkin and unlocks the Blender', async () => {
     const g = await openGame();
@@ -529,8 +550,43 @@ describe('layout', () => {
     const g = await openGame();
     await g.page.evaluate(() => window.__fs.give('blend'));
     const r = await g.page.evaluate(() => { const t = document.getElementById('tray');
-      return { W: innerWidth, blend: document.getElementById('blendB').getBoundingClientRect().right, undo: document.getElementById('pUndo').getBoundingClientRect().left, scrolls: t.scrollWidth > t.clientWidth }; });
-    assert.ok(r.W - r.blend < 20 && r.undo < 20 && r.scrolls, JSON.stringify(r));
+      return { W: innerWidth, blend: document.getElementById('blendB').getBoundingClientRect().right, first: t.querySelector('.pw').id, scrolls: t.scrollWidth > t.clientWidth }; });
+    assert.ok(r.W - r.blend < 20 && r.first === 'pUndo' && r.scrolls, JSON.stringify(r));
+    await g.close();
+  });
+});
+
+describe('Undo in the power-up tray', () => {
+  test('Undo is the first power-up in the tray, and looks like the rest', async () => {
+    const g = await openGame();
+    const r = await g.page.evaluate(() => {
+      const u = document.getElementById('pUndo'), p = document.getElementById('p_pop'), cs = e => getComputedStyle(e), ub = u.getBoundingClientRect(), pb = p.getBoundingClientRect();
+      return { parent: u.parentElement.id, first: u.parentElement.firstElementChild.id, cls: u.className, w: [ub.width, pb.width], h: [ub.height, pb.height], top: [ub.top, pb.top], bg: [cs(u).backgroundColor, cs(p).backgroundColor] };
+    });
+    assert.equal(r.parent, 'tray');
+    assert.equal(r.first, 'pUndo');
+    assert.equal(r.cls, 'pw');
+    assert.deepEqual(r.w, [r.w[1], r.w[1]], 'same width');
+    assert.deepEqual(r.h, [r.h[1], r.h[1]], 'same height');
+    assert.ok(Math.abs(r.top[0] - r.top[1]) < 0.6, `same line: ${r.top}`);
+    assert.equal(r.bg[0], r.bg[1], 'same colour: no longer the special yellow one');
+    await g.close();
+  });
+
+  test('it scrolls with the tray, and still works', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const t = document.getElementById('tray'); t.scrollLeft = t.scrollWidth; });
+    await g.page.waitForTimeout(200);
+    const gone = await g.page.evaluate(() => document.getElementById('pUndo').getBoundingClientRect().right <= document.getElementById('tray').getBoundingClientRect().left + 10);
+    assert.ok(gone, 'scrolled away with the others');
+    await g.page.evaluate(() => window.__fs.give('undo'));
+    const n0 = (await g.state()).n;
+    await g.tapWorld(190, 100);
+    await g.page.waitForTimeout(800);
+    await g.page.tap('#pUndo');
+    const s = await g.state();
+    assert.equal(s.n, n0, 'the drop was taken back');
+    assert.equal(s.pw.undo, 0);
     await g.close();
   });
 });
@@ -740,10 +796,19 @@ describe('HUD', () => {
 });
 
 describe('fruit guide', () => {
-  test('tapping the ? beside the jar shows every merge and pauses the game', async () => {
+  test('no ? beside the jar: the camera has its place at the top of the fruit column', async () => {
     const g = await openGame();
     assert.equal(await g.page.isVisible('#legend'), true, 'the guide column is on screen');
-    await g.page.tap('#legQ');
+    const r = await g.page.evaluate(() => ({ q: document.querySelectorAll('#legQ, #legend .mb').length, first: document.getElementById('legend').firstElementChild.id,
+      text: [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.textContent.trim() === '?').length }));
+    assert.deepEqual(r, { q: 0, first: 'clipB', text: 0 });
+    await g.close();
+  });
+
+  test('the fruit guide in the menu shows every merge', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oGuide');
     assert.equal(await g.page.isVisible('#guide'), true);
     assert.equal((await g.state()).paused, true);
     const rows = await g.page.$$eval('#gList .gr', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
@@ -758,9 +823,6 @@ describe('fruit guide', () => {
     assert.match(rows[10], /Watermelon/);
     assert.match(rows[11], /Pumpkin/);
     assert.match(rows[12], /Mega splash/);
-    await g.page.tap('#gClose');
-    assert.equal(await g.page.isVisible('#guide'), false);
-    assert.equal((await g.state()).paused, false, 'play resumes');
     await g.close();
   });
 
@@ -776,7 +838,7 @@ describe('fruit guide', () => {
     await g.close();
   });
 
-  test('the guide is in the pause menu too, and returns to it', async () => {
+  test('the guide returns to the menu, by its button or Escape', async () => {
     const g = await openGame();
     assert.equal(await g.page.getAttribute('#pauseB', 'aria-label'), 'Menu', 'the top-left button is a menu button');
     await g.page.tap('#pauseB');
@@ -786,7 +848,94 @@ describe('fruit guide', () => {
     await g.page.tap('#gClose');
     assert.equal(await g.page.isVisible('#pause'), true);
     assert.equal((await g.state()).paused, true);
+    await g.page.tap('#oGuide');
+    await g.page.keyboard.press('Escape');
+    assert.equal(await g.page.isVisible('#guide'), false);
+    assert.equal(await g.page.isVisible('#pause'), true);
+    assert.equal((await g.state()).paused, true);
     await g.close();
+  });
+});
+
+describe('power-ups page', () => {
+  // each row: the icon's markup (empty for none), its name and what it does
+  const rowsOf = g => g.page.$$eval('#pList .pr', rs => rs.map(r => ({ icon: r.querySelector('svg') ? r.querySelector('svg').children.length : 0,
+    name: r.querySelector('b').textContent, what: r.textContent.slice(r.querySelector('b').textContent.length).trim() })));
+  async function openPowers(g) {
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oPow');
+    await g.page.waitForSelector('#powers', { state: 'visible' });
+  }
+
+  test('the menu has a Power-ups page: every power-up with its icon, name and what it does', async () => {
+    const g = await openGame();
+    await openPowers(g);
+    assert.equal(await g.page.isVisible('#pause'), false);
+    assert.equal((await g.state()).paused, true);
+    const rows = await rowsOf(g);
+    assert.deepEqual(rows.map(r => r.name), ['Undo', 'Pop', 'Grow', 'Swap', 'Magnet', 'Shake', 'Rainbow', 'Secret']);
+    for (const r of rows.slice(0, 7)) {
+      assert.ok(r.icon > 0, `${r.name} has its icon`);
+      assert.ok(r.what.length > 15, `${r.name} says what it does: ${r.what}`);
+    }
+    // the icons are the tray's own
+    const same = await g.page.evaluate(() => [...document.querySelectorAll('#pList .pr')].slice(0, 7).map(r => r.querySelector('svg').innerHTML)
+      .every((h, i) => h === document.querySelectorAll('#tray .pw svg')[i].innerHTML));
+    assert.ok(same, 'each icon matches its button');
+    assert.match(rows.find(r => r.name === 'Undo').what, /last drop/);
+    assert.match(rows.find(r => r.name === 'Pop').what, /pop/i);
+    assert.match(rows.find(r => r.name === 'Grow').what, /next one up/);
+    assert.match(rows.find(r => r.name === 'Swap').what, /next/);
+    assert.match(rows.find(r => r.name === 'Magnet').what, /3 seconds/);
+    assert.match(rows.find(r => r.name === 'Rainbow').what, /any fruit/);
+    assert.match(await g.page.textContent('#powers .card > p'), /gift meter/);
+    await g.close();
+  });
+
+  test('the Blender stays a secret until you have found one', async () => {
+    const g = await openGame();
+    await openPowers(g);
+    let last = (await rowsOf(g)).pop();
+    assert.equal(last.name, 'Secret');
+    assert.doesNotMatch(last.what, /Blender|watermelon/i, 'no spoilers');
+    await g.page.tap('#pClose');
+    await g.page.tap('#resume');
+    await mergeTwoWatermelons(g);
+    assert.equal((await g.state()).pw.blend, 1, 'found one');
+    await openPowers(g);
+    last = (await rowsOf(g)).pop();
+    assert.equal(last.name, 'Blender');
+    assert.ok(last.icon > 0, 'with its icon');
+    assert.match(last.what, /watermelon/);
+    await g.close();
+  });
+
+  test('Got it and Escape go back to the menu; the game stays paused', async () => {
+    const g = await openGame();
+    await openPowers(g);
+    await g.page.tap('#pClose');
+    assert.equal(await g.page.isVisible('#powers'), false);
+    assert.equal(await g.page.isVisible('#pause'), true);
+    await g.page.tap('#oPow');
+    await g.page.keyboard.press('Escape');
+    assert.equal(await g.page.isVisible('#powers'), false);
+    assert.equal(await g.page.isVisible('#pause'), true);
+    assert.equal((await g.state()).paused, true);
+    await g.page.tap('#resume');
+    assert.equal((await g.state()).paused, false);
+    await g.close();
+  });
+
+  test('it fits on small phones: the list scrolls and Got it stays on screen', async () => {
+    for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 560 }, { width: 844, height: 390 }]) {
+      const g = await openGame({ viewport });
+      await openPowers(g);
+      const r = await g.page.evaluate(() => { const b = document.getElementById('pClose').getBoundingClientRect(), l = document.getElementById('pList');
+        return { bottom: b.bottom, top: b.top, H: innerHeight, scrolls: l.scrollHeight > l.clientHeight, fade: l.classList.contains('more') }; });
+      if (viewport.height > 400) assert.ok(r.bottom <= r.H && r.top >= 0, `${JSON.stringify(viewport)}: ${JSON.stringify(r)}`);
+      assert.ok(r.scrolls && r.fade, `the list scrolls, fading at the bottom: ${JSON.stringify(r)}`);
+      await g.close();
+    }
   });
 });
 

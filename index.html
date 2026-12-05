@@ -96,8 +96,6 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .spark{position:fixed;z-index:4;border-radius:50%;pointer-events:none;background:#fff6b0;box-shadow:0 0 8px 2px rgba(255,225,74,.9)}
 .top{justify-content:center;gap:8px}
 #legend{position:fixed;left:var(--lx,-99px);top:var(--mt,0);height:var(--mh,0);width:34px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:2;pointer-events:none}
-#legend .mb{font-size:22px;font-weight:700;color:var(--coral);border:0;padding:0;pointer-events:auto}
-#legend .mb:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,40,60,.2)}
 .lt{position:relative;flex:1;width:34px;border-radius:17px;background:rgba(255,255,255,.4);border:3px solid #fff;box-shadow:0 0 0 2px rgba(29,43,79,.22);overflow:hidden}
 #legC{position:absolute;inset:0;width:100%;height:100%}
 .gcard h1{font-size:34px}.gcard p{text-wrap:balance}
@@ -109,8 +107,15 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .gr i{font-style:normal;color:#8a92a8;text-align:center;font-weight:700}
 .gr .mega{grid-column:5/7;color:var(--coral);font-weight:700}
 .gr .st{grid-column:1/5;color:#8a92a8;font-size:14px;text-align:right;padding-right:4px}
+.pr{display:grid;grid-template-columns:44px 1fr;align-items:center;column-gap:12px;padding:7px 8px;border-radius:14px;color:var(--ink);font-size:14px;line-height:1.3;color:#4f5b78}
+.pr:nth-child(odd){background:#f1f8fb}
+.pr b{display:block;font-size:17px;color:var(--ink)}
+.pi{width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:0 0 0 2px #dcebf2;display:grid;place-items:center;color:var(--ink);font-size:24px;font-weight:700}
+.pi svg{width:28px;height:28px;display:block}
+.pi.bl{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ff4d6d,#ffd93b,#4fd067,#4cc9f0,#a77bff,#ff4d6d) border-box;box-shadow:none}
+.pi.bl svg{width:26px;height:26px}
+.pi.sec{color:#a77bff;background:#f4efff;box-shadow:0 0 0 2px #e4daff}
 .bar{gap:8px;justify-content:center;align-items:flex-start}
-.undo{flex:none;background:#ffe14a;margin-top:10px}
 .pw{grid-template-rows:28px auto;align-content:center;row-gap:2px}.pw svg{display:block}
 .tray{pointer-events:auto;flex:0 1 auto;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 30px 8px 10px;scroll-padding-left:10px;touch-action:pan-x;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 8px,#000 calc(100% - 26px),transparent)}
 .tray::-webkit-scrollbar{display:none}
@@ -129,11 +134,11 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 @keyframes unlock{0%{transform:scale(0) rotate(-180deg)}}
 @media (prefers-reduced-motion:reduce){.pw.on,.card,.rays,.cloud,#blendB,#meter .mb{animation:none}.mf{transition:none}}
 
-/* instant replay: the camera above the fruit guide, and its card */
-#clipB{position:fixed;left:var(--cbx,-99px);top:var(--cby,0);width:34px;height:34px;border:0;padding:0;border-radius:12px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);z-index:2;transition:opacity .2s}
+/* instant replay: the camera at the top of the fruit column, and its card */
+#clipB{position:relative;flex:none;width:34px;height:34px;border:0;padding:0;border-radius:12px;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,40,60,.2);pointer-events:auto;transition:opacity .2s}
 #clipB::after{content:"";position:absolute;inset:-5px}
 #clipB svg{width:22px;height:22px}
-#clipB:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,40,60,.2)}
+#clipB:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 rgba(0,40,60,.2)}
 #clipB:disabled{opacity:.5}
 #clip{z-index:6}
 .clc{width:min(360px,100%)}
@@ -180,14 +185,12 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 
 <div id="meter" role="progressbar" aria-label="Progress to the next power-up" aria-valuemin="0" aria-valuemax="100"><div class="mb" id="mBadge"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg></div><div class="mt"><div class="mf" id="mFill"></div><div class="mk"></div></div></div>
 
-<div id="legend"><button class="mb" id="legQ" aria-label="Fruit guide: which fruits merge into which">?</button><span class="lt" aria-hidden="true"><canvas id="legC"></canvas></span></div>
+<div id="legend"><button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button><span class="lt" aria-hidden="true"><canvas id="legC"></canvas></span></div>
 
 <div id="hint">Tap a fruit to pop it</div>
-<button id="clipB" aria-label="Instant replay: save the last 5 seconds" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="3"/><path d="M15.5 10.5l5-3v9l-5-3z"/><circle cx="7" cy="10.5" r="1.7" fill="#ff4d6d" stroke="none"/></svg></button>
 
 <div class="bar" id="bar">
-  <button class="pw undo" id="pUndo" aria-label="Undo last drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg><span>Undo</span><b>3</b></button>
-  <div class="tray" id="tray"></div>
+  <div class="tray" id="tray"><button class="pw" id="pUndo" aria-label="Undo last drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg><span>Undo</span><b>3</b></button></div>
 </div>
 
 <div class="ov" id="start">
@@ -209,7 +212,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
       <div class="tg"><button class="opt" id="oMus">Music on</button><button class="opt" id="oSfx">Sounds on</button></div>
       <p id="aStat" class="tip" hidden>Sound is asleep. Tap anywhere to wake it.</p>
       <p class="tip">No sound on iPhone? Check the silent switch on the side.</p>
-      <button class="opt" id="oGuide">Fruit guide</button>
+      <div class="tg"><button class="opt" id="oGuide">Fruit guide</button><button class="opt" id="oPow">Power-ups</button></div>
       <button class="opt" id="oFs">Full screen</button>
       <button class="opt" id="oRestart">Restart</button>
     </div>
@@ -222,6 +225,15 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
     <p>Two of a kind squish into the next one up.</p>
     <div class="glist" id="gList"></div>
     <button class="go" id="gClose">Got it</button>
+  </div>
+</div>
+
+<div class="ov" id="powers" hidden>
+  <div class="card gcard">
+    <h1>Power-ups</h1>
+    <p>Score points to fill the gift meter. Each time it fills you get a power-up. Tap one to use it.</p>
+    <div class="glist" id="pList"></div>
+    <button class="go" id="pClose">Got it</button>
   </div>
 </div>
 
@@ -303,7 +315,7 @@ const PW=[ // key, label, icon
  ['shake','Shake',SV+'<path d="M3 7c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0M3 12c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0M3 17c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0"/></svg>'],
  ['wild','Rainbow','<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round"><path class="red" d="M2.5 19a9.5 9.5 0 0119 0" stroke="#ff4d6d"/><path d="M6 19a6 6 0 0112 0" stroke="#ffc93d"/><path d="M9.5 19a2.5 2.5 0 015 0" stroke="#43c95c"/></svg>']];
 const PNAME={pop:'Pop',grow:'Grow',swap:'Swap',magnet:'Magnet',shake:'Shake',wild:'Rainbow',undo:'Undo'};
-$('tray').innerHTML=PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join('');
+$('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" id="p_${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`).join(''));
 
 function reset(){wildFrom=null;balls=[];parts=[];texts=[];score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0};snap=null;blend=null;magnetT=0;hud();drawNext();setMode('')}
 
@@ -361,7 +373,7 @@ function layout(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
  OX=(W-JW*S)/2;OY=tb+HEAD*S+Math.max(0,(ah-need*S)/2);
  const rs=document.documentElement.style;rs.setProperty('--fy',(OY+(JH+8)*S)+'px');rs.setProperty('--bt',(tb+6)+'px');
  rs.setProperty('--mx',(OX+(JW+rim)*S+8)+'px');rs.setProperty('--lx',(OX-rim*S-8-34)+'px');rs.setProperty('--mt',(OY-12*S)+'px');rs.setProperty('--mh',((JH+18)*S)+'px');legDirty=true;
- const mr=OX+(JW+rim)*S+8+34;rs.setProperty('--bx',(mr+16)+'px');{const gx=OX-rim*S-8-34,gt=OY-12*S,up=gt-44>=tb;rs.setProperty('--cbx',(up?gx:gx-44)+'px');rs.setProperty('--cby',(up?gt-44:gt)+'px')}$('blendB').classList.toggle('side',W-mr>16+76+24);
+ const mr=OX+(JW+rim)*S+8+34;rs.setProperty('--bx',(mr+16)+'px');$('blendB').classList.toggle('side',W-mr>16+76+24);
  const tr=$('tray');tr.classList.remove('fit');tr.classList.toggle('fit',tr.scrollWidth<=tr.clientWidth+1)}
 addEventListener('resize',layout);
 
@@ -757,7 +769,7 @@ function meterAward(ks){meterBusy=true;const f=$('mFill'),m=$('meter'),bd=$('mBa
 function fly(k){const btn=$(k==='undo'?'pUndo':'p_'+k),svg=btn.querySelector('svg');
  const land=()=>{pending[k]=Math.max(0,(pending[k]||0)-1);hud();btn.classList.remove('got');void btn.offsetWidth;btn.classList.add('got');tone(1318,.12,'sine',.1,1.3)};
  if(reduceMotion){land();return}
- let shift=0;if(k!=='undo'){const tr=$('tray'),tl=tr.getBoundingClientRect(),bl=btn.getBoundingClientRect();
+ let shift=0;{const tr=$('tray'),tl=tr.getBoundingClientRect(),bl=btn.getBoundingClientRect();
   if(bl.left<tl.left+10||bl.right>tl.right-26){const to=clamp(btn.offsetLeft-10,0,tr.scrollWidth-tr.clientWidth);shift=to-tr.scrollLeft;tr.scrollTo({left:to,behavior:'smooth'})}}
  const a=$('mBadge').getBoundingClientRect(),b=svg.getBoundingClientRect(),x0=a.left+a.width/2,y0=a.top+a.height/2,dx=b.left+b.width/2-shift-x0,dy=b.top+b.height/2-y0;
  const kf=[{transform:'translate(-50%,-50%) scale(.5)',opacity:.7},
@@ -785,15 +797,26 @@ function drawLegend(){legDirty=false;const c=$('legC'),w=c.clientWidth,h=c.clien
  for(let i=0;i<n;i++){const d=rel(i)*k,R=d/2/Math.max(SX(i),SY(i))*(CROWN(i)?.82:.95);
   if(i){g.fillStyle='rgba(29,43,79,.28)';g.beginPath();g.moveTo(w/2-3,y-gap/2-1.2);g.lineTo(w/2,y-gap/2+1.2);g.lineTo(w/2+3,y-gap/2-1.2);g.fill()}
   g.save();g.globalAlpha=i<=Math.max(2,seen)?1:.32;g.translate(w/2,y+d/2+(CROWN(i)?d*.08:0));fruit(g,i,R,'happy',false,0,0);g.restore();y+=d+gap}}
-let gIcons=null,guideBack=false;
+let gIcons=null;
 function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.translate(48,52);fruit(g,t,34/Math.max(SX(t),SY(t))*(CROWN(t)?.86:1),'happy',false,0,0);return c.toDataURL()}
-function openGuide(fromPause){if(!fromPause){if(!playing||over)return;paused=true;pressing=false;setMode('');musicSync()}
- guideBack=fromPause;if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
+// a list that scrolls fades out at the bottom while there is more below
+function listFade(gl){gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',gl.scrollTop+gl.clientHeight<gl.scrollHeight-4);gl.onscroll()}
+function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
   $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash!</span>`)+`</div>`).join('')}
- $('pause').hidden=true;$('guide').hidden=false;const gl=$('gList');gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',gl.scrollTop+gl.clientHeight<gl.scrollHeight-4);gl.onscroll()}
-function closeGuide(){$('guide').hidden=true;if(guideBack)$('pause').hidden=false;else{paused=false;musicSync()}}
+ $('pause').hidden=true;$('guide').hidden=false;listFade($('gList'))}
+function closeGuide(){$('guide').hidden=true;$('pause').hidden=false}
+// the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've found one
+const PDESC={undo:'Take back your last drop.',pop:'Tap a fruit to pop it out of the jar.',grow:'Tap a fruit to make it the next one up.',
+ swap:'Swap the fruit you’re holding with the one that comes next.',magnet:'For 3 seconds, matching fruit pull toward each other.',
+ shake:'Bounce every fruit in the jar to shake things up.',wild:'Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.',
+ blend:'Whirls every fruit in the jar into a smoothie, for points. Squish two watermelons or make a Mega splash to win one.'};
+function openPowers(){const ic=sel=>{const v=document.querySelector(sel);return v?v.outerHTML:''},row=(cls,icon,name,what)=>`<div class="pr"><span class="${cls}">${icon}</span><span><b>${name}</b>${what}</span></div>`;
+ $('pList').innerHTML=[['undo','#pUndo svg'],...PW.map(([k])=>[k,'#p_'+k+' svg'])].map(([k,sel])=>row('pi',ic(sel),PNAME[k],PDESC[k])).join('')+
+  (store.get('fs_blender',false)?row('pi bl',ic('#blendB svg'),'Blender',PDESC.blend):row('pi sec','?','Secret','There’s one more power-up to find. Keep squishing fruit!'));
+ $('pause').hidden=true;$('powers').hidden=false;listFade($('pList'))}
+function closePowers(){$('powers').hidden=true;$('pause').hidden=false}
 function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow it':'Tap a fruit to pop it';$('hint').style.display=m?'block':'none';hud()}
-function setPause(p){if(p&&(!playing||over||!$('guide').hidden||clip.open))return;paused=p;pressing=false;$('pause').hidden=!p;if(p){setMode('');optLabels();audioStat()}musicSync()}
+function setPause(p){if(p&&(!playing||over||!$('guide').hidden||!$('powers').hidden||clip.open))return;paused=p;pressing=false;$('pause').hidden=!p;if(p){setMode('');optLabels();audioStat()}musicSync()}
 function optLabels(){$('oMus').textContent='Music '+(musicOn?'on':'off');$('oMus').classList.toggle('off',!musicOn);$('oSfx').textContent='Sounds '+(muted?'off':'on');$('oSfx').classList.toggle('off',muted);
  $('oFs').style.display=fsOK?'':'none'}
 function gameOver(){over=true;clip.overT=time;dangerT=0;lastDrop=0;sBoom();hud();musicSync();$('fScore').textContent=score.toLocaleString();$('fBest').textContent=best.toLocaleString();$('fBig').textContent=biggest>=0?T[biggest][0]:'–';$('fCombo').textContent='×'+topCombo;const ou=$('oUndo');ou.hidden=!(snap&&pw.undo);ou.textContent='Undo last drop ('+pw.undo+' left)';
@@ -811,7 +834,7 @@ cv.addEventListener('pointerdown',e=>{audio();if(!playing||over||paused)return;c
 cv.addEventListener('pointermove',e=>{if(!playing)return;const p=toWorld(e);if(pressing){if(p.y>=0)pressArm=true;cancelAim=pressArm&&p.y<0}if(e.pointerType==='mouse'||pressing)aimX=p.x});
 cv.addEventListener('pointerup',e=>{if(!pressing)return;const p=toWorld(e);pressing=false;cancelAim=false;if(pressArm&&p.y<0){tone(360,.14,'sine',.1,.7);return}aimX=p.x;drop()});
 cv.addEventListener('pointercancel',()=>{pressing=false;cancelAim=false});
-addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(!playing||over)return;if(!$('guide').hidden){if(e.key==='Escape')closeGuide();return}if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
+addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(!playing||over)return;if(!$('guide').hidden){if(e.key==='Escape')closeGuide();return}if(!$('powers').hidden){if(e.key==='Escape')closePowers();return}if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
 addEventListener('keydown',e=>{if((e.key==='z'||e.key==='Z')&&playing&&!paused&&!clip.open){e.preventDefault();undo()}});
 
 function usePower(k){audio();if(over||!playing||paused||blend)return;
@@ -829,7 +852,7 @@ $('pUndo').onclick=$('oUndo').onclick=undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
 for(const sv of document.querySelectorAll('.pw svg')){try{const g=sv.getBBox();if(g.width)sv.setAttribute('viewBox',`${(g.x+g.width/2-12).toFixed(2)} ${(g.y+g.height/2-12).toFixed(2)} 24 24`)}catch(e){}}
 $('blendB').onclick=startBlend;
-$('legQ').onclick=()=>{audio();openGuide(false)};$('oGuide').onclick=()=>openGuide(true);$('gClose').onclick=closeGuide;
+$('oGuide').onclick=openGuide;$('gClose').onclick=closeGuide;$('oPow').onclick=openPowers;$('pClose').onclick=closePowers;
 const trayEl=$('tray');trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('play').onclick=start;$('again').onclick=start;
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
