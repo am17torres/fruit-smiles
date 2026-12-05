@@ -1,0 +1,8 @@
+{
+  "name": "fruit-smiles",
+  "private": true,
+  "description": "Fruit Smiles: a physics fruit-merge game in one HTML file",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.cjs"
+  }
+}

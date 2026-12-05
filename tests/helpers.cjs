@@ -1,0 +1,107 @@
+// Shared setup for the Fruit Smiles test suite.
+// Each test gets a fresh iPhone-sized page with:
+//  - window.__FS_TEST__ set, so the game exposes window.__fs (state + a few actions)
+//  - an analyser spliced in front of the speakers, so tests can measure real audio output
+//  - page errors collected, so any test can assert "no errors happened"
+const path = require('path');
+const { chromium, devices } = require('playwright');
+
+const GAME = 'file://' + path.resolve(__dirname, '..', 'index.html');
+
+let browser;
+async function getBrowser() {
+  if (!browser) browser = await chromium.launch();
+  return browser;
+}
+async function closeBrowser() {
+  if (browser) await browser.close();
+  browser = null;
+}
+
+async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
+  const b = await getBrowser();
+  const opts = { ...devices[device] };
+  if (viewport) opts.viewport = viewport;
+  const context = await b.newContext(opts);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => {
+    window.__FS_TEST__ = true;
+    try { localStorage.clear(); } catch (e) {}
+    const A = window.AudioContext;
+    window.__ctxs = [];
+    window.AudioContext = class extends A {
+      constructor(...a) {
+        super(...a);
+        window.__ctxs.push(this);
+        this.__an = this.createAnalyser();
+        this.__an.fftSize = 2048;
+      }
+    };
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (t, ...r) {
+      if (t instanceof AudioDestinationNode && this.context.__an) connect.call(this, this.context.__an);
+      return connect.call(this, t, ...r);
+    };
+    // root-mean-square level of what is reaching the speakers right now
+    window.__rms = () => {
+      const a = window.__ctxs[window.__ctxs.length - 1];
+      if (!a) return 0;
+      const d = new Float32Array(2048);
+      a.__an.getFloatTimeDomainData(d);
+      let s = 0;
+      for (const x of d) s += x * x;
+      return Math.sqrt(s / d.length);
+    };
+  });
+  await page.goto(GAME);
+  await page.waitForFunction(() => window.__fs);
+  if (start) {
+    await page.tap('#play');
+    await page.waitForFunction(() => window.__fs.s.playing);
+  }
+  const api = {
+    page, context, errors,
+    state: () => page.evaluate(() => window.__fs.s),
+    // loudest output level seen over a window of time
+    peakLevel: async (ms = 1200) => {
+      let peak = 0;
+      for (let t = 0; t < ms; t += 60) {
+        await page.waitForTimeout(60);
+        peak = Math.max(peak, await page.evaluate(() => window.__rms()));
+      }
+      return peak;
+    },
+    // tap inside the jar at world coordinates
+    tapWorld: async (x, y) => {
+      const p = await page.evaluate(([x, y]) => window.__fs.toScreen(x, y), [x, y]);
+      await page.touchscreen.tap(p.x, p.y);
+    },
+    // put one finger down at world coordinates; returns { move(x, y), up() } (real touch events)
+    finger: async (x, y) => {
+      const cdp = await context.newCDPSession(page);
+      const at = (x, y) => page.evaluate(([x, y]) => window.__fs.toScreen(x, y), [x, y]);
+      const touch = async (type, x, y) => {
+        const p = type === 'touchEnd' ? null : await at(x, y);
+        await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] });
+        await page.waitForTimeout(40);
+      };
+      await touch('touchStart', x, y);
+      return {
+        move: (x, y) => touch('touchMove', x, y),
+        up: async () => { await touch('touchEnd'); await cdp.detach(); },
+      };
+    },
+    // make Math.random return a fixed value for the next call(s) of fn
+    withRandom: (v, fn) => page.evaluate(([v, src]) => {
+      const R = Math.random; Math.random = () => v;
+      try { return (0, eval)(src)(); } finally { Math.random = R; }
+    }, [v, `(${fn})`]),
+    close: () => context.close(),
+  };
+  return api;
+}
+
+module.exports = { openGame, closeBrowser };

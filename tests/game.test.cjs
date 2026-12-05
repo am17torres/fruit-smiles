@@ -1,0 +1,837 @@
+// Fruit Smiles test suite.  Run:  npm test
+const { test, describe, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { openGame, closeBrowser } = require('./helpers.cjs');
+
+after(closeBrowser);
+
+// Levels are RMS of the signal reaching the speakers. Music sits around 0.05-0.1.
+const AUDIBLE = 0.005, SILENT = 0.001;
+
+// records fn(window.__fs) every animation frame for ms milliseconds, inside the page (with t, ms since start)
+const perFrame = (g, ms, fn) => g.page.evaluate(([ms, src]) => new Promise(res => {
+  const f = (0, eval)('(' + src + ')'), out = [], t0 = performance.now();
+  const tick = () => { out.push({ t: performance.now() - t0, ...f(window.__fs) }); if (performance.now() - t0 < ms) requestAnimationFrame(tick); else res(out); };
+  requestAnimationFrame(tick);
+}), [ms, fn.toString()]);
+
+async function toggleInPauseMenu(g, ids) {
+  await g.page.tap('#pauseB');
+  for (const id of ids) await g.page.tap(id);
+  await g.page.tap('#resume');
+}
+
+describe('audio', () => {
+  test('pressing Play starts music you can hear', async () => {
+    const g = await openGame();
+    const s = await g.state();
+    assert.equal(s.acState, 'running');
+    assert.equal(s.musOn, true);
+    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('sound effects play when music is off', async () => {
+    const g = await openGame();
+    await toggleInPauseMenu(g, ['#oMus']);
+    await g.page.waitForTimeout(700);
+    assert.ok(await g.peakLevel(300) < SILENT, 'music should be silent');
+    await g.tapWorld(190, 200);
+    assert.ok(await g.peakLevel(500) > AUDIBLE, 'the drop should make a sound');
+    await g.close();
+  });
+
+  test('turning off music and sounds gives silence', async () => {
+    const g = await openGame();
+    await toggleInPauseMenu(g, ['#oMus', '#oSfx']);
+    await g.page.waitForTimeout(700);
+    await g.tapWorld(190, 200);
+    assert.ok(await g.peakLevel(800) < SILENT);
+    await g.close();
+  });
+
+  test('sound wakes up after the phone interrupts it', async () => {
+    const g = await openGame();
+    // what iPhone Safari does on an app switch or lock screen: the context goes to the
+    // iOS-only 'interrupted' state (not 'suspended'), and stays there until resumed
+    await g.page.evaluate(async () => {
+      const a = window.__fs.ac, real = a.resume.bind(a);
+      await a.suspend();
+      Object.defineProperty(a, 'state', { configurable: true, get: () => 'interrupted' });
+      a.resume = () => { delete a.state; a.resume = real; return real(); };
+    });
+    assert.notEqual((await g.state()).acState, 'running');
+    await g.tapWorld(190, 200);
+    await g.page.waitForTimeout(300);
+    assert.equal((await g.state()).acState, 'running');
+    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be back');
+    await g.close();
+  });
+
+  test('pause stops the music and resume brings it back', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    await g.page.waitForTimeout(600);
+    assert.ok(await g.peakLevel(300) < SILENT);
+    await g.page.tap('#resume');
+    assert.ok(await g.peakLevel() > AUDIBLE);
+    await g.close();
+  });
+
+  test('the pause menu says when sound is asleep, and hides it once awake', async () => {
+    const g = await openGame();
+    // act like a phone that refuses to restart sound
+    await g.page.evaluate(() => { const a = window.__fs.ac; a.__resume = a.resume; a.resume = () => Promise.resolve(); return a.suspend(); });
+    await g.page.tap('#pauseB');
+    assert.equal(await g.page.isVisible('#aStat'), true, 'hint shows while asleep');
+    await g.page.evaluate(() => { const a = window.__fs.ac; a.resume = a.__resume; });
+    await g.page.tap('#oSfx'); await g.page.tap('#oSfx'); // any real tap wakes it
+    await g.page.waitForTimeout(200);
+    assert.equal(await g.page.isVisible('#aStat'), false, 'hint hides once awake');
+    await g.close();
+  });
+});
+
+describe('power-up rewards', () => {
+  // counts every flying element during an award and returns the busiest moment
+  async function watchFlight(g) {
+    return g.page.evaluate(() => new Promise(res => {
+      let maxIcons = 0, maxBoxes = 0, bigSparks = 0, iconsInSparks = 0;
+      const t0 = performance.now();
+      (function look() {
+        maxIcons = Math.max(maxIcons, document.querySelectorAll('.fly svg').length);
+        maxBoxes = Math.max(maxBoxes, document.querySelectorAll('.fly').length);
+        for (const s of document.querySelectorAll('.spark')) {
+          if (s.getBoundingClientRect().width > 12 * 1.5) bigSparks++;
+          if (s.querySelector('svg')) iconsInSparks++;
+        }
+        if (performance.now() - t0 < 1200) requestAnimationFrame(look);
+        else res({ maxIcons, maxBoxes, bigSparks, iconsInSparks });
+      })();
+    }));
+  }
+  const shown = (g, id) => g.page.textContent(`#${id} b`).then(Number);
+
+  test('one reward flies exactly one icon box', async () => {
+    const g = await openGame();
+    const before = (await g.state()).pw.pop;
+    const watching = watchFlight(g);
+    await g.withRandom(0, () => window.__fs.setScore(500)); // random 0 -> Pop
+    const seen = await watching;
+    assert.equal(seen.maxBoxes, 1, 'only one box should fly');
+    assert.equal(seen.maxIcons, 1, 'only one icon should fly');
+    assert.equal(seen.iconsInSparks, 0, 'the trail must not carry icons');
+    assert.equal(seen.bigSparks, 0, 'the trail is small sparkles, not boxes');
+    const s = await g.state();
+    assert.equal(s.pw.pop, before + 1);
+    assert.equal(await shown(g, 'p_pop'), before + 1);
+    assert.equal(await g.page.locator('.fly, .spark').count(), 0, 'everything cleaned up');
+    await g.close();
+  });
+
+  test('the count goes up when the icon lands, not before', async () => {
+    const g = await openGame();
+    const before = (await g.state()).pw.pop;
+    await g.withRandom(0, () => window.__fs.setScore(500));
+    assert.equal(await shown(g, 'p_pop'), before, 'not yet');
+    await g.page.waitForSelector('.fly');
+    await g.page.waitForSelector('.fly', { state: 'detached', timeout: 2000 });
+    assert.equal(await shown(g, 'p_pop'), before + 1);
+    await g.close();
+  });
+
+  test('the whole reward takes under a second', async () => {
+    const g = await openGame();
+    const t0 = Date.now();
+    await g.withRandom(0, () => window.__fs.setScore(500));
+    await g.page.waitForSelector('.fly');
+    await g.page.waitForSelector('.fly', { state: 'detached', timeout: 2000 });
+    assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0}ms`);
+    await g.close();
+  });
+
+  test('two rewards at once fly two icons and add two', async () => {
+    const g = await openGame();
+    const before = (await g.state()).pw.wild;
+    const watching = watchFlight(g);
+    await g.withRandom(0.8, () => window.__fs.setScore(1075)); // 0.8 -> Rainbow, twice
+    const seen = await watching;
+    assert.equal(seen.maxIcons, 2);
+    assert.equal((await g.state()).pw.wild, before + 2);
+    await g.close();
+  });
+
+  test('a reward for a scrolled-off button scrolls the tray to it', async () => {
+    const g = await openGame();
+    await g.withRandom(0.8, () => window.__fs.setScore(500)); // Rainbow is off to the right
+    await g.page.waitForSelector('.fly');
+    await g.page.waitForSelector('.fly', { state: 'detached', timeout: 2000 });
+    await g.page.waitForTimeout(300);
+    const vis = await g.page.evaluate(() => {
+      const t = document.getElementById('tray').getBoundingClientRect(), b = document.getElementById('p_wild').getBoundingClientRect();
+      return {ok: b.left >= t.left - 1 && b.right <= t.right + 1, t: [t.left, t.right], b: [b.left, b.right]};
+    });
+    assert.ok(vis.ok, JSON.stringify(vis));
+    await g.close();
+  });
+
+  test('reward schedule: 500, then 1075, 1909, 3118', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.setScore(499));
+    assert.equal((await g.state()).nextPower, 500, 'no reward below 500');
+    const steps = [];
+    for (const v of [500, 1075, 1909]) {
+      await g.page.evaluate(v => window.__fs.setScore(v), v);
+      steps.push((await g.state()).nextPower);
+    }
+    assert.deepEqual(steps, [1075, 1909, 3118]);
+    await g.close();
+  });
+
+  test('a new game starts with no power-ups', async () => {
+    const g = await openGame();
+    assert.deepEqual((await g.state()).pw, { pop: 0, grow: 0, swap: 0, magnet: 0, shake: 0, wild: 0, undo: 0, blend: 0 });
+    const disabled = await g.page.evaluate(() => [...document.querySelectorAll('.pw')].every(b => b.disabled));
+    assert.ok(disabled, 'every power-up button starts greyed out');
+    await g.close();
+  });
+
+  test('the meter shows progress to the next reward', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.setScore(250));
+    assert.equal(await g.page.evaluate(() => document.getElementById('mFill').style.height), '50%');
+    await g.close();
+  });
+});
+
+describe('blender', () => {
+  async function mergeTwoWatermelons(g) {
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 100, f.JH - 99, 0); f.spawn(f.WM, 280, f.JH - 99, 0); });
+    await g.page.waitForTimeout(400);
+  }
+
+  test('merging two watermelons makes a pumpkin and unlocks the Blender', async () => {
+    const g = await openGame();
+    assert.equal(await g.page.isVisible('#blendB'), false, 'hidden at the start');
+    await mergeTwoWatermelons(g);
+    const s = await g.state();
+    assert.equal(s.pw.blend, 1);
+    const T = await g.page.evaluate(() => window.__fs.T);
+    assert.deepEqual(s.tiers.map(t => T[t][0]), ['Pumpkin'], 'both watermelons became one pumpkin');
+    assert.equal(await g.page.isVisible('#blendB'), true);
+    await g.close();
+  });
+
+  test('just having a watermelon (here grown from a pineapple) does not unlock it', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM - 1, 190, f.JH - 108, 0); f.give('grow'); });
+    await g.page.waitForTimeout(300);
+    await g.page.tap('#p_grow');
+    await g.tapWorld(190, 560 - 100);
+    await g.page.waitForTimeout(300);
+    const s = await g.state();
+    const T = await g.page.evaluate(() => window.__fs.T);
+    assert.deepEqual(s.tiers.map(t => T[t][0]), ['Watermelon'], 'the pineapple became a watermelon');
+    assert.equal(s.pw.blend, 0);
+    assert.equal(await g.page.isVisible('#blendB'), false);
+    await g.close();
+  });
+
+  test('blending empties the jar, scores, and hands control back', async () => {
+    const g = await openGame();
+    await mergeTwoWatermelons(g);
+    await g.page.evaluate(() => { const f = window.__fs; f.spawn(3, 60, f.JH - 32); f.spawn(5, 300, f.JH - 47); f.spawn(2, 190, f.JH - 26); });
+    await g.page.waitForTimeout(500);
+    const before = await g.state();
+    assert.ok(before.n >= 3);
+    await g.page.tap('#blendB', { force: true });
+    await g.page.waitForTimeout(300);
+    assert.equal((await g.state()).blend, true);
+    await g.tapWorld(190, 100); // dropping is ignored mid-blend
+    await g.page.waitForTimeout(5600);
+    const s = await g.state();
+    assert.equal(s.blend, false);
+    assert.equal(s.n, 0, 'jar is empty');
+    assert.ok(s.score > before.score, 'smoothie points were added');
+    assert.equal(s.pw.blend, 0);
+    assert.equal(await g.page.isVisible('#blendB'), false);
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+});
+
+describe('blender demo', () => {
+  test('tapping the title 5 times starts a nearly full jar with a Blender ready', async () => {
+    const g = await openGame({ start: false });
+    for (let i = 0; i < 5; i++) await g.page.tap('#title');
+    await g.page.waitForFunction(() => window.__fs.s.playing);
+    await g.page.waitForTimeout(1500); // let it settle
+    const s = await g.state(), balls = await g.page.evaluate(() => window.__fs.balls());
+    assert.ok(s.n >= 12, `only ${s.n} fruit`);
+    const top = Math.min(...balls.map(b => b.top));
+    assert.ok(top > 0 && top < 130, `pile top is ${top} (line is at 0)`);
+    assert.equal(s.pw.blend, 1);
+    assert.equal(await g.page.isVisible('#blendB'), true);
+    assert.equal(s.over, false);
+    await g.close();
+  });
+
+  test('the demo jar holds still: nothing merges by itself and it is not game over', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.seedDemo());
+    await g.page.evaluate(() => window.__fs.seedDemo()); // running it again still gives one Blender
+    assert.equal((await g.state()).pw.blend, 1);
+    const n0 = (await g.state()).n;
+    await g.page.waitForTimeout(3500);
+    const s = await g.state();
+    assert.equal(s.n, n0, 'no merges');
+    assert.equal(s.over, false);
+    await g.close();
+  });
+
+  test('blending the full demo jar clears it, without touching the best score', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.seedDemo());
+    await g.page.waitForTimeout(800);
+    await g.page.tap('#blendB', { force: true });
+    await g.page.waitForTimeout(6000);
+    const s = await g.state();
+    assert.equal(s.n, 0);
+    assert.equal(s.blend, false);
+    assert.ok(s.score > 0);
+    assert.equal(s.best, 0, 'demo points do not count as a best');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+});
+
+describe('undo', () => {
+  test('undo takes back the last drop', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('undo'));
+    const s0 = await g.state();
+    await g.tapWorld(190, 100);
+    await g.page.waitForTimeout(800);
+    assert.equal((await g.state()).n, s0.n + 1);
+    await g.page.tap('#pUndo');
+    const s = await g.state();
+    assert.equal(s.n, s0.n);
+    assert.equal(s.score, s0.score);
+    assert.equal(s.pw.undo, s0.pw.undo - 1);
+    assert.equal(s.held, s0.held, 'the same fruit is back in hand');
+    await g.close();
+  });
+
+  test('undo rescues a lost game', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('undo'));
+    await g.tapWorld(190, 100);
+    await g.page.waitForTimeout(500);
+    await g.page.evaluate(() => window.__fs.gameOver());
+    await g.page.waitForSelector('#over:not([hidden])');
+    await g.page.tap('#oUndo');
+    const s = await g.state();
+    assert.equal(s.over, false);
+    assert.equal(await g.page.isVisible('#over'), false);
+    await g.close();
+  });
+});
+
+describe('core play', () => {
+  test('two matching fruits merge into the next size', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(0, 100, f.JH - 17); f.spawn(0, 125, f.JH - 17); });
+    await g.page.waitForTimeout(300);
+    assert.deepEqual((await g.state()).tiers, [1]);
+    await g.close();
+  });
+
+  test('pause freezes the jar', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { window.__fs.clear(); window.__fs.spawn(4, 190, 50); });
+    await g.page.tap('#pauseB');
+    const y1 = (await g.page.evaluate(() => window.__fs.balls()))[0].y;
+    await g.page.waitForTimeout(500);
+    const y2 = (await g.page.evaluate(() => window.__fs.balls()))[0].y;
+    assert.equal(y1, y2);
+    await g.close();
+  });
+
+  test('Swap trades the current and next fruit', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('swap'));
+    const s0 = await g.state();
+    await g.page.tap('#p_swap');
+    const s = await g.state();
+    assert.equal(s.held, s0.next);
+    assert.equal(s.next, s0.held);
+    await g.close();
+  });
+
+  test('tapping Rainbow again takes it back: your fruit and the power-up return', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('wild'));
+    const s0 = await g.state();
+    const lit = () => g.page.evaluate(() => document.getElementById('p_wild').classList.contains('on'));
+    await g.page.tap('#p_wild');
+    let s = await g.state();
+    assert.equal(s.held, -1);
+    assert.equal(s.pw.wild, 0);
+    assert.equal(await lit(), true);
+    assert.equal(await g.page.isEnabled('#p_wild'), true);
+    // the lit button is red, so the rainbow's red band turns white to stay visible
+    const band = () => g.page.evaluate(() => getComputedStyle(document.querySelector('#p_wild .red')).stroke);
+    assert.equal(await band(), 'rgb(255, 255, 255)');
+    await g.page.tap('#p_wild', { force: true }); // a lit button wobbles; a finger can still tap it
+    s = await g.state();
+    assert.equal(s.held, s0.held);
+    assert.equal(s.next, s0.next);
+    assert.equal(s.pw.wild, 1);
+    assert.equal(await lit(), false);
+    assert.equal(await band(), 'rgb(255, 77, 109)', 'back to red once the button is unlit');
+    // and it can be used again
+    await g.page.tap('#p_wild');
+    assert.equal((await g.state()).held, -1);
+    await g.close();
+  });
+
+  test('once the rainbow is dropped it is spent', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { window.__fs.clear(); window.__fs.give('wild'); });
+    await g.page.tap('#p_wild');
+    await g.page.waitForTimeout(250);
+    await g.tapWorld(190, 220);
+    let s = await g.state();
+    assert.deepEqual(s.tiers, [-1]);
+    assert.equal(s.pw.wild, 0);
+    assert.equal(await g.page.isEnabled('#p_wild'), false);
+    await g.page.waitForTimeout(600);
+    const held = (await g.state()).held;
+    await g.page.evaluate(() => document.getElementById('p_wild').click());
+    s = await g.state();
+    assert.equal(s.held, held);
+    assert.equal(s.pw.wild, 0);
+    await g.close();
+  });
+
+  test('undoing a rainbow drop brings the rainbow back, still cancellable', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { window.__fs.clear(); window.__fs.give('wild'); window.__fs.give('undo'); });
+    const s0 = await g.state();
+    await g.page.tap('#p_wild');
+    await g.page.waitForTimeout(250);
+    await g.tapWorld(190, 220);
+    await g.page.tap('#pUndo');
+    let s = await g.state();
+    assert.equal(s.held, -1);
+    assert.equal(s.n, 0);
+    await g.page.tap('#p_wild', { force: true });
+    s = await g.state();
+    assert.equal(s.held, s0.held);
+    assert.equal(s.pw.wild, 1);
+    await g.close();
+  });
+
+  test('dragging up above the line cancels the drop', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.clear());
+    const s0 = await g.state();
+    const f = await g.finger(190, 220);
+    await f.move(190, 120);
+    assert.equal((await g.state()).cancelling, false);
+    await f.move(170, 40);
+    await f.move(150, -30);
+    assert.equal((await g.state()).cancelling, true);
+    await f.up();
+    await g.page.waitForTimeout(300);
+    let s = await g.state();
+    assert.equal(s.n, 0);
+    assert.equal(s.held, s0.held);
+    assert.equal(s.cancelling, false);
+    // and the next ordinary tap drops straight away
+    await g.tapWorld(190, 220);
+    s = await g.state();
+    assert.equal(s.n, 1);
+    assert.equal(s.held, s0.next);
+    await g.close();
+  });
+
+  test('dragging above the line and back down still drops', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.clear());
+    const f = await g.finger(190, 220);
+    await f.move(190, -30);
+    await f.move(260, 150);
+    assert.equal((await g.state()).cancelling, false);
+    await f.up();
+    assert.equal((await g.state()).n, 1);
+    await g.close();
+  });
+
+  test('a tap up by the hanging fruit still drops', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.clear());
+    await g.tapWorld(190, -40);
+    assert.equal((await g.state()).n, 1);
+    await g.close();
+  });
+
+  test('a played session has no errors', async () => {
+    const g = await openGame();
+    for (let i = 0; i < 20; i++) {
+      await g.tapWorld(40 + ((i * 67) % 300), 100);
+      await g.page.waitForTimeout(520);
+    }
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+});
+
+describe('layout', () => {
+  test('power-up icons and labels line up', async () => {
+    const g = await openGame();
+    const m = await g.page.evaluate(() => [...document.querySelectorAll('.pw')].map(b => ({
+      id: b.id, btn: b.getBoundingClientRect().top, icon: b.querySelector('svg').getBoundingClientRect().top, label: b.querySelector('span').getBoundingClientRect().top })));
+    for (const k of ['btn', 'icon', 'label']) {
+      const v = m.map(x => x[k]);
+      assert.ok(Math.max(...v) - Math.min(...v) < 0.6, `${k} tops differ: ${JSON.stringify(m)}`);
+    }
+    await g.close();
+  });
+
+  test('everything fits a small 360px phone', async () => {
+    const g = await openGame({ viewport: { width: 360, height: 640 } });
+    const r = await g.page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      meter: document.getElementById('meter').getBoundingClientRect().right,
+      next: document.getElementById('tNext').getBoundingClientRect().right,
+      legend: document.getElementById('legend').getBoundingClientRect().left }));
+    assert.ok(r.sw <= 360, `page is ${r.sw}px wide`);
+    assert.ok(r.meter <= 360 && r.next <= 360 && r.legend >= 0, JSON.stringify(r));
+    await g.close();
+  });
+
+  test('on a wide screen the power-ups sit under the jar and the Blender beside it', async () => {
+    const g = await openGame({ device: 'Desktop Chrome', viewport: { width: 1440, height: 900 }, start: false });
+    await g.page.click('#play');
+    await g.page.evaluate(() => window.__fs.give('blend'));
+    const r = await g.page.evaluate(() => { const box = s => document.querySelector(s).getBoundingClientRect(), pws = [...document.querySelectorAll('.pw')].map(b => b.getBoundingClientRect()), f = window.__fs;
+      return { left: Math.min(...pws.map(b => b.left)), right: Math.max(...pws.map(b => b.right)), meter: box('#meter').right, blend: box('#blendB').left, jarL: f.toScreen(0, 0).x, jarR: f.toScreen(f.JW, 0).x }; });
+    const mid = (r.left + r.right) / 2, jarMid = (r.jarL + r.jarR) / 2;
+    // was: the power-ups lined up from the bottom-left corner and the Blender sat out at the screen's right edge
+    assert.ok(Math.abs(mid - jarMid) < 12, `power-ups centred under the jar: ${JSON.stringify(r)}`);
+    assert.ok(r.blend > r.meter && r.blend - r.meter < 40, `Blender beside the jar: ${JSON.stringify(r)}`);
+    await g.close();
+  });
+
+  test('on a phone the Blender keeps its corner and the power-up tray still scrolls', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('blend'));
+    const r = await g.page.evaluate(() => { const t = document.getElementById('tray');
+      return { W: innerWidth, blend: document.getElementById('blendB').getBoundingClientRect().right, undo: document.getElementById('pUndo').getBoundingClientRect().left, scrolls: t.scrollWidth > t.clientWidth }; });
+    assert.ok(r.W - r.blend < 20 && r.undo < 20 && r.scrolls, JSON.stringify(r));
+    await g.close();
+  });
+});
+
+// ---- fruit shapes, sizes and colours ----
+// sizes before the 15% size-up
+// half-width of an oval fruit measured along a direction, from what balls() reports
+const extent = (b, nx, ny) => { const c = Math.cos(b.a), s = Math.sin(b.a), u = nx * c + ny * s, v = ny * c - nx * s; return Math.hypot(b.hx * u, b.hy * v); };
+const flatness = a => { a = ((a % Math.PI) + Math.PI) % Math.PI; return Math.min(a, Math.PI - a); }; // 0 when lying the way it was drawn
+
+describe('fruit', () => {
+  test('the twelve fruits, in order', async () => {
+    const g = await openGame();
+    const T = await g.page.evaluate(() => window.__fs.T);
+    assert.deepEqual(T.map(f => f[0]), ['Blueberry', 'Strawberry', 'Lime', 'Plum', 'Kiwi', 'Apple', 'Orange', 'Dragon fruit', 'Coconut', 'Pineapple', 'Watermelon', 'Pumpkin']);
+    await g.close();
+  });
+
+  test('each fruit is a steady step bigger than the last, and all are 5% smaller than they were', async () => {
+    const g = await openGame();
+    const T = await g.page.evaluate(() => window.__fs.T);
+    const was = [17, 25, 33, 41, 49, 58, 67, 76, 85, 98, 112, 128];
+    T.forEach((f, i) => assert.ok(Math.abs(f[1] / was[i] - 0.95) < 0.005, `${f[0]}: ${f[1]} vs ${was[i]}`));
+    for (let i = 1; i < T.length; i++) { const k = T[i][1] / T[i - 1][1]; assert.ok(k > 1.08 && k < 1.5, `${T[i][0]} is ${k.toFixed(2)}x ${T[i - 1][0]}`); }
+    await g.close();
+  });
+
+  test('every fruit has its own colour (apple and strawberry included)', async () => {
+    const g = await openGame();
+    const T = await g.page.evaluate(() => window.__fs.T);
+    // CIE76 colour difference in Lab: under ~20 reads as "the same colour" at a glance
+    const lab = h => { const f = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      const [r, gg, b] = [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16)));
+      const X = (0.4124 * r + 0.3576 * gg + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * gg + 0.0722 * b, Z = (0.0193 * r + 0.1192 * gg + 0.9505 * b) / 1.08883;
+      const F = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+      return [116 * F(Y) - 16, 500 * (F(X) - F(Y)), 200 * (F(Y) - F(Z))]; };
+    let worst = [1e9];
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
+      const a = lab(T[i][2]), b = lab(T[j][2]), d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (d < worst[0]) worst = [d, T[i][0], T[j][0]];
+    }
+    assert.ok(worst[0] > 20, `closest pair: ${worst[1]} / ${worst[2]} (${worst[0].toFixed(1)})`);
+    await g.close();
+  });
+
+  test('ovals tip over and come to rest on their long side', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Kiwi'), 120, 470, 0.6); f.spawn(f.tier('Strawberry'), 300, 520, 0.03); });
+    await g.page.waitForTimeout(6500); // the little strawberry starts balanced on its tip: it takes a while to topple and stop rocking
+    const [kiwi, straw] = await g.page.evaluate(() => window.__fs.balls());
+    assert.ok(flatness(kiwi.a) < 0.05, `kiwi (wide oval) lies flat: angle ${kiwi.a.toFixed(3)}`);
+    assert.ok(Math.abs(flatness(straw.a) - Math.PI / 2) < 0.05, `strawberry (tall oval) stood up, then fell onto its side: angle ${straw.a.toFixed(3)}`);
+    await g.close();
+  });
+
+  test('what you see is what collides: ovals rest exactly on the floor and against each other', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.WM, 130, 400, 0.3); f.spawn(f.tier('Kiwi'), 118, 250, 0.2); }); // the kiwi lands on the melon and slides down its shoulder
+    await g.page.waitForTimeout(4000);
+    const [melon, kiwi] = await g.page.evaluate(() => window.__fs.balls());
+    assert.ok(Math.abs(melon.y + extent(melon, 0, 1) - 560) < 0.5, 'the watermelon outline sits on the floor');
+    // the kiwi comes to rest on the watermelon's shoulder: the gap between the outlines is about zero
+    const dx = kiwi.x - melon.x, dy = kiwi.y - melon.y, d = Math.hypot(dx, dy);
+    const gap = d - extent(melon, dx / d, dy / d) - extent(kiwi, dx / d, dy / d);
+    assert.ok(gap < 1, `outlines touch (centre-line gap ${gap.toFixed(2)})`);
+    assert.ok(gap > -3, `outlines do not sink into each other (centre-line gap ${gap.toFixed(2)})`);
+    await g.close();
+  });
+
+  test('apples and plums are two overlapping circles: they settle level, sitting on both lobes', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 120, 380, 0.5); f.spawn(f.tier('Plum'), 270, 420, -0.6); });
+    await g.page.waitForTimeout(3500);
+    for (const b of await g.page.evaluate(() => window.__fs.balls())) {
+      assert.ok(b.lr > 0 && b.lk > 0, 'made of two lobes');
+      assert.ok(flatness(b.a) < 0.02, `lies level: angle ${b.a.toFixed(3)}`);
+      for (const sd of [-1, 1]) assert.ok(Math.abs(b.y + sd * b.lr * Math.sin(b.a) + b.lk - 560) < 0.5, 'each lobe rests on the floor');
+    }
+    await g.close();
+  });
+
+  test('a small fruit settles into the dip between an apple\'s lobes, touching both', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); const a = f.tier('Apple'); f.spawn(a, 190, 560 - f.T[a][1] * f.T[a][5], 0); });
+    await g.page.waitForTimeout(800);
+    await g.page.evaluate(() => window.__fs.spawn(0, 194, 380, 0));
+    await g.page.waitForTimeout(3000);
+    const [apple, berry] = await g.page.evaluate(() => window.__fs.balls());
+    assert.ok(Math.abs(berry.x - apple.x) < 1.5, `the blueberry rolled into the middle (${(berry.x - apple.x).toFixed(2)} off)`);
+    for (const sd of [-1, 1]) {
+      const lx = apple.x + sd * apple.lr * Math.cos(apple.a), ly = apple.y + sd * apple.lr * Math.sin(apple.a);
+      const gap = Math.hypot(berry.x - lx, berry.y - ly) - apple.lk - berry.r;
+      assert.ok(gap < 1 && gap > -2, `touches the ${sd < 0 ? 'left' : 'right'} lobe (gap ${gap.toFixed(2)})`);
+    }
+    assert.ok(berry.y - (apple.top - berry.r) > 1, 'it sits down in the dip, lower than it would on a smooth round top');
+    await g.close();
+  });
+
+  test('matching fruit merge up above the top line too', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const l = f.tier('Lime'); f.spawn(l, 160, -110, 0); f.spawn(l, 220, -110, 0); });
+    const fr = await perFrame(g, 600, f => { const b = f.balls(); return { n: b.length, y: b.length ? b[0].y : 0, t: b.length ? b[0].t : -9 }; });
+    const at = fr.find(x => x.n === 1);
+    assert.ok(at, 'the limes merged');
+    // was: nothing merged until both were well inside the jar, so a pile up at the line could never combine
+    assert.ok(at.y < -60, `merged at y ${at.y.toFixed(0)}: the line is at 0, the limes touched at -110`);
+    const T = await g.page.evaluate(() => window.__fs.T);
+    assert.equal(T[at.t][0], 'Plum');
+    await g.close();
+  });
+
+  test('two apples merge into an orange', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const a = f.tier('Apple'); f.spawn(a, 130, 500, 0); f.spawn(a, 250, 500, 0); });
+    await g.page.waitForTimeout(800);
+    const T = await g.page.evaluate(() => window.__fs.T);
+    assert.deepEqual((await g.state()).tiers.map(t => T[t][0]), ['Orange']);
+    await g.close();
+  });
+
+  test('a resting pile holds still: no creeping, no spinning faces', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear();
+      for (let i = 0; i < 18; i++) f.spawn([0, 1, 2, 3, 4, 5, 2, 3][(i * 5) % 8], 40 + (i * 67) % 300, -100 - i * 70, (i % 5) * 0.4); });
+    // Substeps follow real frame times, so each run settles a little differently, and now and then a few fruit
+    // shift together as one eases into a gap (two-lobed fruit leave dips between their lobes). That settling is over
+    // in a moment, so the pile is judged by the stillest of three one-second windows after it lands.
+    // Settled: 0.2-3 units of sliding in all (18 fruit), under 9° of turning in all.
+    // With the solver's warm start broken it never settles: 9-15 units and 17-60° in every window.
+    await g.page.waitForTimeout(8000);
+    const snaps = [];
+    for (let w = 0; w < 4; w++) { snaps.push(await g.page.evaluate(() => window.__fs.balls())); if (w < 3) await g.page.waitForTimeout(1000); }
+    const windows = [0, 1, 2].map(w => { const a = snaps[w], b = snaps[w + 1];
+      return { slid: a.reduce((t, x, i) => t + Math.hypot(x.x - b[i].x, x.y - b[i].y), 0), turned: a.reduce((t, x, i) => t + Math.abs(x.a - b[i].a) * 180 / Math.PI, 0) }; });
+    const still = windows.reduce((m, w) => w.slid < m.slid ? w : m);
+    assert.ok(still.slid < 5, `the pile kept sliding: ${still.slid.toFixed(2)} units in all in its stillest second`);
+    assert.ok(still.turned < 14, `the pile kept turning: ${still.turned.toFixed(1)}° in all in its stillest second`);
+    await g.close();
+  });
+
+  test('a dropped fruit lands with a small bump: no bouncing, no jelly wobble', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.tier('Lime'), 190, -40); });
+    const fr = await perFrame(g, 2200, f => { const b = f.balls()[0]; return { y: b.y, vy: b.vy, sq: b.sq }; });
+    const hit = fr.findIndex((x, i) => i && fr[i - 1].vy > 0 && x.vy <= 0);
+    assert.ok(hit > 0, 'it landed');
+    const after = fr.slice(hit), hop = fr[fr.length - 1].y - Math.min(...after.map(x => x.y));
+    // was: an 11-unit hop and a second bounce, squashed by 26% and wobbling back and forth three times
+    assert.ok(hop < 6, `it hopped ${hop.toFixed(1)} units off the floor`);
+    const peak = Math.max(...fr.map(x => Math.abs(x.sq)));
+    assert.ok(peak > 0.05 && peak <= 0.15, `it squashed by ${(peak * 100).toFixed(0)}%`);
+    const late = Math.max(...after.filter(x => x.t - after[0].t > 250).map(x => Math.abs(x.sq)));
+    assert.ok(late < 0.015, `still wobbling a quarter second after landing: ${(late * 100).toFixed(1)}%`);
+    await g.close();
+  });
+
+  test('merging big fruit gives the screen a gentle nudge, not a hard shake', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const c = f.tier('Coconut'); f.spawn(c, 110, 480, 0); f.spawn(c, 270, 480, 0); });
+    const fr = await perFrame(g, 900, f => ({ shake: f.s.shake, n: f.s.n }));
+    assert.equal(fr[fr.length - 1].n, 1, 'the coconuts merged');
+    const peak = Math.max(...fr.map(x => x.shake));
+    // was 11px of jitter for a coconut merge
+    assert.ok(peak > 2 && peak <= 6, `the screen shook ${peak.toFixed(1)}px`);
+    await g.close();
+  });
+
+  test('two pumpkins make a mega splash', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
+    await g.page.waitForTimeout(1500);
+    const s = await g.state();
+    assert.equal(s.n, 0, 'both pumpkins burst');
+    assert.ok(s.score >= 1000);
+    await g.close();
+  });
+});
+
+describe('HUD', () => {
+  const tiles = ['pauseB', 'tScore', 'tBest', 'tNext'];
+  test('pause, score, best and next are the same size', async () => {
+    const g = await openGame();
+    const r = await g.page.evaluate(ids => ids.map(id => { const b = document.getElementById(id).getBoundingClientRect(); return { id, top: b.top, h: b.height, w: b.width }; }), tiles);
+    for (const k of ['top', 'h']) assert.ok(Math.max(...r.map(x => x[k])) - Math.min(...r.map(x => x[k])) < 0.5, `${k}: ${JSON.stringify(r)}`);
+    const w = r.slice(1).map(x => x.w);
+    assert.ok(Math.max(...w) - Math.min(...w) < 0.5, `score, best and next are equally wide: ${w}`);
+    await g.close();
+  });
+
+  test('score and best always share one text size, even with big numbers', async () => {
+    const g = await openGame();
+    for (const v of [0, 98765, 12345678]) {
+      await g.page.evaluate(v => window.__fs.setScore(v), v);
+      const [a, b] = await g.page.evaluate(() => ['score', 'best'].map(id => getComputedStyle(document.getElementById(id)).fontSize));
+      assert.equal(a, b, `at ${v}`);
+      const fits = await g.page.evaluate(() => ['tScore', 'tBest'].every(id => { const t = document.getElementById(id); return t.querySelector('b').scrollWidth <= t.clientWidth; }));
+      assert.ok(fits, `numbers fit their tiles at ${v}`);
+    }
+    await g.close();
+  });
+});
+
+describe('fruit guide', () => {
+  test('tapping the ? beside the jar shows every merge and pauses the game', async () => {
+    const g = await openGame();
+    assert.equal(await g.page.isVisible('#legend'), true, 'the guide column is on screen');
+    await g.page.tap('#legQ');
+    assert.equal(await g.page.isVisible('#guide'), true);
+    assert.equal((await g.state()).paused, true);
+    const rows = await g.page.$$eval('#gList .gr', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    assert.equal(rows.length, 13);
+    assert.match(rows[0], /Smallest\s*Blueberry/, 'the smallest fruit is named too');
+    assert.match(rows[1], /Strawberry/);
+    assert.match(rows[3], /Plum/);
+    assert.match(rows[4], /Kiwi/);
+    assert.match(rows[5], /Apple/);
+    assert.match(rows[7], /Dragon fruit/);
+    assert.match(rows[8], /Coconut/);
+    assert.match(rows[10], /Watermelon/);
+    assert.match(rows[11], /Pumpkin/);
+    assert.match(rows[12], /Mega splash/);
+    await g.page.tap('#gClose');
+    assert.equal(await g.page.isVisible('#guide'), false);
+    assert.equal((await g.state()).paused, false, 'play resumes');
+    await g.close();
+  });
+
+  test('the fruit column itself is not a button: tapping it does not open the guide', async () => {
+    const g = await openGame();
+    const c = await g.page.evaluate(() => { const r = document.querySelector('#legend .lt').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const hit = await g.page.evaluate(({ x, y }) => document.elementFromPoint(x, y).id, c);
+    assert.equal(hit, 'c', 'a tap on the column goes through to the game');
+    await g.page.touchscreen.tap(c.x, c.y);
+    await g.page.waitForTimeout(300);
+    assert.equal(await g.page.isVisible('#guide'), false);
+    assert.equal((await g.state()).paused, false);
+    await g.close();
+  });
+
+  test('the guide is in the pause menu too, and returns to it', async () => {
+    const g = await openGame();
+    assert.equal(await g.page.getAttribute('#pauseB', 'aria-label'), 'Menu', 'the top-left button is a menu button');
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oGuide');
+    assert.equal(await g.page.isVisible('#guide'), true);
+    assert.equal(await g.page.isVisible('#pause'), false);
+    await g.page.tap('#gClose');
+    assert.equal(await g.page.isVisible('#pause'), true);
+    assert.equal((await g.state()).paused, true);
+    await g.close();
+  });
+});
+
+describe('jar too full', () => {
+  // three pumpkins stacked (merging switched off) poke well above the line
+  async function overfill(g) {
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); [116, 346, 576].forEach(d => f.spawn(f.MAX, 190, f.JH - d, 0)); });
+    await g.page.waitForFunction(() => window.__fs.s.last === 1, null, { timeout: 5000 });
+  }
+
+  test('a full jar is not a countdown: it waits for one last drop', async () => {
+    const g = await openGame();
+    await overfill(g);
+    await g.page.waitForTimeout(6000);
+    const s = await g.state();
+    assert.equal(s.over, false, 'no game over without a drop');
+    assert.equal(s.last, 1, 'still waiting for the last drop');
+    await g.close();
+  });
+
+  test('if the last drop leaves the jar over the line, the game ends', async () => {
+    const g = await openGame();
+    await overfill(g);
+    await g.tapWorld(190, -60);
+    assert.equal((await g.state()).last, 2, 'the drop is being judged');
+    await g.page.waitForFunction(() => window.__fs.s.over, null, { timeout: 7000 });
+    await g.page.waitForSelector('#over:not([hidden])');
+    await g.close();
+  });
+
+  test('there is only one last drop: more taps are ignored while it settles', async () => {
+    const g = await openGame();
+    await overfill(g);
+    await g.tapWorld(190, -60);
+    const n = (await g.state()).n;
+    await g.page.waitForTimeout(600); // past the normal drop cooldown
+    await g.tapWorld(120, -60);
+    assert.equal((await g.state()).n, n, 'no second fruit');
+    await g.close();
+  });
+
+  test('if the jar is back under the line once the last drop settles, play goes on', async () => {
+    const g = await openGame();
+    await overfill(g);
+    await g.tapWorld(190, -60);
+    await g.page.evaluate(() => window.__fs.clear()); // as if the drop set off merges that emptied the top
+    await g.page.waitForFunction(() => window.__fs.s.last === 0, null, { timeout: 7000 });
+    assert.equal((await g.state()).over, false);
+    await g.page.waitForTimeout(300);
+    await g.tapWorld(190, -60);
+    assert.equal((await g.state()).n, 1, 'dropping works again');
+    await g.close();
+  });
+});
