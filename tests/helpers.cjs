@@ -5,6 +5,7 @@
 //  - page errors collected, so any test can assert "no errors happened"
 const path = require('path');
 const { chromium, devices } = require('playwright');
+const { downloadsSide } = require('./fake-downloads.cjs');
 
 const GAME = 'file://' + path.resolve(__dirname, '..', 'index.html');
 
@@ -18,10 +19,13 @@ async function closeBrowser() {
   browser = null;
 }
 
-async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
+// downloads: 'ok', 'decline' or 'none' gives the page a stand-in for the platform's downloads capability;
+// colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
+async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, colorScheme, noWebp } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
+  if (colorScheme) opts.colorScheme = colorScheme;
   const context = await b.newContext(opts);
   const page = await context.newPage();
   const errors = [];
@@ -55,6 +59,12 @@ async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
       for (const x of d) s += x * x;
       return Math.sqrt(s / d.length);
     };
+  });
+  if (downloads) await page.addInitScript(downloadsSide, downloads);
+  if (noWebp) await page.addInitScript(() => {
+    const to = HTMLCanvasElement.prototype.toDataURL, tb = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toDataURL = function (t, ...r) { return to.call(this, t === 'image/webp' ? 'image/png' : t, ...r); };
+    HTMLCanvasElement.prototype.toBlob = function (cb, t, ...r) { return tb.call(this, cb, t === 'image/webp' ? 'image/png' : t, ...r); };
   });
   await page.goto(GAME);
   await page.waitForFunction(() => window.__fs);
@@ -104,4 +114,4 @@ async function openGame({ start = true, device = 'iPhone 13', viewport } = {}) {
   return api;
 }
 
-module.exports = { openGame, closeBrowser };
+module.exports = { openGame, closeBrowser, getBrowser };
