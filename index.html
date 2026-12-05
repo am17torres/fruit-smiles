@@ -60,7 +60,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 @keyframes wob{to{transform:rotate(-4deg) scale(1.05)}}
 #hint{position:fixed;left:50%;top:var(--ht,calc(env(safe-area-inset-top) + 76px));transform:translateX(-50%);background:var(--coral);color:#fff;padding:6px 16px;border-radius:16px;font-weight:600;white-space:nowrap;display:none;pointer-events:none;box-shadow:0 4px 0 rgba(0,0,0,.15)}
-.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(6,40,58,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:5}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:rgba(6,40,58,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:5}
 .ov[hidden]{display:none}
 .card{background:#fff;color:var(--ink);border-radius:32px;padding:26px 22px 22px;width:min(380px,100%);text-align:center;box-shadow:0 10px 0 rgba(0,40,60,.25);animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
@@ -152,6 +152,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .who span,#board span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who em,#board em{font-style:normal;font-size:12px;color:#8a92a8;margin-left:5px}
 .who b,#board b{font-variant-numeric:tabular-nums}
+@media (max-height:700px){.mpc{padding:18px 18px 10px}.mpc h1{font-size:28px}.mpc p{margin:4px 0 2px;font-size:15px}.mpc .fl{margin:8px 2px 4px}.mpc input{height:44px}.mpc .avs{grid-template-columns:repeat(6,minmax(0,44px));justify-content:center;gap:5px}.mpc .go{height:52px}.mpc .jn{margin-top:10px}.mpc .opt{height:46px}.mpc .code{font-size:46px;margin:0 0 6px}.mpc .lnk{margin-top:0;min-height:40px;padding:8px 18px}}
 #board{position:fixed;z-index:2;list-style:none;margin:0;left:0;right:0;top:var(--bdt,70px);padding:4px calc(env(safe-area-inset-right) + 14px) 4px calc(env(safe-area-inset-left) + 14px);display:flex;justify-content:center;gap:8px;overflow:hidden;pointer-events:none}
 #board li{flex:none;position:relative;display:grid;grid-template-columns:28px auto;grid-template-rows:auto auto;column-gap:6px;align-items:center;height:38px;padding:0 11px 0 4px;border-radius:19px;background:rgba(255,255,255,.94);color:var(--ink);font-weight:600;box-shadow:0 3px 0 rgba(0,40,60,.18)}
 #board li.me{box-shadow:0 0 0 2px #ffb020,0 3px 0 rgba(0,40,60,.18)}

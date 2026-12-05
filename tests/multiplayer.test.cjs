@@ -324,6 +324,33 @@ describe('scores on screen', () => {
   });
 });
 
+describe('short screens', () => {
+  const reach = async (g, sel) => { await g.page.click(sel, { timeout: 3000 }); };
+  test('the friends card fits a short laptop window, Back button and all', async () => {
+    const g = await openGame({ start: false, device: 'Desktop Chrome', viewport: { width: 1200, height: 609 }, roomMode: 'none' });
+    await ready(g);
+    await g.page.click('#mpOpen');
+    await g.page.waitForSelector('#mpMsg:not(:empty)');
+    await g.page.waitForTimeout(600);
+    const c = await box(g, '#mp .card'), back = await box(g, '#mpBack');
+    assert.ok(c.top >= 0 && back.bottom <= 609, `card ${JSON.stringify(c)}, Back ${JSON.stringify(back)}`);
+    await g.close();
+  });
+
+  test('on a phone held sideways the cards scroll, so every button can be reached', async () => {
+    const g = await openGame({ start: false, viewport: { width: 844, height: 340 }, roomMode: 'none' });
+    await ready(g);
+    await reach(g, '#mpOpen');
+    await g.page.waitForTimeout(600);
+    assert.ok((await box(g, '#mp h1')).top >= 0, 'the title is not cut off at the top');
+    await reach(g, '#mpBack');
+    await g.page.waitForFunction(() => document.getElementById('mp').hidden);
+    await reach(g, '#play');
+    await g.page.waitForFunction(() => window.__fs.s.playing);
+    await g.close();
+  });
+});
+
 describe('small comforts', () => {
   test('your name, fruit and last code are remembered', async () => {
     const relay = createRelay();
