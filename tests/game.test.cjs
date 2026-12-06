@@ -1388,6 +1388,28 @@ describe('fruit', () => {
     await g.close();
   });
 
+  test('the menu\'s Fruit style page switches the fruit mid-game, and the choice is kept', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 190, 400, 0); });
+    await g.page.waitForTimeout(800);
+    assert.ok((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length > 2, 'a cartoon apple: circles fitted to its picture');
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStyle');
+    assert.equal(await g.page.isVisible('#styles'), true);
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.getAttribute('aria-checked')])), [['classic', 'false'], ['cartoon', 'true']]);
+    await g.page.tap('.sty[data-id=classic]');
+    assert.equal(await g.page.getAttribute('.sty[data-id=classic]', 'aria-checked'), 'true');
+    await g.page.keyboard.press('Escape');
+    assert.equal(await g.page.isVisible('#pause'), true, 'Escape goes back to the menu');
+    await g.page.tap('#resume');
+    await g.page.waitForTimeout(1000);
+    assert.equal((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length, 2, 'the apple in the jar is now a classic two-lobed one');
+    await g.reload();
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'classic', 'still classic next time');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
   test('two pumpkins make a mega splash', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });

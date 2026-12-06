@@ -116,6 +116,10 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .row b{display:block;font-size:24px;color:var(--ink)}
 .menu{display:grid;gap:10px;margin-top:14px}.menu .go{margin:0}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sty{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;border:3px solid transparent;background:#f3fafc;border-radius:16px;padding:8px 12px;margin:3px 0;font:inherit;font-weight:600;font-size:18px;color:var(--ink);text-align:left}
+.sty img{grid-column:1/3;width:100%;height:auto;aspect-ratio:5/1}
+.sty[aria-checked=true]{border-color:#4fd067;background:#eafbe9}
+.sty[aria-checked=true] b::after{content:'✓';color:#2f9e44;margin-left:6px}
 .opt{border:0;background:#e9f6fb;color:var(--ink);font-size:18px;font-weight:600;height:52px;border-radius:16px;box-shadow:0 4px 0 #c9e3ee}
 .opt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
@@ -253,7 +257,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
       <p id="aStat" class="tip" hidden>Sound is asleep. Tap anywhere to wake it.</p>
       <p class="tip">No sound on iPhone? Check the silent switch on the side.</p>
       <div class="tg"><button class="opt" id="oGuide">Fruit guide</button><button class="opt" id="oPow">Power-ups</button></div>
-      <button class="opt" id="oFs">Full screen</button>
+      <div class="tg"><button class="opt" id="oStyle">Fruit style</button><button class="opt" id="oFs">Full screen</button></div>
       <button class="opt" id="oRestart">Restart</button>
     </div>
   </div>
@@ -265,6 +269,15 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
     <p>Two of a kind squish into the next one up.</p>
     <div class="glist" id="gList"></div>
     <button class="go" id="gClose">Got it</button>
+  </div>
+</div>
+
+<div class="ov" id="styles" hidden>
+  <div class="card gcard">
+    <h1>Fruit style</h1>
+    <p>How the fruit look. Change it any time: the jar keeps going.</p>
+    <div class="glist" id="sList" role="radiogroup" aria-label="Fruit style"></div>
+    <button class="go" id="sClose">Done</button>
   </div>
 </div>
 
@@ -363,11 +376,15 @@ function classicShape(t){const L=LOBE[t],crown=t===APPLE||t===PINE||t===PUMP||t=
  const B=H.box;H.vis=[B[0],B[1]*(crown?1.4:1.08),B[2],B[3]];return H}
 function spriteShape(F){const parts=F.parts.map(([x,y,k])=>[x,y,k,k]);return{parts,box:F.box,vis:F.vis,face:F.face,M:1,rho2:F.rho2}}
 let style,SHAPE=[],sheet=null;
-function useStyle(id){style=STYLES[id]||STYLES.classic;sheet=null;
- SHAPE=T.map((f,i)=>style.fruit?spriteShape(style.fruit[i]):classicShape(i));
- for(const H of SHAPE)H.e=Math.max(...H.parts.map(q=>Math.hypot(q[0],q[1])+Math.max(q[2],q[3])));
- if(style.img){const want=style,im=new Image();im.onload=()=>{if(style===want){sheet=im;artChanged()}};
-  im.onerror=()=>{if(style===want)useStyle('classic')};im.src=style.img}}
+function shapesFor(st){const S=T.map((f,i)=>st.fruit?spriteShape(st.fruit[i]):classicShape(i));
+ for(const H of S)H.e=Math.max(...H.parts.map(q=>Math.hypot(q[0],q[1])+Math.max(q[2],q[3])));return S}
+// each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had)
+const sheets={};
+function loadSheet(st){return sheets[st.img]||(sheets[st.img]=new Promise(ok=>{const im=new Image();im.onload=()=>{st.ready=im;ok(im)};im.onerror=()=>ok(null);im.src=st.img}))}
+function useStyle(id){style=STYLES[id]||STYLES.classic;SHAPE=shapesFor(style);sheet=style.ready||null;
+ if(style.img&&!sheet){const want=style;loadSheet(want).then(im=>{if(style!==want)return;if(im){sheet=im;artChanged()}else{useStyle('classic');reshape()}})}}
+// the jar's fruit take on the current style's shapes, where they are (a switch from the menu, mid-game)
+function reshape(){for(const b of balls)prep(b);artChanged()}
 const SH=t=>t<0?WILD:SHAPE[t];
 // a fruit's reach from its middle, in size units: half its width, how far it hangs below, how far its body reaches up, and the most of any
 const HW=t=>{const B=SH(t).box;return Math.max(-B[0],B[2])}, HB=t=>SH(t).box[3], HT=t=>-SH(t).box[1], BIG=t=>{const B=SH(t).box;return Math.max(-B[0],B[2],-B[1],B[3])};
@@ -842,7 +859,8 @@ function fruit(g,t,r,mood,blink,lx,ly){
   if(cg){['#ff4d6d','#ffa23a','#ffe14a','#4fd067','#4cc9f0','#a77bff','#ff4d6d'].forEach((c,i)=>cg.addColorStop(i/6,c))}
   g.fillStyle=cg||'#ffcd45';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(0,0,r*.62,0,7);g.fill();face(g,r,'happy',blink,lx,ly,'#2b1420');return}
  // a sprite style: the fruit's picture, its middle on the body's middle, and the face on top
- if(sheet){const F=style.fruit[t],k=r/F.px,[x0,y0,w0,h0]=F.src;g.drawImage(sheet,x0,y0,w0,h0,-F.at[0]*k,-F.at[1]*k,w0*k,h0*k);
+ if(sheet){const F=style.fruit[t],k=r/F.px,[x0,y0,w0,h0]=F.src,sm=g.imageSmoothingEnabled;if(style.pixel)g.imageSmoothingEnabled=false;
+  g.drawImage(sheet,x0,y0,w0,h0,-F.at[0]*k,-F.at[1]*k,w0*k,h0*k);g.imageSmoothingEnabled=sm;
   g.save();g.translate(F.face[0]*r,F.face[1]*r);face(g,F.face[2]*r*.92,mood,blink,lx,ly,INK[t],t);g.restore();return}
  const [,,c,d,sx,sy]=T[t],L=LOBE[t],hx=r*sx,hy=r*sy,nt=L?-r*Math.sqrt(L[1]**2-L[0]**2):-hy; // nt: top of the dip between two lobes
  // things behind the body: the pineapple's crown, a fan of long pointed leaves, darker ones at the back
@@ -1054,6 +1072,19 @@ function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
   $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`)+`</div>`).join('')}
  $('pause').hidden=true;$('guide').hidden=false;listFade($('gList'))}
 function closeGuide(){$('guide').hidden=true;$('pause').hidden=false}
+// the fruit-style page: each style as a row of five of its fruit; tapping one switches to it at once (and remembers it)
+const STY_SHOW=[0,1,5,6,10];
+function stylePreview(id){const st=STYLES[id],c=document.createElement('canvas');c.width=500;c.height=100;const g=c.getContext('2d');
+ const was=[style,SHAPE,sheet];style=st;SHAPE=shapesFor(st);sheet=st.ready||null;
+ try{STY_SHOW.forEach((t,i)=>icon(g,t,50+i*100,50,90,90,'happy'))}finally{[style,SHAPE,sheet]=was}return c.toDataURL()}
+function styleList(){const cur=Object.keys(STYLES).find(k=>STYLES[k]===style);
+ $('sList').innerHTML=Object.keys(STYLES).map(id=>`<button class="sty" role="radio" data-id="${id}" aria-checked="${id===cur}"><img src="${stylePreview(id)}" alt=""><b>${STYLES[id].name}</b></button>`).join('');
+ for(const b of $('sList').children)b.onclick=()=>pickStyle(b.dataset.id)}
+function pickStyle(id){store.set('fs_style',id);useStyle(id);reshape();styleList()}
+function openStyles(){styleList();$('pause').hidden=true;$('styles').hidden=false;listFade($('sList'));
+ // pictures not fetched yet: show each once it arrives
+ for(const id in STYLES)if(STYLES[id].img&&!STYLES[id].ready)loadSheet(STYLES[id]).then(im=>{if(im&&!$('styles').hidden)styleList()})}
+function closeStyles(){$('styles').hidden=true;$('pause').hidden=false}
 // the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
 // found one, and then the Fruit Party is the next secret
 const PDESC={undo:'Take back your last drop.',pop:'Tap a fruit to pop it out of the jar.',grow:'Tap a fruit to make it the next one up.',
@@ -1088,7 +1119,7 @@ cv.addEventListener('pointerdown',e=>{audio();if(!playing||over||paused)return;c
 cv.addEventListener('pointermove',e=>{if(!playing)return;const p=toWorld(e);if(pressing){if(p.y>=0)pressArm=true;cancelAim=pressArm&&p.y<0}if(e.pointerType==='mouse'||pressing)aimX=p.x});
 cv.addEventListener('pointerup',e=>{if(!pressing)return;const p=toWorld(e);pressing=false;cancelAim=false;if(pressArm&&p.y<0){tone(360,.14,'sine',.1,.7);return}aimX=p.x;drop()});
 cv.addEventListener('pointercancel',()=>{pressing=false;cancelAim=false});
-addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(!playing||over)return;if(!$('guide').hidden){if(e.key==='Escape')closeGuide();return}if(!$('powers').hidden){if(e.key==='Escape')closePowers();return}if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
+addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(!playing||over)return;if(!$('guide').hidden){if(e.key==='Escape')closeGuide();return}if(!$('powers').hidden){if(e.key==='Escape')closePowers();return}if(!$('styles').hidden){if(e.key==='Escape')closeStyles();return}if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
 addEventListener('keydown',e=>{if((e.key==='z'||e.key==='Z')&&playing&&!paused&&!clip.open){e.preventDefault();undo()}});
 
 function usePower(k){audio();if(over||!playing||paused||blend||party)return;
@@ -1106,7 +1137,7 @@ $('pUndo').onclick=$('oUndo').onclick=undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
 for(const sv of document.querySelectorAll('.pw svg')){try{const g=sv.getBBox();if(g.width)sv.setAttribute('viewBox',`${(g.x+g.width/2-12).toFixed(2)} ${(g.y+g.height/2-12).toFixed(2)} 24 24`)}catch(e){}}
 $('blendB').onclick=startBlend;$('partyB').onclick=startParty;
-$('oGuide').onclick=openGuide;$('gClose').onclick=closeGuide;$('oPow').onclick=openPowers;$('pClose').onclick=closePowers;
+$('oGuide').onclick=openGuide;$('oStyle').onclick=openStyles;$('sClose').onclick=closeStyles;$('gClose').onclick=closeGuide;$('oPow').onclick=openPowers;$('pClose').onclick=closePowers;
 const trayEl=$('tray');trayEl.addEventListener('scroll',trayFit,{passive:true});trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('play').onclick=start;$('again').onclick=start;
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -1318,7 +1349,7 @@ if(window.__FS_TEST__)window.__fs={
  get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
- get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
+ pickStyle,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set shapes(v){showShapes=v},set roll(v){ROLL=v},
  setScore:v=>{score=v;checkPowers();hud()},setStars:n=>{stars=n;hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,
