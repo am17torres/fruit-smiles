@@ -218,7 +218,7 @@ describe('power-up rewards', () => {
     Math.random = () => q.length ? q.shift() : R();
     try { const b = f.s.pw; f.setScore(f.s.nextPower); const a = f.s.pw; return Object.keys(a).find(k => a[k] > b[k]); } finally { Math.random = R; }
   }, rolls);
-  const restart = async g => { await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); };
+  const restart = async g => { await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); await g.page.tap('#oRestartYes'); };
 
   test('a power-up just given is a fifth as likely to come straight back, but still can', async () => {
     const g = await openGame();
@@ -235,7 +235,7 @@ describe('power-up rewards', () => {
     const g = await openGame();
     const games = [];
     for (let game = 0; game < 300; game++) {
-      if (game) await g.page.evaluate(() => document.getElementById('oRestart').click());
+      if (game) await g.page.evaluate(() => document.getElementById('oRestartYes').click());
       games.push(await nextRewards(g, 8));
     }
     const all = games.flat(), share = k => all.filter(x => x === k).length / all.length;
@@ -640,7 +640,7 @@ describe('Mega splash stars', () => {
     }
     await g.page.waitForTimeout(1300); // the last star has landed
     assert.equal(await g.page.evaluate(() => document.querySelectorAll('#curS svg.arr, .fstar').length), 0, 'no star left in flight or hidden');
-    await g.page.tap('#pauseB'); await g.page.tap('#oRestart');
+    await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); await g.page.tap('#oRestartYes');
     assert.equal((await g.state()).stars, 0, 'a new game starts with none');
     assert.equal((await shown(g)).cur, 0);
     assert.deepEqual(g.errors, []);
@@ -1411,7 +1411,7 @@ describe('HUD', () => {
     assert.deepEqual(await side(), { label: 'Best', crown: false, number: true, best: '120,480' });
     await g.page.evaluate(() => window.__fs.setScore(125900));
     assert.deepEqual(await side(), { label: 'New best!', crown: true, number: false, best: '125,900' }, 'the best is still saved as the score climbs');
-    await g.page.tap('#pauseB'); await g.page.tap('#oRestart');
+    await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); await g.page.tap('#oRestartYes');
     assert.deepEqual(await side(), { label: 'Best', crown: false, number: true, best: '125,900' }, 'a new game starts with the new best to beat');
     await g.close();
   });
@@ -1704,6 +1704,126 @@ describe('jar too full', () => {
     await g.page.waitForTimeout(300);
     await g.tapWorld(190, -60);
     assert.equal((await g.state()).n, 1, 'dropping works again');
+    await g.close();
+  });
+});
+
+describe('menus', () => {
+  test('Restart asks first: Keep playing leaves the game as it was, Restart starts over', async () => {
+    const g = await openGame();
+    await g.tapWorld(190, -60);
+    await g.page.waitForTimeout(300);
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oRestart');
+    assert.equal(await g.page.isVisible('#rsAsk'), true, 'the question shows');
+    assert.equal(await g.page.isVisible('#oRestart'), false);
+    await g.page.tap('#oRestartNo');
+    assert.equal(await g.page.isVisible('#rsAsk'), false);
+    let s = await g.state();
+    assert.equal(s.n, 1, 'the fruit is still there');
+    assert.equal(s.paused, true, 'still in the menu');
+    await g.page.tap('#oRestart');
+    await g.page.tap('#oRestartYes');
+    s = await g.state();
+    assert.equal(s.n, 0, 'a fresh jar');
+    assert.equal(s.paused, false);
+    assert.equal(await g.page.isVisible('#pause'), false);
+    await g.close();
+  });
+
+  test('closing the menu with the question still showing puts Restart back as it was', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); await g.page.tap('#resume');
+    await g.page.tap('#pauseB');
+    assert.equal(await g.page.isVisible('#rsAsk'), false);
+    assert.equal(await g.page.isVisible('#oRestart'), true);
+    await g.close();
+  });
+
+  test('the switches show their setting: crossed out and pressed state follow the choice', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    assert.equal(await g.page.getAttribute('#oMus', 'aria-pressed'), 'false');
+    assert.equal(await g.page.getAttribute('#oSfx', 'aria-pressed'), 'true');
+    await g.page.tap('#oSfx');
+    assert.equal(await g.page.textContent('#oSfx'), 'Sounds off');
+    assert.equal(await g.page.getAttribute('#oSfx', 'aria-pressed'), 'false');
+    assert.equal(await g.page.isVisible('#oSfx .x'), true, 'crossed out');
+    assert.equal((await g.state()).muted, true);
+    await g.close();
+  });
+
+  test('the start card opens the guide, power-ups and store, and each comes back to it', async () => {
+    const g = await openGame({ start: false });
+    for (const [tile, page, close] of [['#sGuide', '#guide', '#gClose'], ['#sPow', '#powers', '#pClose'], ['#sStore', '#store', '#sClose']]) {
+      await g.page.tap(tile);
+      assert.equal(await g.page.isVisible(page), true, page + ' opens');
+      assert.equal(await g.page.isVisible('#start'), false);
+      await g.page.tap(close);
+      assert.equal(await g.page.isVisible(page), false);
+      assert.equal(await g.page.isVisible('#start'), true, page + ' comes back to the start card');
+    }
+    await g.page.tap('#sStore');
+    await g.page.keyboard.press('Escape');
+    assert.equal(await g.page.isVisible('#start'), true, 'Escape too');
+    assert.equal((await g.state()).playing, false, 'the game has not started');
+    await g.page.tap('#play');
+    assert.equal((await g.state()).playing, true);
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+});
+
+describe('store', () => {
+  const jarRim = g => g.page.evaluate(() => { // the colour of the jar's left wall, halfway down
+    const f = window.__fs, p = f.toScreen(-6, f.JH / 2), c = document.getElementById('c'), k = c.width / c.clientWidth;
+    return [...c.getContext('2d').getImageData(Math.round(p.x * k), Math.round(p.y * k), 1, 1).data].slice(0, 3);
+  });
+
+  test('every look is free to pick: Glass and Picnic to start, one tap changes the jar and the scene, and the choice is kept', async () => {
+    const g = await openGame();
+    let s = await g.state();
+    assert.deepEqual([s.jar, s.scene], ['glass', 'picnic']);
+    const before = await jarRim(g);
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStore');
+    assert.equal(await g.page.isVisible('#store'), true);
+    assert.equal((await g.state()).paused, true, 'the game waits while you shop');
+    const tiles = await g.page.$$eval('#sList .sk', bs => bs.map(b => [b.dataset.kind, b.querySelector('em').textContent, b.getAttribute('aria-pressed')]));
+    assert.equal(tiles.filter(t => t[0] === 'jar').length, 6);
+    assert.equal(tiles.filter(t => t[0] === 'scene').length, 6);
+    assert.deepEqual(tiles.filter(t => t[2] === 'true').map(t => t[1]), ['Using', 'Using'], 'one in use in each section');
+    assert.ok(tiles.filter(t => t[2] === 'false').every(t => t[1] === 'Free'), 'and the rest are free');
+    await g.page.tap('[data-kind=jar][data-id=gold]');
+    await g.page.tap('[data-kind=scene][data-id=night]');
+    assert.equal(await g.page.getAttribute('[data-kind=jar][data-id=gold]', 'aria-pressed'), 'true');
+    assert.equal(await g.page.getAttribute('[data-kind=jar][data-id=glass]', 'aria-pressed'), 'false');
+    s = await g.state();
+    assert.deepEqual([s.jar, s.scene], ['gold', 'night']);
+    const sky = () => g.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim());
+    assert.equal(await sky(), '#0a1838', 'the sky turns to night');
+    await g.page.tap('#sClose');
+    assert.equal(await g.page.isVisible('#pause'), true, 'back to the menu');
+    await g.page.tap('#resume');
+    await g.page.waitForTimeout(100);
+    assert.notDeepEqual(await jarRim(g), before, 'the jar is drawn in gold');
+    await g.reload();
+    s = await g.state();
+    assert.deepEqual([s.jar, s.scene], ['gold', 'night'], 'still picked next time');
+    assert.equal(await sky(), '#0a1838');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('Picnic gives the sky back to the device: day or night, as it likes', async () => {
+    const g = await openGame({ start: false, colorScheme: 'dark' });
+    const sky = () => g.page.evaluate(() => getComputedStyle(document.body).backgroundImage.match(/rgb\([^)]*\)/g).pop());
+    const dark = await sky();
+    await g.page.tap('#sStore');
+    await g.page.tap('[data-kind=scene][data-id=sunset]');
+    assert.notEqual(await sky(), dark);
+    await g.page.tap('[data-kind=scene][data-id=picnic]');
+    assert.equal(await sky(), dark);
     await g.close();
   });
 });

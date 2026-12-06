@@ -115,6 +115,34 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .row{display:flex;justify-content:center;gap:18px;font-size:15px;color:#5d6b8c}
 .row b{display:block;font-size:24px;color:var(--ink)}
 .menu{display:grid;gap:10px;margin-top:14px}.menu .go{margin:0}
+/* the menus: settings as a row of switches, then the pages (guide, power-ups, store) as tiles, and Restart kept apart */
+.tgl{display:flex;gap:10px}.tgl>*{flex:1 1 0}
+.sw{border:0;background:#e9f6fb;color:var(--ink);border-radius:16px;box-shadow:0 4px 0 #c9e3ee;height:64px;padding:6px 4px 4px;display:grid;grid-template-rows:26px auto;place-items:center;row-gap:3px}
+.sw svg{width:24px;height:24px;display:block}.sw span{font-size:13px;font-weight:600;line-height:1.1}
+.sw .x{display:none}.sw.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}.sw.off .x{display:inline;stroke:#ff4d6d}
+.sw:active,.pgt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
+.sw[hidden]{display:none}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:2px}
+.card>.tiles{margin-top:14px}
+.pgt{border:0;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 0 0 2px #dcebf2,0 4px 0 #c9e3ee;height:78px;padding:8px 4px 6px;display:grid;grid-template-rows:34px auto;place-items:center;row-gap:4px}
+.pgt svg,.pgt img{width:32px;height:32px;display:block}.pgt span{font-size:14px;font-weight:600;line-height:1.1}
+.rs{border-top:2px dashed #e6eef3;margin-top:4px;padding-top:6px}
+.lnk{border:0;background:none;color:#5d6b8c;font-size:16px;font-weight:600;padding:10px 18px;min-height:44px}
+.rsq p{margin:2px 0 10px!important;font-size:15px!important;color:var(--ink)!important;font-weight:600}
+.rsq[hidden]{display:none}
+.opt.warn{background:var(--coral);color:#fff;box-shadow:0 4px 0 #c81e45}.opt.warn:active{box-shadow:0 1px 0 #c81e45}
+/* the store: one section a kind of look, each look a tile with a picture of it */
+.stc{width:min(400px,100%)}#sList{padding:8px 10px 0;margin-left:-10px;margin-right:-10px}
+.sh{margin:10px 4px 6px;font-size:15px;font-weight:700;color:#5d6b8c;letter-spacing:.04em;text-transform:uppercase}.sh:first-child{margin-top:0}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.sk{position:relative;border:0;background:#f1f8fb;color:var(--ink);border-radius:16px;padding:6px 6px 8px;display:grid;gap:5px;box-shadow:0 0 0 2px #dcebf2;font-size:14px;font-weight:600;line-height:1.1}
+.sk .pv{display:block;width:100%;aspect-ratio:1;border-radius:11px;overflow:hidden}
+.sk canvas.pv{background:linear-gradient(#bdf1ff,#e9fbff)}
+.sk em{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;letter-spacing:.03em}
+.sk[aria-pressed=true]{background:#fff;box-shadow:0 0 0 3px var(--coral)}
+.sk[aria-pressed=true] em{color:var(--coral)}
+.sk[aria-pressed=true]::after{content:"";position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:12px;border:2px solid #fff;background:var(--coral) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+@media (max-height:700px){.pgt{height:66px;grid-template-rows:28px auto}.pgt svg,.pgt img{width:26px;height:26px}.sw{height:56px}.card>.tiles{margin-top:10px}}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .opt{border:0;background:#e9f6fb;color:var(--ink);font-size:18px;font-weight:600;height:52px;border-radius:16px;box-shadow:0 4px 0 #c9e3ee}
 .opt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
@@ -240,6 +268,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
     <canvas class="ladder" id="lad1"></canvas>
     <p style="font-size:14px;margin:0">From blueberry all the way to pumpkin</p>
     <button class="go" id="play">Play</button>
+    <div class="tiles"><button class="pgt" id="sGuide" data-page="guide"><img class="fi" alt=""><span>Fruit guide</span></button><button class="pgt" id="sPow" data-page="powers"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg><span>Power-ups</span></button><button class="pgt" id="sStore" data-page="store"><svg viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 8h15l-1.2 12.5H5.7z" fill="#4cc9f0" stroke="#1d2b4f" stroke-width="1.8"/><path d="M8.5 10V6.5a3.5 3.5 0 017 0V10" stroke="#1d2b4f" stroke-width="1.8"/><path d="M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#ffd93b"/></svg><span>Store</span></button></div>
   </div>
 </div>
 
@@ -249,12 +278,18 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
     <p>The fruit are taking a nap. They’ll wait for you.</p>
     <div class="menu">
       <button class="go" id="resume">Resume</button>
-      <div class="tg"><button class="opt" id="oMus">Music on</button><button class="opt" id="oSfx">Sounds on</button></div>
+      <div class="tgl">
+        <button class="sw" id="oMus" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5l10-2v12.5"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/><path class="x" d="M3 3l18 18"/></svg><span>Music on</span></button>
+        <button class="sw" id="oSfx" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/><path class="x" d="M3 3l18 18"/></svg><span>Sounds on</span></button>
+        <button class="sw" id="oFs" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+      </div>
       <p id="aStat" class="tip" hidden>Sound is asleep. Tap anywhere to wake it.</p>
-      <p class="tip">No sound on iPhone? Check the silent switch on the side.</p>
-      <div class="tg"><button class="opt" id="oGuide">Fruit guide</button><button class="opt" id="oPow">Power-ups</button></div>
-      <button class="opt" id="oFs">Full screen</button>
-      <button class="opt" id="oRestart">Restart</button>
+      <p class="tip" id="iosTip" hidden>No sound? Check the silent switch on the side of your iPhone.</p>
+      <div class="tiles"><button class="pgt" id="oGuide" data-page="guide"><img class="fi" alt=""><span>Fruit guide</span></button><button class="pgt" id="oPow" data-page="powers"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg><span>Power-ups</span></button><button class="pgt" id="oStore" data-page="store"><svg viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 8h15l-1.2 12.5H5.7z" fill="#4cc9f0" stroke="#1d2b4f" stroke-width="1.8"/><path d="M8.5 10V6.5a3.5 3.5 0 017 0V10" stroke="#1d2b4f" stroke-width="1.8"/><path d="M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#ffd93b"/></svg><span>Store</span></button></div>
+      <div class="rs" id="rsBox">
+        <button class="lnk" id="oRestart">Restart game</button>
+        <div class="rsq" id="rsAsk" hidden role="group" aria-labelledby="rsQ"><p id="rsQ">Start over? This game’s score will be lost.</p><div class="tg"><button class="opt" id="oRestartNo">Keep playing</button><button class="opt warn" id="oRestartYes">Restart</button></div></div>
+      </div>
     </div>
   </div>
 </div>
@@ -274,6 +309,15 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
     <p>Score points to fill the gift meter. Each time it fills you get a power-up. Tap one to use it.</p>
     <div class="glist" id="pList"></div>
     <button class="go" id="pClose">Got it</button>
+  </div>
+</div>
+
+<div class="ov" id="store" hidden>
+  <div class="card gcard stc">
+    <h1>Store</h1>
+    <p>Dress up your jar and pick a place to play. Everything is free for now: tap one to use it.</p>
+    <div class="glist" id="sList"></div>
+    <button class="go" id="sClose">Done</button>
   </div>
 </div>
 
@@ -332,6 +376,37 @@ const SX=t=>t<0?1:T[t][4], SY=t=>t<0?1:T[t][5];
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// ---------- skins ----------
+// Looks for the jar and the scene around it, picked in the Store. Every look has a price, and owns() says whether the
+// player has it: for now everything is free and always owned, so any look can be picked. When there's a way to earn
+// them, owns() and price are the only things that change.
+const SKINS={
+ jar:[
+  {id:'glass',name:'Glass',price:0,glass:'rgba(255,255,255,.3)',rim:'#fff',lid:'#ff4d6d'},
+  {id:'candy',name:'Candy stripe',price:0,glass:'rgba(255,210,226,.32)',rim:'#fff',lid:'#ff4d6d',stripes:['#ff4d6d','#fff']},
+  {id:'mint',name:'Mint',price:0,glass:'rgba(190,255,230,.3)',rim:'#b8f2dc',lid:'#2fbf8f',edge:'rgba(20,90,70,.35)'},
+  {id:'grape',name:'Grape',price:0,glass:'rgba(214,196,255,.32)',rim:'#d7c2ff',lid:'#8a4fe0',edge:'rgba(70,30,140,.35)'},
+  {id:'gold',name:'Gold',price:0,glass:'rgba(255,236,150,.28)',rim:'#ffd93b',lid:'#ff9a26',edge:'rgba(150,90,0,.45)'},
+  {id:'rainbow',name:'Rainbow',price:0,glass:'rgba(255,255,255,.3)',rim:'#fff',lid:'#a77bff',stripes:['#ff4d6d','#ff9a26','#ffd93b','#4fd067','#4cc9f0','#a77bff'],dash:30}],
+ // a scene sets the colours of the sky, sun, hills and cloth; Picnic sets none, so it follows the device's day or night
+ scene:[
+  {id:'picnic',name:'Picnic',price:0,show:{sky1:'#3ec3f0',sky2:'#bdf1ff',sun:'#ffd93b',h1:'#9fe070',h2:'#5cc25a',cloth:'#fff6ee',check:'rgba(255,77,109,.5)'}},
+  {id:'sunset',name:'Sunset',price:0,vars:{sky1:'#ff6f61',sky2:'#ffd08a',star:'transparent',sun:'#ffe08a',ray:'#ffc46b',sunface:'#d9661a',h1:'#e7a35c',h2:'#c4733a',h3:'#9c5428',cloth:'#fff4e6',check:'rgba(130,80,200,.4)',cloud:'#ffe1cf'}},
+  {id:'night',name:'Starry night',price:0,vars:{sky1:'#0a1838',sky2:'#2b3f78',star:'rgba(255,255,255,.55)',sun:'#f3efcf',ray:'transparent',sunface:'#8f8a6a',h1:'#1f4d40',h2:'#163a2f',h3:'#0f2c24',cloth:'#3b2b45',check:'rgba(220,60,100,.4)',cloud:'rgba(190,205,255,.18)'}},
+  {id:'snow',name:'Snow day',price:0,vars:{sky1:'#8fbfe8',sky2:'#eaf5ff',star:'transparent',sun:'#fff6c2',ray:'#fff3a8',sunface:'#c9a740',h1:'#ffffff',h2:'#e2eef8',h3:'#c9dced',cloth:'#ffffff',check:'rgba(70,130,230,.35)',cloud:'#ffffff'}},
+  {id:'beach',name:'Beach',price:0,vars:{sky1:'#22b8e6',sky2:'#c4f3ff',star:'transparent',sun:'#ffd93b',ray:'#ffd93b',sunface:'#d98a00',h1:'#2fc4c4',h2:'#f6dc9a',h3:'#e8c475',cloth:'#ffe9b8',check:'rgba(255,120,60,.4)',cloud:'#ffffff'}},
+  {id:'candy',name:'Candyland',price:0,vars:{sky1:'#ff9ed8',sky2:'#ffe3f3',star:'transparent',sun:'#fff1a8',ray:'#ffe066',sunface:'#e08aa0',h1:'#b9f0d8',h2:'#ffb5d0',h3:'#ff8fbb',cloth:'#ffffff',check:'rgba(167,123,255,.35)',cloud:'#ffffff'}}]};
+const SCENE_VARS=['sky1','sky2','star','sun','ray','sunface','h1','h2','h3','cloth','check','cloud'];
+const owns=(kind,id)=>true; // nothing to earn yet: every look is the player's
+const skinOf=kind=>{const want=store.get('fs_skin',{})||{},L=SKINS[kind];return L.find(x=>x.id===want[kind]&&owns(kind,x.id))||L[0]};
+const jarSkin=()=>skinOf('jar');
+const THEME0=document.querySelector('meta[name=theme-color]').content;
+function applyScene(){const sc=skinOf('scene'),st=document.documentElement.style;
+ for(const v of SCENE_VARS){if(sc.vars)st.setProperty('--'+v,sc.vars[v]);else st.removeProperty('--'+v)}
+ document.documentElement.dataset.scene=sc.id;document.querySelector('meta[name=theme-color]').content=sc.vars?sc.vars.sky1:THEME0}
+function useSkin(kind,id){if(!owns(kind,id))return;const want={...(store.get('fs_skin',{})||{}),[kind]:id};store.set('fs_skin',want);if(kind==='scene')applyScene()}
+applyScene();
 
 const mix=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return 'rgb('+x.map((v,i)=>Math.round(v+(y[i]-v)*t)).join(',')+')'};
 const LIGHT=T.map(f=>mix(f[2],'#ffffff',.5));
@@ -865,16 +940,19 @@ function face(g,r,mood,blink,lx,ly,ink,t){
 
 function moodOf(b){if(b.dizzy)return'dizzy';if(over)return'sad';if(paused)return'sleep';if(time<b.hit)return'ouch';if(time<b.moodT)return b.mood;if(topOf(b)<10&&time-b.born>1)return'worry';return'normal'}
 
-function jar(g){
+// the jar, in the look picked in the Store; still: a picture of it (the Store's), with no fill line warning
+function jar(g,sk=jarSkin(),still){
  g.fillStyle='rgba(0,30,50,.18)';g.beginPath();g.ellipse(JW/2,JH+16,JW*.62,18,0,0,7);g.fill();
- g.fillStyle='rgba(255,255,255,.3)';g.beginPath();g.roundRect(0,-12,JW,JH+12,[4,4,26,26]);g.fill();
+ g.fillStyle=sk.glass;g.beginPath();g.roundRect(0,-12,JW,JH+12,[4,4,26,26]);g.fill();
  g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.roundRect(14,10,14,JH-50,7);g.fill();g.beginPath();g.roundRect(36,10,6,JH*.5,3);g.fill();
  const p=()=>{g.beginPath();g.moveTo(-6,-16);g.lineTo(-6,JH-22);g.quadraticCurveTo(-6,JH+6,22,JH+6);g.lineTo(JW-22,JH+6);g.quadraticCurveTo(JW+6,JH+6,JW+6,JH-22);g.lineTo(JW+6,-16)};
  g.lineCap='round';g.lineJoin='round';g.save();g.translate(0,6);g.strokeStyle='rgba(0,40,60,.2)';g.lineWidth=12;p();g.stroke();g.restore();
- g.strokeStyle='rgba(29,43,79,.28)';g.lineWidth=17;p();g.stroke();
- g.strokeStyle='#fff';g.lineWidth=12;p();g.stroke();
- g.strokeStyle='#ff4d6d';g.lineWidth=12;g.beginPath();g.moveTo(-6,-16);g.lineTo(-6,-6);g.moveTo(JW+6,-16);g.lineTo(JW+6,-6);g.stroke();
- const dang=dangerT>0||lastDrop;g.strokeStyle=dang?`rgba(255,60,90,${.6+.4*Math.sin(time*18)})`:'rgba(255,255,255,.55)';g.lineWidth=dang?4:3;g.setLineDash([10,9]);g.beginPath();g.moveTo(4,0);g.lineTo(JW-4,0);g.stroke();g.setLineDash([]);
+ g.strokeStyle=sk.edge||'rgba(29,43,79,.28)';g.lineWidth=17;p();g.stroke();
+ g.strokeStyle=sk.rim;g.lineWidth=12;p();g.stroke();
+ // striped jars: each colour a dash, the colours taking turns all the way round
+ if(sk.stripes){const n=sk.stripes.length,L=sk.dash||22;g.lineCap='butt';g.lineWidth=12;sk.stripes.forEach((c,i)=>{g.strokeStyle=c;g.setLineDash([L,L*(n-1)]);g.lineDashOffset=-i*L;p();g.stroke()});g.setLineDash([]);g.lineDashOffset=0;g.lineCap='round'}
+ g.strokeStyle=sk.lid;g.lineWidth=12;g.beginPath();g.moveTo(-6,-16);g.lineTo(-6,-6);g.moveTo(JW+6,-16);g.lineTo(JW+6,-6);g.stroke();
+ const dang=!still&&(dangerT>0||lastDrop);g.strokeStyle=dang?`rgba(255,60,90,${.6+.4*Math.sin(time*18)})`:'rgba(255,255,255,.55)';g.lineWidth=dang?4:3;g.setLineDash([10,9]);g.beginPath();g.moveTo(4,0);g.lineTo(JW-4,0);g.stroke();g.setLineDash([]);
 }
 
 function drawBall(b){
@@ -1001,10 +1079,9 @@ let gIcons=null;
 function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.translate(48,52);fruit(g,t,34/Math.max(SX(t),SY(t))*(CROWN(t)?.86:1),'happy',false,0,0);return c.toDataURL()}
 // a list that scrolls fades out at the bottom while there is more below
 function listFade(gl){gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',gl.scrollTop+gl.clientHeight<gl.scrollHeight-4);gl.onscroll()}
-function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
+function openGuide(from){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
   $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`)+`</div>`).join('')}
- $('pause').hidden=true;$('guide').hidden=false;listFade($('gList'))}
-function closeGuide(){$('guide').hidden=true;$('pause').hidden=false}
+ openPage('guide',from);listFade($('gList'))}
 // the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
 // found one, and then the Fruit Party is the next secret
 const PDESC={undo:'Take back your last drop.',pop:'Tap a fruit to pop it out of the jar.',grow:'Tap a fruit to make it the next one up.',
@@ -1012,17 +1089,40 @@ const PDESC={undo:'Take back your last drop.',pop:'Tap a fruit to pop it out of 
  shake:'Bounce every fruit in the jar to shake things up.',wild:'Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.',
  blend:'Whirls every fruit in the jar into a smoothie, for points, and keeps your biggest fruit safe. Squish two watermelons to win one.',
  party:'Every matching pair in the jar hops together and squishes, one after another, and the combo climbs with every squish. Make a Mega splash to win one.'};
-function openPowers(){const ic=sel=>{const v=document.querySelector(sel);return v?v.outerHTML:''},row=(cls,icon,name,what)=>`<div class="pr"><span class="${cls}">${icon}</span><span><b>${name}</b>${what}</span></div>`;
+function openPowers(from){const ic=sel=>{const v=document.querySelector(sel);return v?v.outerHTML:''},row=(cls,icon,name,what)=>`<div class="pr"><span class="${cls}">${icon}</span><span><b>${name}</b>${what}</span></div>`;
  $('pList').innerHTML=[['undo','#pUndo svg'],...PW.map(([k])=>[k,'#p_'+k+' svg'])].map(([k,sel])=>row('pi',ic(sel),PNAME[k],PDESC[k])).join('')+
   (store.get('fs_blender',false)?row('pi bl',ic('#blendB svg'),'Blender',PDESC.blend):row('pi sec','?','Secret','There’s one more power-up to find. Keep squishing fruit!'))+
   // once you've found the Blender, a second secret: something better still
   (store.get('fs_party',false)?row('pi pt',ic('#partyB svg'),'Fruit Party',PDESC.party):store.get('fs_blender',false)?row('pi sec','?','Secret','There’s one more, even better than the Blender. Think big!'):'');
- $('pause').hidden=true;$('powers').hidden=false;listFade($('pList'))}
-function closePowers(){$('powers').hidden=true;$('pause').hidden=false}
+ openPage('powers',from);listFade($('pList'))}
+// the menus' pages (the fruit guide, power-ups and the store) open in place of the menu they were opened from, the start
+// card or the pause menu, and go back to it
+let page=null,pageFrom=null;
+function openPage(id,from){if(page)return;page=id;pageFrom=from;rsAsk(false);$(from).hidden=true;$(id).hidden=false;$(id).querySelector('.go').focus({preventScroll:true})}
+function closePage(){if(!page)return;const id=page;page=null;$(id).hidden=true;$(pageFrom).hidden=false;const b=$(pageFrom).querySelector(`[data-page=${id}]`);if(b)b.focus({preventScroll:true})}
+// the store: a tile for every look, with a picture of it; tap one to use it. "Using" marks the one in use in each section
+function openStore(from){if(!$('sList').firstChild)storeList();storeMarks();openPage('store',from);listFade($('sList'))}
+function storeList(){const L=$('sList');
+ L.innerHTML=[['jar','Jars'],['scene','Scenes']].map(([k,t])=>`<h2 class="sh">${t}</h2><div class="sg">`+SKINS[k].map(x=>
+  `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${k==='jar'?'<canvas class="pv" width="160" height="160"></canvas>':`<span class="pv" style="background:${scenePic(x)}"></span>`}<span>${x.name}</span><em></em></button>`).join('')+'</div>').join('');
+ for(const b of L.querySelectorAll('.sk')){if(b.dataset.kind==='jar')jarPic(b.querySelector('canvas'),SKINS.jar.find(x=>x.id===b.dataset.id));
+  b.onclick=()=>{audio();if(skinOf(b.dataset.kind).id===b.dataset.id)return;useSkin(b.dataset.kind,b.dataset.id);storeMarks();tone(620,.12,'triangle',.1,1.6);setTimeout(()=>tone(930,.14,'triangle',.08,1.2),80)}}}
+function storeMarks(){for(const b of $('sList').querySelectorAll('.sk')){const k=b.dataset.kind,x=SKINS[k].find(x=>x.id===b.dataset.id),on=skinOf(k).id===x.id;
+ b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'Using':owns(k,x.id)?(x.price?x.price:'Free'):x.price}}
+// a scene's picture: its sky, sun, two hills and the cloth
+function scenePic(x){const v=x.vars||x.show;return`radial-gradient(circle at 72% 30%,${v.sun} 0 12%,transparent 13%),linear-gradient(${v.sky1},${v.sky2} 56%,${v.h1} 56% 68%,${v.h2} 68% 80%,${v.cloth} 80%)`}
+// a jar's picture: the jar in that look, with a few happy fruit in it
+function jarPic(c,sk){const g=c.getContext('2d'),k=c.height/(JH+70);g.clearRect(0,0,c.width,c.height);g.save();g.translate((c.width-JW*k)/2,28*k);g.scale(k,k);jar(g,sk,true);
+ for(const[t,x,y]of[[COCO,92,JH-77],[DRAGON,268,JH-69],[ORANGE,170,JH-178],[LIME,300,JH-166],[STRAW,64,JH-180]]){g.save();g.translate(x,y);fruit(g,t,T[t][1],'happy',false,0,0);g.restore()}
+ g.restore()}
+// Restart asks first, so a stray tap can't throw a game away
+function rsAsk(on){$('rsAsk').hidden=!on;$('oRestart').hidden=on;if(on)$('oRestartNo').focus({preventScroll:true})}
 function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow it':'Tap a fruit to pop it';$('hint').style.display=m?'block':'none';hud()}
-function setPause(p){if(p&&(!playing||over||!$('guide').hidden||!$('powers').hidden||clip.open))return;paused=p;pressing=false;$('pause').hidden=!p;if(p){setMode('');optLabels();audioStat()}musicSync()}
-function optLabels(){$('oMus').textContent='Music '+(musicOn?'on':'off');$('oMus').classList.toggle('off',!musicOn);$('oSfx').textContent='Sounds '+(muted?'off':'on');$('oSfx').classList.toggle('off',muted);
- $('oFs').style.display=fsOK?'':'none'}
+function setPause(p){if(page||(p&&(!playing||over||clip.open)))return;paused=p;pressing=false;$('pause').hidden=!p;rsAsk(false);if(p){setMode('');optLabels();audioStat()}musicSync()}
+// the switches say what they're set to, in words and by their look (a crossed-out icon when off)
+function optLabels(){const sw=(id,on,txt)=>{const b=$(id);b.querySelector('span').textContent=txt;b.classList.toggle('off',!on);b.setAttribute('aria-pressed',on)},d=document,full=!!(d.fullscreenElement||d.webkitFullscreenElement);
+ sw('oMus',musicOn,'Music '+(musicOn?'on':'off'));sw('oSfx',!muted,'Sounds '+(muted?'off':'on'));
+ const f=$('oFs');f.hidden=!fsOK;f.querySelector('span').textContent=full?'Exit full screen':'Full screen';f.setAttribute('aria-pressed',full)}
 function gameOver(){over=true;clip.overT=time;dangerT=0;lastDrop=0;sBoom();hud();musicSync();$('fScore').textContent=score.toLocaleString();$('fBest').textContent=best.toLocaleString();starRow($('fBestS'),bestStars);
  const fs=$('fStars');fs.hidden=!stars;fs.innerHTML=[0,1,2].map(i=>i<stars?STAR:STAR.replace('<svg','<svg class="no"')).join('');fs.setAttribute('aria-label',stars+' of 3 stars');$('fBig').textContent=biggest>=0?T[biggest][0]:'–';$('fCombo').textContent='×'+topCombo;const ou=$('oUndo');ou.hidden=!(snap&&pw.undo);ou.textContent='Undo last drop ('+pw.undo+' left)';
  setTimeout(()=>{$('over').hidden=false;ladder($('lad2'))},900)}
@@ -1039,7 +1139,7 @@ cv.addEventListener('pointerdown',e=>{audio();if(!playing||over||paused)return;c
 cv.addEventListener('pointermove',e=>{if(!playing)return;const p=toWorld(e);if(pressing){if(p.y>=0)pressArm=true;cancelAim=pressArm&&p.y<0}if(e.pointerType==='mouse'||pressing)aimX=p.x});
 cv.addEventListener('pointerup',e=>{if(!pressing)return;const p=toWorld(e);pressing=false;cancelAim=false;if(pressArm&&p.y<0){tone(360,.14,'sine',.1,.7);return}aimX=p.x;drop()});
 cv.addEventListener('pointercancel',()=>{pressing=false;cancelAim=false});
-addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(!playing||over)return;if(!$('guide').hidden){if(e.key==='Escape')closeGuide();return}if(!$('powers').hidden){if(e.key==='Escape')closePowers();return}if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
+addEventListener('keydown',e=>{if(clip.open){if(e.key==='Escape')clipClose();return}if(page){if(e.key==='Escape')closePage();return}if(!playing||over)return;if(e.key==='Escape'||e.key==='p'||e.key==='P'){setPause(!paused);return}if(paused)return;if(e.key==='ArrowLeft')aimX-=18;else if(e.key==='ArrowRight')aimX+=18;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(JW,aimX))});
 addEventListener('keydown',e=>{if((e.key==='z'||e.key==='Z')&&playing&&!paused&&!clip.open){e.preventDefault();undo()}});
 
 function usePower(k){audio();if(over||!playing||paused||blend||party)return;
@@ -1057,19 +1157,21 @@ $('pUndo').onclick=$('oUndo').onclick=undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
 for(const sv of document.querySelectorAll('.pw svg')){try{const g=sv.getBBox();if(g.width)sv.setAttribute('viewBox',`${(g.x+g.width/2-12).toFixed(2)} ${(g.y+g.height/2-12).toFixed(2)} 24 24`)}catch(e){}}
 $('blendB').onclick=startBlend;$('partyB').onclick=startParty;
-$('oGuide').onclick=openGuide;$('gClose').onclick=closeGuide;$('oPow').onclick=openPowers;$('pClose').onclick=closePowers;
+for(const b of document.querySelectorAll('.pgt'))b.onclick=()=>{audio();const from=b.closest('.ov').id;({guide:openGuide,powers:openPowers,store:openStore})[b.dataset.page](from)};
+$('gClose').onclick=$('pClose').onclick=$('sClose').onclick=closePage;
 const trayEl=$('tray');trayEl.addEventListener('scroll',trayFit,{passive:true});trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('play').onclick=start;$('again').onclick=start;
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 $('pauseB').onclick=()=>{audio();setPause(!paused)};
 $('resume').onclick=()=>setPause(false);
-$('oRestart').onclick=()=>start();
+$('oRestart').onclick=()=>rsAsk(true);$('oRestartNo').onclick=()=>{rsAsk(false);$('oRestart').focus({preventScroll:true})};$('oRestartYes').onclick=()=>{rsAsk(false);start()};
+$('iosTip').hidden=!(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 $('oMus').onclick=()=>{musicOn=!musicOn;store.set('fs_music',musicOn);optLabels();musicSync()};
 $('oSfx').onclick=()=>{muted=!muted;store.set('fs_mute',muted);optLabels();audio()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
 optLabels();
 $('oFs').onclick=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}};
-document.addEventListener('fullscreenchange',()=>setTimeout(layout,60));
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{optLabels();setTimeout(layout,60)});
 
 // a demo by link: the game's address ending #blender-demo, #mega-demo or #party-demo
 const DEMOS={'#blender-demo':['Play Blender demo',seedBlenderDemo],'#mega-demo':['Play Mega Splash demo',seedMegaDemo],'#party-demo':['Play Fruit Party demo',seedPartyDemo]},playTxt=$('play').textContent;
@@ -1097,7 +1199,7 @@ const plainSaver={async save({filename,data}){const file=new File([data],filenam
  const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.hidden=true;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
 (async()=>{let d=null;try{const c=window.claude;d=c&&typeof c.use==='function'?await c.use('downloads'):null}catch(e){d=null}clip.dl=d||(plainPage?plainSaver:null);clipUI()})();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{clip.bg=null})}catch(e){}
-new MutationObserver(()=>{clip.bg=null}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+new MutationObserver(()=>{clip.bg=null}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-scene','class']});
 
 function cssColor(v){const e=document.createElement('i');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c}
 // what the page shows behind the jar (sky, hills, picnic cloth), with a strip along the bottom for the name and score
@@ -1266,7 +1368,7 @@ $('clipGif').onclick=()=>clipSave('gif');$('clipWebp').onclick=()=>clipSave('web
 clipUI();
 
 if(window.__FS_TEST__)window.__fs={
- get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
+ get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
@@ -1279,6 +1381,7 @@ if(window.__FS_TEST__)window.__fs={
  toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),seedMega:()=>seedMegaDemo(),seedParty:()=>seedPartyDemo(),
  get keep(){const K=blend&&blend.keep;return K?{t:K.b.t,x:K.b.x,y:K.b.y,r:K.b.r,R:K.b.R}:null},
  get texts(){return texts.map(t=>({txt:t.txt,wait:t.wait||0,on:!(t.wait>0),y:t.y,life:t.life,stage:!!t.stage}))},get demo(){return demo}};
+for(const im of document.querySelectorAll('.pgt .fi'))im.src=guideIcon(STRAW);
 reset();layout();requestAnimationFrame(frame);
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);

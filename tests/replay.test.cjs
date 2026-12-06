@@ -72,7 +72,7 @@ describe('recording', () => {
     await playFor(g, 1.5);
     await g.page.tap('#pauseB');
     const t0 = await g.page.evaluate(() => window.__fs.time); // the game's clock stands still while paused
-    await g.page.tap('#oRestart');
+    await g.page.tap('#oRestart'); await g.page.tap('#oRestartYes');
     const c = await clipOf(g);
     assert.ok(c.ts.every(t => t > t0), `${c.ts.filter(t => t <= t0).length} frames left from the last game`);
     assert.equal(await g.page.evaluate(() => document.getElementById('clipB').disabled), c.n < 8, 'the camera waits for new footage');
