@@ -1280,7 +1280,7 @@ describe('fruit', () => {
 
   test('two apples merge into an orange', async () => {
     const g = await openGame();
-    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const a = f.tier('Apple'); f.spawn(a, 135, 500, 0); f.spawn(a, 245, 500, 0); });
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const a = f.tier('Apple'); f.spawn(a, 150, 500, 0); f.spawn(a, 230, 500, 0); });
     await g.page.waitForTimeout(800);
     const T = await g.page.evaluate(() => window.__fs.T);
     assert.deepEqual((await g.state()).tiers.map(t => T[t][0]), ['Orange']);
@@ -1325,7 +1325,7 @@ describe('fruit', () => {
 
   test('merging big fruit gives the screen a gentle nudge, not a hard shake', async () => {
     const g = await openGame();
-    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const c = f.tier('Coconut'); f.spawn(c, 115, 480, 0); f.spawn(c, 265, 480, 0); });
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const c = f.tier('Coconut'); f.spawn(c, 125, 480, 0); f.spawn(c, 255, 480, 0); });
     const fr = await perFrame(g, 900, f => ({ shake: f.s.shake, n: f.s.n }));
     assert.equal(fr[fr.length - 1].n, 1, 'the coconuts merged');
     const peak = Math.max(...fr.map(x => x.shake));

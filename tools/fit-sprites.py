@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a fruit style from a sprite sheet.
 
-  python3 tools/fit-sprites.py SHEET STYLE [--leafy 1,5,6,9,11] [--name Cartoon]
+  python3 tools/fit-sprites.py SHEET STYLE [--leafy 5,6,9,11] [--name Cartoon]
 
 SHEET: a picture of the 12 fruit in order (rows of 4, smallest first) on a flat black background.
 Writes styles/STYLE.webp (all the fruit, cut out, packed into one picture) and puts the style's data into index.html
@@ -24,7 +24,7 @@ from scipy import ndimage as nd
 
 ap = argparse.ArgumentParser()
 ap.add_argument('sheet'); ap.add_argument('style')
-ap.add_argument('--leafy', default='1,5,6,9,11', help='fruit (0-11) whose green parts are not body')
+ap.add_argument('--leafy', default='5,6,9,11', help='fruit (0-11) whose green parts are not body')
 ap.add_argument('--name', default=None)
 ap.add_argument('--game', default=os.path.join(os.path.dirname(__file__), '..', 'index.html'))
 A = ap.parse_args()
@@ -100,7 +100,7 @@ for k, i in enumerate(order):
                     if mv > cur + 1e-5: P, cur = T, mv
         while len(P) > 1:
             drops = [match(P[:j] + P[j + 1:]) for j in range(len(P))]; j = int(np.argmax(drops))
-            if cur - drops[j] < .011: P.pop(j); cur = drops[j]
+            if cur - drops[j] < .006: P.pop(j); cur = drops[j]
             else: break
     parts = [(x * q, y * q, R * q) for x, y, R in P]
     fx = int(round(cx)); col = D[:, fx]; fy = int(np.argmax(col)); fr = col[fy]
