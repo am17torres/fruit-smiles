@@ -4,7 +4,7 @@
   npm run style -- path/to/gems.png            (or: python3 tools/fit-sprites.py path/to/gems.png)
   npm run style -- pixel.png --pixel           pixel art, drawn without smoothing so it stays crisp
   npm run style -- sheet.jpg --style gems --name "Gem stones"
-  npm run style -- --remove potato             take a style out again
+  npm run style -- --remove gems               take a style out again
   npm run style                                just make everything again from the sheets in art/
 
 SHEET: a picture of the 12 fruit in order (rows of 4, smallest first: blueberry, strawberry, lime, plum / kiwi, apple,
@@ -50,6 +50,7 @@ ap.add_argument('--name', default=None, help='the name shown in the menu (defaul
 ap.add_argument('--pixel', action='store_true', help='pixel art: drawn without smoothing, so it stays crisp')
 ap.add_argument('--remove', metavar='STYLE', help='take this style out of the game')
 ap.add_argument('--leafy', default='5,6,9,11', help='fruit (0-11) whose green parts are not body')
+ap.add_argument('--quorum', type=int, default=1, help='how many styles must cover a spot for it to be fruit (default 1: any)')
 ap.add_argument('--game', default=os.path.join(os.path.dirname(__file__), '..', 'index.html'))
 A = ap.parse_args()
 LEAFY = {int(x) for x in A.leafy.split(',') if x}
@@ -115,13 +116,6 @@ def cut(path):
     for k, i in enumerate(order):
         ys, xs = np.where(own[i]); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         m = own[i][y0:y1, x0:x1]; c = img[y0:y1, x0:x1]; vv = c.max(2)
-        # soft edges: against black, an edge pixel is its colour times how much of it there is
-        core = nd.binary_erosion(m, iterations=3)
-        _, (iy, ix) = nd.distance_transform_edt(~core, return_indices=True)
-        inner = c[iy, ix]; vin = np.maximum(inner.max(2), 1)
-        band = nd.binary_dilation(m, iterations=2) & ~core
-        a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0
-        rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
         # the body
         R0 = np.sqrt(m.sum() / np.pi); r0 = int(round(.16 * R0)); mb = m.copy()
         # leaf: a clearly coloured pixel whose hue is green, from yellow-green on. Shine (near white) is not leaf, however
@@ -131,9 +125,23 @@ def cut(path):
             mx, mn = c.max(2), c.min(2); ch = np.maximum(mx - mn, 1e-6)
             hue = np.where(mx == c[..., 1], 60 * (2 + (c[..., 2] - c[..., 0]) / ch), np.where(mx == c[..., 0], 60 * (((c[..., 1] - c[..., 2]) / ch) % 6), 60 * (4 + (c[..., 0] - c[..., 1]) / ch)))
             mb &= ~((hue >= {9: 62, 11: 40}.get(k, 55)) & (hue <= 175) & (ch / np.maximum(mx, 1) > .3) & (mx > 40))
+        # dark spots inside the fruit (a coconut's eyes, the end of a kiwi) are fruit, not background: fill a hole when a
+        # thick ring of fruit runs round it (a tendril's loop is thin, and stays see-through)
+        hl, hn = nd.label(nd.binary_fill_holes(m) & ~m)
+        for h in range(1, hn + 1):
+            g = hl == h; ring = nd.binary_dilation(g, disk(max(2, r0 // 2))) & ~g
+            if mb[ring].mean() > .85: m = m | g; mb = mb | g
         p = np.pad(mb, r0 + 2); b = nd.binary_opening(p, disk(r0))[r0 + 2:-r0 - 2, r0 + 2:-r0 - 2]
         l, nl = nd.label(b)
         if nl > 1: b = l == (np.argmax(nd.sum(b, l, range(1, nl + 1))) + 1)
+        b = nd.binary_fill_holes(b)
+        # soft edges: against black, an edge pixel is its colour times how much of it there is
+        core = nd.binary_erosion(m, iterations=3)
+        _, (iy, ix) = nd.distance_transform_edt(~core, return_indices=True)
+        inner = c[iy, ix]; vin = np.maximum(inner.max(2), 1)
+        band = nd.binary_dilation(m, iterations=2) & ~core
+        a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0
+        rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
         yy, xx = np.where(a > .02); t0, t1, l0, l1 = yy.min(), yy.max() + 1, xx.min(), xx.max() + 1
         rgba, b = rgba[t0:t1, l0:l1], b[t0:t1, l0:l1]
         cy, cx = nd.center_of_mass(b)
@@ -193,9 +201,10 @@ GEO, PLACE = [], {s[0]: [] for s in styles}
 for k in range(12):
     pl = {s[0]: (CUT[s[0]][k]['at'], CUT[s[0]][k]['px']) for s in styles}
     for rnd in range(3):
-        # where the styles' bodies are: in a third of them or more. Where they disagree the shape leans outward, as a
-        # gap (under one style's dimple, say) is far less to see than one fruit's picture sinking into another's
-        C = np.mean([sample(CUT[sid][k], *pl[sid]) for sid in pl], axis=0) >= 1 / 3 - 1e-9
+        # where the styles' bodies are: in at least --quorum of them (default 1: any). Where they disagree the shape
+        # leans outward, as a gap (under one style's dimple, say) is far less to see than one fruit's picture sinking
+        # into another's
+        C = np.sum([sample(CUT[sid][k], *pl[sid]) for sid in pl], axis=0) >= min(A.quorum, len(pl))
         l, nl = nd.label(C)
         if nl > 1: C = l == (np.argmax(nd.sum(C, l, range(1, nl + 1))) + 1)
         # size unit: the consensus body's own middle and equal-area radius

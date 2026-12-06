@@ -1338,7 +1338,7 @@ describe('fruit', () => {
   // Read each picture's see-through-ness back from the page and check the circles against what is actually painted.
   async function paintedVsOutline(g, id) {
     return g.page.evaluate(async id => {
-      const st = window.__fs.STYLES[id], im = new Image(); im.src = st.img; await im.decode();
+      const st = window.__fs.STYLES[id], t = st.pixel ? 10 : 6, im = new Image(); im.src = st.img; await im.decode();
       return st.fruit.map((F, i) => {
         const [sx, sy, w, h] = F.src, c = document.createElement('canvas'); c.width = w; c.height = h;
         const x = c.getContext('2d'); x.drawImage(im, sx, sy, w, h, 0, 0, w, h);
@@ -1351,9 +1351,9 @@ describe('fruit', () => {
         for (let a = 20; a <= 160; a += 10) {
           const ux = Math.cos(a * Math.PI / 180), uy = Math.sin(a * Math.PI / 180), end = f => { let s = 0; while (s < 3 * r && f(Math.round(cx + ux * s), Math.round(cy + uy * s))) s++; return s; };
           // solid paint: wisps and tufts under 12 pixels thick (a coconut's hairs, in pictures ~330 pixels across) are
-          // drawn, not part of the fruit's edge
-          const solid = (px, py) => painted(px, py) && painted(px - 6, py) && painted(px + 6, py) && painted(px, py - 6) && painted(px, py + 6);
-          const e = (end(solid) + 6 - end(inside)) / r;
+          // drawn, not part of the fruit's edge; pixel art draws its hairs in whole blocks, so there a block thicker
+          const solid = (px, py) => painted(px, py) && painted(px - t, py) && painted(px + t, py) && painted(px, py - t) && painted(px, py + t);
+          const e = (end(solid) + t - end(inside)) / r;
           past = Math.max(past, e); gap = Math.max(gap, -e);
         }
         return { painted: on / n, past, gap };
@@ -1365,7 +1365,7 @@ describe('fruit', () => {
     const g = await openGame({ start: false });
     const T = await g.page.evaluate(() => window.__fs.T);
     const ids = await g.page.evaluate(() => Object.keys(window.__fs.STYLES).filter(k => window.__fs.STYLES[k].img));
-    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel']);
+    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel', 'gems']);
     for (const id of ids) { const pixelArt = await g.page.evaluate(id => !!window.__fs.STYLES[id].pixel, id); (await paintedVsOutline(g, id)).forEach((x, i) => {
       // one shape for every style sits a little outside the slimmest picture, so a sliver of it can be empty (at most
       // the dip at an apple's top or bottom: about 4%)
@@ -1405,9 +1405,9 @@ describe('fruit', () => {
     const g = await openGame();
     await g.page.tap('#pauseB');
     await g.page.tap('#oStyle');
-    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel']]);
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['gems', 'Gems']]);
     await g.page.tap('#sClose');
-    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel']) S[k].hidden = true; });
+    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'gems']) S[k].hidden = true; });
     await g.page.tap('#resume');
     await g.page.tap('#pauseB');
     assert.equal(await g.page.isVisible('#oStyle'), false);
