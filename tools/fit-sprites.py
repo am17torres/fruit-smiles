@@ -122,21 +122,26 @@ def unkey(img):
     out = np.zeros_like(img)
     out[solid] = img[solid]
     out[rim] = np.clip(img[rim] - (1 - a[rim])[:, None] * bg, 0, 255)
-    # taking too much of the background away leaves its missing colour behind (green, for magenta): a rim pixel is never
-    # further that way, against its red, than the fruit round it
-    miss = int(np.argmin(bg)); o, f = out[rim], F[rim]
-    o[:, miss] = np.minimum(o[:, miss], o[:, 0] * np.maximum(f[:, miss], 1) / np.maximum(f[:, 0], 1) + 6) if miss else o[:, miss]
+    # taking too much of the background away leaves its missing colour behind (green, for magenta): a rim pixel that is
+    # mostly background (a wisp of fur) is never further that way, against its red, than the fruit round it. A pixel that
+    # is mostly fruit (a dark outline) keeps its colour
+    miss = int(np.argmin(bg)); o, f, ar = out[rim], F[rim], a[rim]
+    if miss: o[:, miss] = np.where(ar < .75, np.minimum(o[:, miss], o[:, 0] * np.maximum(f[:, miss], 1) / np.maximum(f[:, 0], 1) + 6), o[:, miss])
     out[rim] = o
     lift = solid & (out.max(2) < 20); out[lift] += (20 - out[lift].max(1))[:, None]
-    return out
+    # how much of each pixel is fruit: the cut uses this as it is, rather than guessing it from how bright the pixel is
+    # against black (which would make a dark outline see-through)
+    A = np.zeros(img.shape[:2]); A[solid] = 1; A[rim] = a[rim]
+    return out, A
 
 # ---- cut a sheet into its 12 fruit: each one's picture (RGBA), its body (a mask the same size), and the body's
 # middle and equal-area radius in that picture's pixels
-def cut(path):
+def cut(path, pixel=False):
     img = np.asarray(Image.open(path).convert('RGB')).astype(float); H, W = img.shape[:2]
     rim = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3), img[:, -4:].reshape(-1, 3)])
-    if np.median(rim.max(1)) >= 18: img = unkey(img)  # not on black: key the background out first
-    v = img.max(2); dark = v < 18
+    keyed = None
+    if np.median(rim.max(1)) >= 18: img, keyed = unkey(img)  # not on black: key the background out first
+    v = img.max(2); dark = v < 18 if keyed is None else keyed < .02
     lab, n = nd.label(dark); sz = nd.sum(dark, lab, range(1, n + 1))
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     pockets = {i + 1 for i, s in enumerate(sz) if s > 120}
@@ -144,7 +149,7 @@ def cut(path):
     # a halo: a patch of near-black grey left round a fruit's edge (where a sparkle reaches out into the background), joined to
     # the background through more of the same, is not drawn; nor is the paler grey glow on the rim right by it. It still
     # counts as body, as before: the shapes and how the pictures sit on them stay as they were
-    ch = img.max(2) - img.min(2); grey = fg & (v < 50) & (ch < 14)
+    ch = img.max(2) - img.min(2); grey = fg & (v < 50) & (ch < 14) & (keyed is None)  # (a keyed sheet has no black to leave a halo)
     # Only a thick patch (4 pixels in, at least) is a halo: a photo's thin dark rim is the fruit's own shadow, and stays
     gl, gn = nd.label(grey); deep = nd.maximum(nd.distance_transform_edt(grey), gl, range(1, gn + 1)) if gn else []
     halo = np.isin(gl, [i for i in set(np.unique(gl[nd.binary_dilation(~fg) & grey])) - {0} if deep[i - 1] >= 4])
@@ -188,6 +193,10 @@ def cut(path):
         band = nd.binary_dilation(drawn, iterations=2) & ~core
         a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0; a[hm] = 0
         rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
+        if keyed is not None:  # keyed: each pixel's own share of fruit, and its colour without the black it was put on
+            a = keyed[y0:y1, x0:x1] * m; a[a < .02] = 0
+            if pixel: a = (a >= .5).astype(float)  # pixel art has hard edges: a pixel is there or it isn't
+            rgba = np.dstack([c / np.maximum(a, .02)[..., None], a * 255]).clip(0, 255).astype(np.uint8)
         yy, xx = np.where(a > .02); t0, t1, l0, l1 = yy.min(), yy.max() + 1, xx.min(), xx.max() + 1
         rgba, b = rgba[t0:t1, l0:l1], b[t0:t1, l0:l1]
         cy, cx = nd.center_of_mass(b)
@@ -196,7 +205,7 @@ def cut(path):
 
 CUT = {}
 for s in styles:
-    print('cutting', os.path.relpath(s[1], ROOT)); CUT[s[0]] = cut(s[1])
+    print('cutting', os.path.relpath(s[1], ROOT)); CUT[s[0]] = cut(s[1], s[3])
 
 # ---- the shared shapes. Bodies are compared on one grid in size units (L each side of the middle, S cells per unit)
 L, S = 1.8, 48
