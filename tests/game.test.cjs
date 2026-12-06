@@ -1214,7 +1214,7 @@ describe('fruit', () => {
   });
 
   test('ovals tip over and come to rest on their long side', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Kiwi'), 120, 470, 0.6); f.spawn(f.tier('Strawberry'), 300, 520, 0.03); });
     await g.page.waitForTimeout(6500); // the little strawberry starts balanced on its tip: it takes a while to topple and stop rocking
     const [kiwi, straw] = await g.page.evaluate(() => window.__fs.balls());
@@ -1224,7 +1224,7 @@ describe('fruit', () => {
   });
 
   test('what you see is what collides: ovals rest exactly on the floor and against each other', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.WM, 130, 400, 0.3); f.spawn(f.tier('Kiwi'), 118, 250, 0.2); }); // the kiwi lands on the melon and slides down its shoulder
     await g.page.waitForTimeout(4000);
     const [melon, kiwi] = await g.page.evaluate(() => window.__fs.balls());
@@ -1238,29 +1238,28 @@ describe('fruit', () => {
   });
 
   test('apples and plums are two overlapping circles: they settle level, sitting on both lobes', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 120, 380, 0.5); f.spawn(f.tier('Plum'), 270, 420, -0.6); });
     await g.page.waitForTimeout(3500);
     for (const b of await g.page.evaluate(() => window.__fs.balls())) {
-      assert.ok(b.lr > 0 && b.lk > 0, 'made of two lobes');
+      assert.equal(b.parts.length, 2, 'made of two lobes');
       assert.ok(flatness(b.a) < 0.02, `lies level: angle ${b.a.toFixed(3)}`);
-      for (const sd of [-1, 1]) assert.ok(Math.abs(b.y + sd * b.lr * Math.sin(b.a) + b.lk - 560) < 0.5, 'each lobe rests on the floor');
+      for (const p of b.parts) assert.ok(Math.abs(p.y + p.hy - 560) < 0.5, 'each lobe rests on the floor');
     }
     await g.close();
   });
 
   test('a small fruit settles into the dip between an apple\'s lobes, touching both', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); const a = f.tier('Apple'); f.spawn(a, 190, 560 - f.T[a][1] * f.T[a][5], 0); });
     await g.page.waitForTimeout(800);
     await g.page.evaluate(() => window.__fs.spawn(0, 194, 380, 0));
     await g.page.waitForTimeout(3000);
     const [apple, berry] = await g.page.evaluate(() => window.__fs.balls());
     assert.ok(Math.abs(berry.x - apple.x) < 1.5, `the blueberry rolled into the middle (${(berry.x - apple.x).toFixed(2)} off)`);
-    for (const sd of [-1, 1]) {
-      const lx = apple.x + sd * apple.lr * Math.cos(apple.a), ly = apple.y + sd * apple.lr * Math.sin(apple.a);
-      const gap = Math.hypot(berry.x - lx, berry.y - ly) - apple.lk - berry.r;
-      assert.ok(gap < 1 && gap > -2, `touches the ${sd < 0 ? 'left' : 'right'} lobe (gap ${gap.toFixed(2)})`);
+    for (const p of apple.parts) {
+      const gap = Math.hypot(berry.x - p.x, berry.y - p.y) - p.hx - berry.r;
+      assert.ok(gap < 1 && gap > -2, `touches the ${p.x < apple.x ? 'left' : 'right'} lobe (gap ${gap.toFixed(2)})`);
     }
     assert.ok(berry.y - (apple.top - berry.r) > 1, 'it sits down in the dip, lower than it would on a smooth round top');
     await g.close();

@@ -17,9 +17,12 @@ let server, GAME;
 async function gameUrl() {
   if (!server) {
     server = http.createServer((req, res) => {
-      if (req.url.split('?')[0] !== '/index.html') { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(fs.readFileSync(FILE));
+      const u = decodeURIComponent(req.url.split('?')[0]);
+      // the game, and the pictures for its fruit styles
+      if (u === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(fs.readFileSync(FILE)); return; }
+      const m = /^\/styles\/[\w-]+\.webp$/.test(u) && path.join(path.dirname(FILE), u);
+      if (m && fs.existsSync(m)) { res.writeHead(200, { 'content-type': 'image/webp' }); res.end(fs.readFileSync(m)); return; }
+      res.writeHead(404); res.end();
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     GAME = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -43,8 +46,9 @@ async function closeBrowser() {
 // (left out, the page is a plain web page of its own, as on GitHub Pages);
 // share: 'ok', 'cancel' or 'needsTap' gives the page a phone's share sheet (see shareSide);
 // music: true or false saves that music choice before the first load (left out, the game's own default: off);
+// style: a fruit style to open with (?style=, e.g. 'classic' for the drawn-in-code shapes the shape tests measure);
 // colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
-async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, music, colorScheme, noWebp } = {}) {
+async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, music, colorScheme, noWebp, style } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
@@ -94,7 +98,7 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(await gameUrl());
+  await page.goto(await gameUrl() + (style ? `?style=${style}` : ''));
   await page.waitForFunction(() => window.__fs);
   if (start) {
     await page.tap('#play');

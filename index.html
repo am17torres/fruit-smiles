@@ -329,6 +329,50 @@ T.forEach((f,i)=>{const L=LOBE[i];if(L){f[4]=L[0]+L[1];f[5]=L[1]}});
 const [BLUE,STRAW,LIME,PLUM,KIWI,APPLE,ORANGE,DRAGON,COCO,PINE,WM,PUMP]=T.map((f,i)=>i);
 const MAX=PUMP, JW=380, JH=560, HEAD=130, G=1500;
 const SX=t=>t<0?1:T[t][4], SY=t=>t<0?1:T[t][5];
+// ---------- fruit styles ----------
+// A style is how the fruit look, and so also their shape: what you see is what collides. 'classic' is drawn in code.
+// A sprite style is one picture of all the fruit (an atlas) and, for each fruit: where its sprite is in the picture
+// (src), the middle of its body in the sprite (at), its size unit in pixels (px: the radius of a circle with the
+// same area as its body, so every style's fruit fill the jar alike), the circles its body is made of (parts: x, y,
+// radius, in size units from the middle), where its face goes and how big (face), its body's bounds (box), the
+// bounds of everything drawn, stems and leaves too (vis), and how its mass spreads (rho2, for turning).
+// Stems, leaves and crowns are only drawn: they never collide. tools/fit-sprites.py makes all this from a sprite sheet.
+const STYLES={
+ classic:{name:'Classic'},
+ // style:cartoon
+ cartoon:{name:'Cartoon',img:'styles/cartoon.webp',fruit:[
+  {"src":[4,4,331,344],"at":[165.6,178.5],"px":165.35,"parts":[[0,0,0.998]],"face":[0.00235,0.00911,0.986],"box":[-1.0,-1.06,1.0,1.0],"vis":[-1.0,-1.08,1.0,1.0],"rho2":0.5},
+  {"src":[339,4,307,390],"at":[153.0,234.9],"px":142.17,"parts":[[0.0142,0.0779,0.892],[-0.802,-0.492,0.338],[0.767,-0.393,0.423],[-0.00689,0.493,0.589],[-0.443,-0.119,0.583]],"face":[0.000139,0.0849,0.868],"box":[-1.08,-0.865,1.08,1.09],"vis":[-1.08,-1.65,1.08,1.09],"rho2":0.534},
+  {"src":[650,4,395,298],"at":[201.1,148.5],"px":162.9,"parts":[[0.00527,0.00925,0.932],[0.196,0.00312,0.855],[-0.234,-0.00302,0.828],[0.945,0.00312,0.243],[-0.971,0.00925,0.225]],"face":[-0.000868,0.00312,0.914],"box":[-1.2,-0.912,1.19,0.918],"vis":[-1.23,-0.912,1.19,0.918],"rho2":0.513},
+  {"src":[1049,4,314,381],"at":[156.8,236.3],"px":155.3,"parts":[[-0.153,-0.0274,0.881],[0.162,0.0112,0.863],[0.323,-0.304,0.607],[0.259,0.269,0.661],[-0.269,0.237,0.68]],"face":[0.00118,-0.00165,0.869],"box":[-1.01,-0.916,1.01,0.932],"vis":[-1.01,-1.52,1.01,0.932],"rho2":0.504},
+  {"src":[4,398,372,307],"at":[188.2,153.2],"px":165.45,"parts":[[-0.074,0.00512,0.901],[0.246,0.00512,0.846],[-0.249,-0.000929,0.849]],"face":[-0.00148,-0.000929,0.889],"box":[-1.1,-0.889,1.09,0.9],"vis":[-1.14,-0.926,1.11,0.93],"rho2":0.51},
+  {"src":[380,398,346,393],"at":[172.6,232.9],"px":167.21,"parts":[[0.182,0.0364,0.824],[-0.446,-0.298,0.574],[0.463,-0.316,0.554],[-0.315,0.479,0.465],[0.283,0.485,0.463],[-0.327,-0.0174,0.697]],"face":[0.0024,0.0604,0.819],"box":[-1.03,-0.873,1.04,0.957],"vis":[-1.03,-1.39,1.04,0.957],"rho2":0.513},
+  {"src":[730,398,340,393],"at":[175.8,231.5],"px":163.99,"parts":[[0.0743,0.0886,0.871],[0.202,-0.155,0.807],[-0.292,-0.863,0.206],[-0.883,-0.131,0.262],[-0.127,0.15,0.84]],"face":[0.00115,0.113,0.863],"box":[-1.07,-1.06,1.0,0.985],"vis":[-1.07,-1.41,1.0,0.985],"rho2":0.51},
+  {"src":[1074,398,334,457],"at":[166.2,276.8],"px":166.86,"parts":[[0.00454,0.223,0.864],[-0.00146,-1.08,0.258],[-0.00146,-0.215,0.765],[-0.703,-0.119,0.268],[0.742,-0.137,0.226]],"face":[-0.00146,0.0611,0.88],"box":[-0.954,-1.36,0.957,1.08],"vis":[-0.996,-1.66,1.01,1.08],"rho2":0.526},
+  {"src":[4,859,376,380],"at":[187.3,191.4],"px":182.07,"parts":[[-0.00698,0.0501,0.968],[0.00263,-0.0419,0.974]],"face":[-0.00149,-0.00211,0.981],"box":[-0.985,-1.02,0.993,1.02],"vis":[-1.03,-1.05,1.04,1.04],"rho2":0.5},
+  {"src":[384,859,280,501],"at":[139.2,340.0],"px":154.02,"parts":[[-0.00115,-0.241,0.842],[0.0443,0.149,0.896],[-0.092,0.227,0.806]],"face":[-0.00115,0.0451,0.909],"box":[-0.904,-1.08,0.914,1.04],"vis":[-0.904,-2.21,0.914,1.04],"rho2":0.507},
+  {"src":[668,859,367,438],"at":[183.0,245.6],"px":187.69,"parts":[[-0.000129,-0.0711,0.951],[-0.000129,0.0728,0.954]],"face":[-0.000129,0.00217,0.975],"box":[-0.975,-1.03,0.98,1.03],"vis":[-0.975,-1.31,0.98,1.03],"rho2":0.501},
+  {"src":[1039,859,401,402],"at":[200.2,246.6],"px":177.91,"parts":[[-0.0462,0.0697,0.793],[-0.406,0.0473,0.727],[0.403,0.0585,0.731],[0.493,-0.234,0.572],[-0.513,-0.256,0.549]],"face":[-0.00125,0.0529,0.766],"box":[-1.13,-0.852,1.13,0.874],"vis":[-1.13,-1.39,1.13,0.874],"rho2":0.532}]},
+ // end style:cartoon
+};
+const WILD={parts:[[0,0,1,1]],box:[-1,-1,1,1],vis:[-1,-1,1,1],face:[0,0,1],M:1,rho2:.5,e:1};
+// the classic fruit: one oval, or two round lobes side by side
+function classicShape(t){const L=LOBE[t],crown=t===APPLE||t===PINE||t===PUMP||t===DRAGON;let H;
+ if(L){const[a,k]=L;H={parts:[[-a,0,k,k],[a,0,k,k]],box:[-a-k,-k,a+k,k],face:[0,0,k],M:(a+k)*k,rho2:((a+k)**2+k*k)/4}}
+ else{const sx=T[t][4],sy=T[t][5];H={parts:[[0,0,sx,sy]],box:[-sx,-sy,sx,sy],face:[0,t===STRAW?-sy*.08:0,Math.min(sx,sy)],M:sx*sy,rho2:(sx*sx+sy*sy)/4,orient:sx!==sy,wide:sx>sy}}
+ const B=H.box;H.vis=[B[0],B[1]*(crown?1.4:1.08),B[2],B[3]];return H}
+function spriteShape(F){const parts=F.parts.map(([x,y,k])=>[x,y,k,k]);return{parts,box:F.box,vis:F.vis,face:F.face,M:1,rho2:F.rho2}}
+let style,SHAPE=[],sheet=null;
+function useStyle(id){style=STYLES[id]||STYLES.classic;sheet=null;
+ SHAPE=T.map((f,i)=>style.fruit?spriteShape(style.fruit[i]):classicShape(i));
+ for(const H of SHAPE)H.e=Math.max(...H.parts.map(q=>Math.hypot(q[0],q[1])+Math.max(q[2],q[3])));
+ if(style.img){const want=style,im=new Image();im.onload=()=>{if(style===want){sheet=im;artChanged()}};
+  im.onerror=()=>{if(style===want)useStyle('classic')};im.src=style.img}}
+const SH=t=>t<0?WILD:SHAPE[t];
+// a fruit's reach from its middle, in size units: half its width, how far it hangs below, how far its body reaches up, and the most of any
+const HW=t=>{const B=SH(t).box;return Math.max(-B[0],B[2])}, HB=t=>SH(t).box[3], HT=t=>-SH(t).box[1], BIG=t=>{const B=SH(t).box;return Math.max(-B[0],B[2],-B[1],B[3])};
+// draws fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
+function icon(g,t,cx,cy,w,h,mood){const V=SH(t).vis,R=Math.min(w/(V[2]-V[0]),h/(V[3]-V[1]));g.save();g.translate(cx-R*(V[0]+V[2])/2,cy-R*(V[1]+V[3])/2);fruit(g,t,R,mood||'happy',false,0,0);g.restore();return R}
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -452,20 +496,20 @@ addEventListener('resize',layout);
 // exact ellipse; an apple or a plum is two overlapping circles, so it sits on both lobes and a small fruit can
 // settle into the dip between them. Contacts come from the separating-axis test on each pair of parts' support
 // functions, so what you see is what collides.
-function prep(b){b.c=Math.cos(b.a);b.s=Math.sin(b.a);const L=b.t<0?null:LOBE[b.t];
- if(L){b.lr=b.r*L[0];b.lk=b.r*L[1];b.hx=b.lr+b.lk;b.hy=b.lk;b.round=false;
-  if(!b.P||b.P.o!==b||!b.P[1])(b.P=[0,1].map(i=>({i,c:1,s:0,round:true}))).o=b;place(b)}
- else{const sx=SX(b.t),sy=SY(b.t);b.lr=0;b.hx=b.r*sx;b.hy=b.r*sy;b.round=sx===sy;b.i=0;if(!b.P||b.P[0]!==b)b.P=[b]}
- const m=b.hx*b.hy;b.im=1/m;b.ii=4/(m*(b.hx*b.hx+b.hy*b.hy));b.e=Math.max(b.hx,b.hy)}
-// a two-lobed fruit's lobes follow its centre and angle; returns the fruit's parts
-function place(b){const P=b.P;if(b.lr){const ox=b.lr*b.c,oy=b.lr*b.s;P[0].x=b.x-ox;P[0].y=b.y-oy;P[1].x=b.x+ox;P[1].y=b.y+oy;P[0].hx=P[0].hy=P[1].hx=P[1].hy=b.lk}return P}
-// half-width of fruit (or part) b measured along unit direction (nx,ny); for two lobes, of the pair together
-function ext(b,nx,ny){if(b.lr)return Math.abs(nx*b.c+ny*b.s)*b.lr+b.lk;const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s;return Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)}
-// the point of b's outline furthest along (nx,ny), relative to its centre
-function SP(b,nx,ny){if(b.lr){const g=nx*b.c+ny*b.s>=0?b.lr:-b.lr;return[g*b.c+nx*b.lk,g*b.s+ny*b.lk]}
- const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s,h=Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)||1,px=b.hx*b.hx*u/h,py=b.hy*b.hy*v/h;return[px*b.c-py*b.s,px*b.s+py*b.c]}
-const topOf=b=>b.y-ext(b,0,1), inside=(b,x,y,pad)=>{if(b.lr)return place(b).some(p=>(x-p.x)**2+(y-p.y)**2<(b.lk+pad)**2);
- const dx=x-b.x,dy=y-b.y,u=dx*b.c+dy*b.s,v=dy*b.c-dx*b.s;return(u/(b.hx+pad))**2+(v/(b.hy+pad))**2<1};
+function prep(b){b.c=Math.cos(b.a);b.s=Math.sin(b.a);const H=SH(b.t),Q=H.parts,r=b.r;
+ if(Q.length===1&&!Q[0][0]&&!Q[0][1]){b.multi=0;b.hx=r*Q[0][2];b.hy=r*Q[0][3];b.round=Q[0][2]===Q[0][3];b.i=0;if(!b.P||b.P[0]!==b)b.P=[b]}
+ else{b.multi=1;if(!b.P||b.P.o!==b||b.P.length!==Q.length)(b.P=Q.map((q,i)=>({i}))).o=b;
+  b.P.forEach((p,i)=>{const q=Q[i];p.ox=q[0]*r;p.oy=q[1]*r;p.hx=q[2]*r;p.hy=q[3]*r;p.round=q[2]===q[3]});place(b)}
+ const m=r*r*H.M;b.im=1/m;b.ii=1/(m*r*r*H.rho2);b.e=r*H.e}
+// a fruit's parts follow its middle and angle; returns the fruit's parts
+function place(b){const P=b.P;if(b.multi)for(const p of P){p.x=b.x+p.ox*b.c-p.oy*b.s;p.y=b.y+p.ox*b.s+p.oy*b.c;p.c=b.c;p.s=b.s}return P}
+// half-width of part b (one oval or circle) measured along unit direction (nx,ny)
+function ext(b,nx,ny){const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s;return Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)}
+// the point of part b's outline furthest along (nx,ny), relative to its centre
+function SP(b,nx,ny){const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s,h=Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)||1,px=b.hx*b.hx*u/h,py=b.hy*b.hy*v/h;return[px*b.c-py*b.s,px*b.s+py*b.c]}
+const topOf=b=>{let m=1e9;for(const p of place(b))m=Math.min(m,p.y-ext(p,0,1));return m},
+ inPart=(p,x,y,pad)=>{const dx=x-p.x,dy=y-p.y,u=dx*p.c+dy*p.s,v=dy*p.c-dx*p.s;return(u/(p.hx+pad))**2+(v/(p.hy+pad))**2<1},
+ inside=(b,x,y,pad)=>place(b).some(p=>inPart(p,x,y,pad));
 // overlap of parts a and b (each one ellipse or circle): [nx,ny,depth] with the normal pointing from a to b, or null if apart
 function contact(a,b){const dx=b.x-a.x,dy=b.y-a.y;
  if(a.round&&b.round){const rs=a.hx+b.hx,d2=dx*dx+dy*dy;if(d2>=rs*rs)return null;const d=Math.sqrt(d2)||.01;return[dx/d,dy/d,rs-d]}
@@ -500,9 +544,9 @@ function spawn(t,x,y,vx,vy,r0,a){const b={id:uid++,t,x,y,vx:vx||0,vy:vy||0,w:0,R
  prep(b);balls.push(b);if(t>seen){seen=t;legDirty=true}return b}
 function setTier(b,t){b.t=t;b.R=rad(t);prep(b)}
 
-function drop(){if(over||!playing||cool>0||mode||blend||party||lastDrop===2)return;const r=rad(held),hx=r*SX(held);aimX=clamp(aimX,hx,JW-hx);
+function drop(){if(over||!playing||cool>0||mode||blend||party||lastDrop===2)return;const r=rad(held),hx=r*HW(held);aimX=clamp(aimX,hx,JW-hx);
  snap={balls:balls.map(b=>({...b})),score,stars,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom,recent:[...recent]};
- spawn(held,aimX,-r*SY(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
+ spawn(held,aimX,-r*HB(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
  if(lastDrop===1){lastDrop=2;judgeT=time}}
 
 const SHOUT={[WM]:['WATERMELON!','#4fd067'],[PUMP]:['PUMPKIN!','#ff9a3c']};
@@ -511,8 +555,8 @@ function merge(a,b){a.dead=b.dead=true;const t=a.t<0?b.t:a.t;const wa=a.R*a.R,wb
  const base=(t+1)*(t+2)/2*2;let gain=base*combo;
  if(t===MAX){gain=3000*combo;megaSplash(x,y)}
  else{const nt=t+1;
-  // an oval is born lying along the line between its two parents, so it fills the space they left
-  let ang=0;if(SX(nt)!==SY(nt)){const L=Math.atan2(b.y-a.y,b.x-a.x);ang=SX(nt)>SY(nt)?L:L-Math.PI/2;ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2}
+  // an oval is born lying along the line between its two parents, so it fills the space they left (a sprite's fruit is born upright)
+  let ang=0;if(SH(nt).orient){const L=Math.atan2(b.y-a.y,b.x-a.x);ang=SH(nt).wide?L:L-Math.PI/2;ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2}
   const n=spawn(nt,x,y,(a.vx+b.vx)*.25,Math.min(a.vy,b.vy)*.3-60,Math.max(a.r,b.r),ang);n.w=(a.w+b.w)*.3;n.mood='happy';n.moodT=time+1;n.sqT=time;n.sqK=.12;n.sqA=-Math.PI/2;biggest=Math.max(biggest,nt);
   burst(x,y,T[t][2],10+t*2);ring(x,y,T[nt][1],T[nt][2]);sPop(t,combo);if(t>=5)shakeAmp=Math.max(shakeAmp,(3+t)/2);
   if(SHOUT[nt]){sYay();say(x,y-60,SHOUT[nt][0],34,SHOUT[nt][1])}
@@ -552,11 +596,11 @@ function scrunch(q,o,vn,ang){const m=(o.r/q.r)**1.2;if(m<=.35)return;const k2=Ma
  if(k2>q.sqK*.6||time-q.sqT>.25){q.sqT=time;q.sqK=k2;q.sqA=ang}}
 // every part of a against every part of b: the first touch merges a matching pair, otherwise each touching
 // pair of parts gets its own contact (each remembered under its own key for the warm start)
-function touchPair(a,b){let first=true;const key=(a.id*4096+b.id)*4;
+function touchPair(a,b){let first=true;const key=(a.id*65536+b.id)*64;
  for(const pa of a.P)for(const pb of b.P){place(a);place(b);const c=contact(pa,pb);if(!c)continue;
   if(first){first=false;if(!over&&!noMerge&&!a.doom&&!b.doom&&((a.t===b.t&&a.t>=0)||(a.t<0)!==(b.t<0))){merge(a,b);return true}} // matching fruit merge anywhere, up above the line too
   const[nx,ny,pen]=c,sa=SP(pa,nx,ny),sb=SP(pb,nx,ny),px=(pa.x+sa[0]+pb.x-sb[0])/2,py=(pa.y+sa[1]+pb.y-sb[1])/2;
-  const vn=addContact(a,b,nx,ny,pen,px,py,.06,.4,.4,key+pa.i*2+pb.i);
+  const vn=addContact(a,b,nx,ny,pen,px,py,.06,.4,.4,key+pa.i*8+pb.i);
   if(vn<-170){const ang=Math.atan2(ny,nx);scrunch(a,b,vn,ang);scrunch(b,a,vn,ang);sBonk(-vn,Math.min(a.t,b.t)<0?3:Math.min(a.t,b.t))}}
  return false}
 function step(h){
@@ -569,9 +613,9 @@ function step(h){
   for(let j=i+1;j<n;j++){const b=balls[j];if(b.dead||b.ghost)continue;
    const dx=b.x-a.x,dy=b.y-a.y,rs=a.e+b.e;if(dx*dx+dy*dy>=rs*rs)continue;
    if(touchPair(a,b))break}}
- // jar walls and floor, part by part (a two-lobed fruit can rest on both lobes)
+ // jar walls and floor, part by part (a fruit can rest on more than one of its parts)
  for(const b of balls){if(b.dead||b.ghost)continue;
-  for(const p of b.P){place(b);const k=-1-b.id*6-p.i*3,hw=ext(p,1,0);
+  for(const p of b.P){place(b);const k=-1-(b.id*8+p.i)*3,hw=ext(p,1,0);
    if(p.x-hw<0){const q=SP(p,-1,0);addContact(b,WALL,-1,0,hw-p.x,p.x+q[0],p.y+q[1],.12,.35,1,k)}
    if(p.x+hw>JW){const q=SP(p,1,0);addContact(b,WALL,1,0,p.x+hw-JW,p.x+q[0],p.y+q[1],.12,.35,1,k-1)}
    const hh=ext(p,0,1);if(p.y+hh>JH){const q=SP(p,0,1),vn=addContact(b,WALL,0,1,p.y+hh-JH,p.x+q[0],p.y+q[1],.08,.5,1,k-2);
@@ -599,7 +643,7 @@ function demoStill(){for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT
 function seedPile(){balls=[];parts=[];texts=[];stageFree=0;shock=null;snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
  const top=()=>Math.min(JH,...balls.map(topOf));
  for(let round=0;round<5;round++){
-  for(let k=0;k<40&&top()>62;k++){const t=STRAW+Math.floor(Math.random()*(top()<200?5:COCO)),r=T[t][1],hx=r*SX(t);spawn(t,rnd(hx,JW-hx),-r*SY(t)-10,0,0,0,rnd(-.3,.3));settle(.6)}
+  for(let k=0;k<40&&top()>62;k++){const t=STRAW+Math.floor(Math.random()*(top()<200?5:COCO)),r=T[t][1],hx=r*HW(t);spawn(t,rnd(hx,JW-hx),-r*HB(t)-10,0,0,0,rnd(-.3,.3));settle(.6)}
   balls=balls.filter(b=>topOf(b)>8);unmatch(4,.5);
   if(top()<90)break}
  settle(1);
@@ -613,10 +657,10 @@ function seedPartyDemo(){seedPile();pw.party=0;unlockParty('Party demo: tap Frui
 // your hand. Drop it on the other one: they make a second pumpkin, which lands on the first, two pumpkins burst in a
 // MEGA SPLASH, and its shockwave bursts the small fruit
 function seedMegaDemo(){balls=[];parts=[];texts=[];stageFree=0;shock=null;snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
- const hy=t=>T[t][1]*SY(t);
- spawn(PUMP,JW/2,JH-hy(PUMP),0,0,0,0);settle(1);
- for(let k=0;k<8;k++){const t=[LIME,STRAW,BLUE,STRAW][k>>1],hx=T[t][1]*SX(t),side=k%2;spawn(t,side?JW-hx-1:hx+1,JH*.3,0,0,0,0);settle(.4)}
- spawn(WM,JW/2,JH-2*hy(PUMP)-hy(WM)-2,0,0,0,0);settle(1.5);unmatch(6,.5,BLUE,PLUM);
+ const hb=t=>T[t][1]*HB(t),ht=t=>T[t][1]*HT(t);
+ spawn(PUMP,JW/2,JH-hb(PUMP),0,0,0,0);settle(1);
+ for(let k=0;k<8;k++){const t=[LIME,STRAW,BLUE,STRAW][k>>1],hx=T[t][1]*HW(t),side=k%2;spawn(t,side?JW-hx-1:hx+1,JH*.3,0,0,0,0);settle(.4)}
+ spawn(WM,JW/2,JH-hb(PUMP)-ht(PUMP)-hb(WM)-2,0,0,0,0);settle(1.5);unmatch(6,.5,BLUE,PLUM);
  noMerge=false;demoStill();
  held=WM;next=randTier();wildFrom=null;biggest=PUMP;drawNext();
  say(JW/2,JH*.1,'Drop the watermelon!',26,'#fff',true);texts[texts.length-1].life=texts[texts.length-1].max=3;hud()}
@@ -678,7 +722,7 @@ function startBlend(){audio();if(!pw.blend||blend||party||shock||over||!playing|
  const [r_,g_,b_]=rgb.map(x=>x/A/255),mx=Math.max(r_,g_,b_),mn=Math.min(r_,g_,b_),dd=mx-mn;let hue=0;
  if(dd>0){hue=mx===r_?((g_-b_)/dd+6)%6:mx===g_?(b_-r_)/dd+2:(r_-g_)/dd+4;hue*=60}if(dd<.08)hue=340;
  blend={t:0,spin:0,vd:0,L:0,pts,done:false,col:`hsl(${hue|0} 92% 60%)`,lite:`hsl(${hue|0} 100% 80%)`,deep:`hsl(${hue|0} 75% 42%)`,cols:cols.length?cols:['#fff'],maxL:clamp(Math.PI*A/JW*1.3,240,JH*.72),w:0};
- if(keep){const m=Math.max(SX(keep.t),SY(keep.t)),rk=Math.min(keep.r,54/m);keep.mood='happy';keep.moodT=time+99;keep.sqT=-9;
+ if(keep){const m=BIG(keep.t),rk=Math.min(keep.r,54/m);keep.mood='happy';keep.moodT=time+99;keep.sqT=-9;
   blend.keep={b:keep,x0:keep.x,y0:keep.y,r0:keep.r,a0:keep.a,rk,ky:rk*m+20,al:0}}
  sWhirr();hud()}
 function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
@@ -697,7 +741,7 @@ function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
    b.x=clamp(CX+Math.cos(b.pa)*b.pr,b.r,JW-b.r);b.y=clamp(b.py+b.depth*b.pr*.18,-80,JH-b.r);
    if(b.depth>0&&Math.random()<dt*14){const v=B.w*b.pr*.5;parts.push({x:b.x,y:b.y,vx:-Math.sin(b.pa)*v+rnd(-40,40),vy:rnd(-320,-120),r:rnd(2,6)*(b.r0/40+.5),c:b.t<0?'#fff':T[b.t][2],life:rnd(.35,.7),max:.7})}}}
  else if(!B.done){B.done=true;balls=[];score+=B.pts;checkPowers();hud();sYay();const K=B.keep;
-  say(JW/2,K?Math.max(JH-B.maxL-50,K.ky+K.rk*Math.max(SX(K.b.t),SY(K.b.t))+40):JH-B.maxL-50,'Smoothie! +'+B.pts.toLocaleString(),34,'#fff',true);
+  say(JW/2,K?Math.max(JH-B.maxL-50,K.ky+K.rk*BIG(K.b.t)+40):JH-B.maxL-50,'Smoothie! +'+B.pts.toLocaleString(),34,'#fff',true);
   for(let k=0;k<34;k++)parts.push({x:CX+rnd(-60,60),y:JH-B.maxL+B.vd*.6,vx:rnd(-160,160),vy:rnd(-480,-180),r:rnd(3,8),c:k%3?B.lite:'#fff',life:rnd(.6,1.1),max:1.1})}
  else if(t<HOLD){B.vd=Math.min(B.L*.7,120+Math.sin(t*9)*10);shakeAmp=Math.max(shakeAmp,2)}
  else if(t<DRAIN){const k=(t-HOLD)/(DRAIN-HOLD);if(!B.gurgled){B.gurgled=1;sGurgle()}B.L=B.maxL*(1-ss(0,1,k));B.vd=Math.min(B.L*.85,120+k*80)}
@@ -707,7 +751,7 @@ function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
   if(demo)endDemo();else say(JW/2,JH*.55,K?'Your '+T[K.b.t][0].toLowerCase()+' is safe!':'Squeaky clean!',26,'#fff',true)}}
 function endDemo(){demo=false;reset();say(JW/2,JH*.5,'Demo over. Now it counts!',26,'#fff',true)}
 // the fruit the Blender keeps, in its bubble
-function drawKeep(K){const b=K.b,R=Math.max(b.r*SX(b.t),b.r*SY(b.t))+9;drawBall(b);
+function drawKeep(K){const b=K.b,R=b.r*BIG(b.t)+9;drawBall(b);
  ctx.save();ctx.globalAlpha=K.al;ctx.fillStyle='rgba(255,255,255,.14)';ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.x,b.y,R,0,7);ctx.fill();ctx.stroke();
  ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.ellipse(b.x-R*.45,b.y-R*.52,R*.2,R*.09,-.65,0,7);ctx.fill();ctx.restore()}
 function surfY(x,B){const y0=JH-B.L,u=(x-CX)/(48+B.vd*.25);return y0+B.vd*Math.exp(-u*u)+Math.sin(x*.045+B.spin*.7)*4*(1-B.vd/200)+Math.sin(x*.025-time*5)*3}
@@ -797,6 +841,9 @@ function fruit(g,t,r,mood,blink,lx,ly){
  if(t<0){const cg=g.createConicGradient?g.createConicGradient(time*2,0,0):null;
   if(cg){['#ff4d6d','#ffa23a','#ffe14a','#4fd067','#4cc9f0','#a77bff','#ff4d6d'].forEach((c,i)=>cg.addColorStop(i/6,c))}
   g.fillStyle=cg||'#ffcd45';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(0,0,r*.62,0,7);g.fill();face(g,r,'happy',blink,lx,ly,'#2b1420');return}
+ // a sprite style: the fruit's picture, its middle on the body's middle, and the face on top
+ if(sheet){const F=style.fruit[t],k=r/F.px,[x0,y0,w0,h0]=F.src;g.drawImage(sheet,x0,y0,w0,h0,-F.at[0]*k,-F.at[1]*k,w0*k,h0*k);
+  g.save();g.translate(F.face[0]*r,F.face[1]*r);face(g,F.face[2]*r*.92,mood,blink,lx,ly,INK[t],t);g.restore();return}
  const [,,c,d,sx,sy]=T[t],L=LOBE[t],hx=r*sx,hy=r*sy,nt=L?-r*Math.sqrt(L[1]**2-L[0]**2):-hy; // nt: top of the dip between two lobes
  // things behind the body: the pineapple's crown, a fan of long pointed leaves, darker ones at the back
  if(t===PINE){const by=-hy*.8;
@@ -885,7 +932,7 @@ function drawBall(b){
   const dx=aimX-b.x,dy=-80-b.y,dl=Math.hypot(dx,dy)||1,ca=Math.cos(-b.a),sa=Math.sin(-b.a),lx=dx/dl,ly=dy/dl;
   const bl=((time+b.blink)%4)<.12;
   fruit(ctx,b.t,b.r,moodOf(b),bl,lx*ca-ly*sa,lx*sa+ly*ca);
-  if(mode){ctx.strokeStyle='rgba(255,255,255,'+(.5+.4*Math.sin(time*10))+')';ctx.lineWidth=3;ctx.beginPath();if(b.lr)lobePath(ctx,b.lr,b.lk+4);else ctx.ellipse(0,0,b.r*SX(b.t)+4,b.r*SY(b.t)+4,0,0,7);ctx.stroke()}
+  if(mode){const B=SH(b.t).box;ctx.strokeStyle='rgba(255,255,255,'+(.5+.4*Math.sin(time*10))+')';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(b.r*(B[0]+B[2])/2,b.r*(B[1]+B[3])/2,b.r*(B[2]-B[0])/2+4,b.r*(B[3]-B[1])/2+4,0,0,7);ctx.stroke()}
   ctx.restore()}
 // a bump squashes a fruit a little: one quick squish and a small rebound, then it's still (not a jelly wobble)
 function squash(b){const age=time-b.sqT;return age<.45&&b.sqK>0?b.sqK*Math.cos(age*24)*Math.exp(-age*13):0}
@@ -897,7 +944,7 @@ function draw(){
  if(blend){const bk=balls.filter(b=>b.depth<0).sort((a,b)=>a.depth-b.depth);for(const b of bk)drawBall(b)}
  drawSmoothie(ctx);
  // aim guide + held fruit
- if(playing&&!over&&!blend&&!party){const r=rad(held),hx=r*SX(held),hy=r*SY(held),x=clamp(aimX,hx,JW-hx),y=-hy-18,cx=pressing&&cancelAim;
+ if(playing&&!over&&!blend&&!party){const r=rad(held),hx=r*HW(held),hy=r*HB(held),x=clamp(aimX,hx,JW-hx),y=-hy-18,cx=pressing&&cancelAim;
   if(!cx){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=3;ctx.setLineDash([2,10]);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y+hy);ctx.lineTo(x,JH);ctx.stroke();ctx.setLineDash([])}
   if(!mode){const k=cool>0?Math.max(0,1-cool/.5):1,e=k<1?k*k*(3-2*k):1;if(e>0){ctx.save();if(cx)ctx.globalAlpha=.35;ctx.translate(x,y);ctx.scale(e,e);ctx.rotate(Math.sin(time*3)*.12);fruit(ctx,held,r,'normal',false,0,1);ctx.restore()}}}
  for(const b of blend?balls.filter(b=>b.depth>=0).sort((a,b)=>a.depth-b.depth):balls)drawBall(b);
@@ -984,21 +1031,20 @@ function starRow(el,n){if(el.childElementCount===n)return;el.innerHTML=STAR.repe
 function saveBest(){let rec=readRecord();if(beats(bestStars,best,rec.stars,rec.score))rec={score:best,stars:bestStars};if(beats(stars,score,rec.stars,rec.score))rec={score,stars};
  best=rec.score;bestStars=rec.stars;store.set('fs_record',rec);store.set('fs_best',Math.max(+store.get('fs_best',0)||0,best))}
 addEventListener('storage',e=>{if(e.key!=='fs_best'&&e.key!=='fs_record')return;const r=readRecord();if(beats(r.stars,r.score,bestStars,best)){best=r.score;bestStars=r.stars;hud()}});
-function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,64,64);g.translate(32,34);fruit(g,next,26/Math.max(SX(next),SY(next)),'normal',false,0,0)}
+function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,64,64);icon(g,next,32,33,54,54,'normal')}
 function ladder(c){const w=c.clientWidth||320,h=c.clientHeight||70,r2=window.devicePixelRatio||1;c.width=w*r2;c.height=h*r2;const g=c.getContext('2d');g.scale(r2,r2);
- const hw=i=>T[i][1]*SX(i),tot=T.reduce((a,f,i)=>a+hw(i)*2,0),sc=Math.min((w-12)/tot*1.4,(h-16)/(T[MAX][1]*SY(MAX)*2.25));
- const rr=i=>Math.max(5,T[i][1]*sc),span=T.reduce((a,f,i)=>a+rr(i)*SX(i)*2*(i<MAX?.74:1),0);let x=Math.max(6,(w-span)/2);
- T.forEach((f,i)=>{const r=rr(i);g.save();g.translate(x+r*SX(i),h-r*SY(i)-4);g.globalAlpha=over&&i>biggest?.35:1;fruit(g,i,r,'happy',false,0,0);g.restore();x+=r*SX(i)*2*.74})}
-// fruit whose leaves or crown reach well above them get a little less room in the icons, and sit a little lower
-const CROWN=t=>t===APPLE||t===PINE||t===PUMP||t===DRAGON;
+ const hw=i=>T[i][1]*HW(i),tot=T.reduce((a,f,i)=>a+hw(i)*2,0),sc=Math.min((w-12)/tot*1.4,(h-16)/(T[MAX][1]*(SH(MAX).vis[3]-SH(MAX).vis[1])*1.12));
+ const rr=i=>Math.max(5,T[i][1]*sc),span=T.reduce((a,f,i)=>a+rr(i)*HW(i)*2*(i<MAX?.74:1),0);let x=Math.max(6,(w-span)/2);
+ T.forEach((f,i)=>{const r=rr(i);g.save();g.translate(x+r*HW(i),h-r*HB(i)-4);g.globalAlpha=over&&i>biggest?.35:1;fruit(g,i,r,'happy',false,0,0);g.restore();x+=r*HW(i)*2*.74})}
 // the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
 function drawLegend(){legDirty=false;const c=$('legC'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;const r2=Math.min(3,window.devicePixelRatio||1);c.width=w*r2;c.height=h*r2;
  const g=c.getContext('2d');g.scale(r2,r2);const n=T.length,rel=i=>.52+.48*i/(n-1),gap=4,k=Math.min((h-gap*n)/T.reduce((a,f,i)=>a+rel(i),0),w-6);let y=gap/2;
- for(let i=0;i<n;i++){const d=rel(i)*k,R=d/2/Math.max(SX(i),SY(i))*(CROWN(i)?.82:.95);
+ for(let i=0;i<n;i++){const d=rel(i)*k;
   if(i){g.fillStyle='rgba(29,43,79,.28)';g.beginPath();g.moveTo(w/2-3,y-gap/2-1.2);g.lineTo(w/2,y-gap/2+1.2);g.lineTo(w/2+3,y-gap/2-1.2);g.fill()}
-  g.save();g.globalAlpha=i<=Math.max(2,seen)?1:.32;g.translate(w/2,y+d/2+(CROWN(i)?d*.08:0));fruit(g,i,R,'happy',false,0,0);g.restore();y+=d+gap}}
+  g.save();g.globalAlpha=i<=Math.max(2,seen)?1:.32;icon(g,i,w/2,y+d/2,d*1.06,d*1.06);g.restore();y+=d+gap}}
 let gIcons=null;
-function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.translate(48,52);fruit(g,t,34/Math.max(SX(t),SY(t))*(CROWN(t)?.86:1),'happy',false,0,0);return c.toDataURL()}
+function artChanged(){gIcons=null;legDirty=true;if(typeof next==='number'){drawNext();ladder($('lad1'))}}
+function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');icon(g,t,48,48,86,86);return c.toDataURL()}
 // a list that scrolls fades out at the bottom while there is more below
 function listFade(gl){gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',gl.scrollTop+gl.clientHeight<gl.scrollHeight-4);gl.onscroll()}
 function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
@@ -1268,7 +1314,8 @@ clipUI();
 if(window.__FS_TEST__)window.__fs={
  get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
- balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
+ balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
+ get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE}},
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
  setScore:v=>{score=v;checkPowers();hud()},setStars:n=>{stars=n;hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,
@@ -1279,6 +1326,8 @@ if(window.__FS_TEST__)window.__fs={
  toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),seedMega:()=>seedMegaDemo(),seedParty:()=>seedPartyDemo(),
  get keep(){const K=blend&&blend.keep;return K?{t:K.b.t,x:K.b.x,y:K.b.y,r:K.b.r,R:K.b.R}:null},
  get texts(){return texts.map(t=>({txt:t.txt,wait:t.wait||0,on:!(t.wait>0),y:t.y,life:t.life,stage:!!t.stage}))},get demo(){return demo}};
+// ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
+useStyle(new URLSearchParams(location.search).get('style')||store.get('fs_style','')||'cartoon');
 reset();layout();requestAnimationFrame(frame);
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);
