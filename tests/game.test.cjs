@@ -1214,7 +1214,7 @@ describe('fruit', () => {
   });
 
   test('ovals tip over and come to rest on their long side', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Kiwi'), 120, 470, 0.6); f.spawn(f.tier('Strawberry'), 300, 520, 0.03); });
     await g.page.waitForTimeout(6500); // the little strawberry starts balanced on its tip: it takes a while to topple and stop rocking
     const [kiwi, straw] = await g.page.evaluate(() => window.__fs.balls());
@@ -1224,7 +1224,7 @@ describe('fruit', () => {
   });
 
   test('what you see is what collides: ovals rest exactly on the floor and against each other', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.WM, 130, 400, 0.3); f.spawn(f.tier('Kiwi'), 118, 250, 0.2); }); // the kiwi lands on the melon and slides down its shoulder
     await g.page.waitForTimeout(4000);
     const [melon, kiwi] = await g.page.evaluate(() => window.__fs.balls());
@@ -1238,29 +1238,28 @@ describe('fruit', () => {
   });
 
   test('apples and plums are two overlapping circles: they settle level, sitting on both lobes', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 120, 380, 0.5); f.spawn(f.tier('Plum'), 270, 420, -0.6); });
     await g.page.waitForTimeout(3500);
     for (const b of await g.page.evaluate(() => window.__fs.balls())) {
-      assert.ok(b.lr > 0 && b.lk > 0, 'made of two lobes');
+      assert.equal(b.parts.length, 2, 'made of two lobes');
       assert.ok(flatness(b.a) < 0.02, `lies level: angle ${b.a.toFixed(3)}`);
-      for (const sd of [-1, 1]) assert.ok(Math.abs(b.y + sd * b.lr * Math.sin(b.a) + b.lk - 560) < 0.5, 'each lobe rests on the floor');
+      for (const p of b.parts) assert.ok(Math.abs(p.y + p.hy - 560) < 0.5, 'each lobe rests on the floor');
     }
     await g.close();
   });
 
   test('a small fruit settles into the dip between an apple\'s lobes, touching both', async () => {
-    const g = await openGame();
+    const g = await openGame({ style: 'classic' });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); const a = f.tier('Apple'); f.spawn(a, 190, 560 - f.T[a][1] * f.T[a][5], 0); });
     await g.page.waitForTimeout(800);
     await g.page.evaluate(() => window.__fs.spawn(0, 194, 380, 0));
     await g.page.waitForTimeout(3000);
     const [apple, berry] = await g.page.evaluate(() => window.__fs.balls());
     assert.ok(Math.abs(berry.x - apple.x) < 1.5, `the blueberry rolled into the middle (${(berry.x - apple.x).toFixed(2)} off)`);
-    for (const sd of [-1, 1]) {
-      const lx = apple.x + sd * apple.lr * Math.cos(apple.a), ly = apple.y + sd * apple.lr * Math.sin(apple.a);
-      const gap = Math.hypot(berry.x - lx, berry.y - ly) - apple.lk - berry.r;
-      assert.ok(gap < 1 && gap > -2, `touches the ${sd < 0 ? 'left' : 'right'} lobe (gap ${gap.toFixed(2)})`);
+    for (const p of apple.parts) {
+      const gap = Math.hypot(berry.x - p.x, berry.y - p.y) - p.hx - berry.r;
+      assert.ok(gap < 1 && gap > -2, `touches the ${p.x < apple.x ? 'left' : 'right'} lobe (gap ${gap.toFixed(2)})`);
     }
     assert.ok(berry.y - (apple.top - berry.r) > 1, 'it sits down in the dip, lower than it would on a smooth round top');
     await g.close();
@@ -1281,7 +1280,7 @@ describe('fruit', () => {
 
   test('two apples merge into an orange', async () => {
     const g = await openGame();
-    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const a = f.tier('Apple'); f.spawn(a, 135, 500, 0); f.spawn(a, 245, 500, 0); });
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const a = f.tier('Apple'); f.spawn(a, 150, 500, 0); f.spawn(a, 230, 500, 0); });
     await g.page.waitForTimeout(800);
     const T = await g.page.evaluate(() => window.__fs.T);
     assert.deepEqual((await g.state()).tiers.map(t => T[t][0]), ['Orange']);
@@ -1326,12 +1325,149 @@ describe('fruit', () => {
 
   test('merging big fruit gives the screen a gentle nudge, not a hard shake', async () => {
     const g = await openGame();
-    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const c = f.tier('Coconut'); f.spawn(c, 115, 480, 0); f.spawn(c, 265, 480, 0); });
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); const c = f.tier('Coconut'); f.spawn(c, 125, 480, 0); f.spawn(c, 255, 480, 0); });
     const fr = await perFrame(g, 900, f => ({ shake: f.s.shake, n: f.s.n }));
     assert.equal(fr[fr.length - 1].n, 1, 'the coconuts merged');
     const peak = Math.max(...fr.map(x => x.shake));
     // was 11px of jitter for a coconut merge
     assert.ok(peak > 2 && peak <= 6, `the screen shook ${peak.toFixed(1)}px`);
+    await g.close();
+  });
+
+  // The cartoon style's fruit are pictures; their collision circles are fitted to each picture by tools/fit-sprites.py.
+  // Read each picture's see-through-ness back from the page and check the circles against what is actually painted.
+  async function paintedVsOutline(g, id) {
+    return g.page.evaluate(async id => {
+      const st = window.__fs.STYLES[id], t = st.pixel ? 10 : 6, im = new Image(); im.src = st.img; await im.decode();
+      return st.fruit.map((F, i) => {
+        const [sx, sy, w, h] = F.src, c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d'); x.drawImage(im, sx, sy, w, h, 0, 0, w, h);
+        const A = x.getImageData(0, 0, w, h).data, painted = (px, py) => px >= 0 && py >= 0 && px < w && py < h && A[(py * w + px) * 4 + 3] > 128;
+        const [cx, cy] = F.at, r = F.px, inside = (px, py) => window.__fs.GEO[i].parts.some(([u, v, k]) => (px - cx - u * r) ** 2 + (py - cy - v * r) ** 2 <= (k * r) ** 2);
+        let n = 0, on = 0;
+        for (let py = 0; py < h; py += 2) for (let px = 0; px < w; px += 2) if (inside(px, py)) { n++; if (painted(px, py)) on++; }
+        // from the middle straight out, along the lower half (where nothing leafy grows): where the paint ends vs where the outline ends
+        let past = 0, gap = 0;
+        for (let a = 20; a <= 160; a += 10) {
+          const ux = Math.cos(a * Math.PI / 180), uy = Math.sin(a * Math.PI / 180), end = f => { let s = 0; while (s < 3 * r && f(Math.round(cx + ux * s), Math.round(cy + uy * s))) s++; return s; };
+          // solid paint: wisps and tufts under 12 pixels thick (a coconut's hairs, in pictures ~330 pixels across) are
+          // drawn, not part of the fruit's edge; pixel art draws its hairs in whole blocks, so there a block thicker
+          const solid = (px, py) => painted(px, py) && painted(px - t, py) && painted(px + t, py) && painted(px, py - t) && painted(px, py + t);
+          const e = (end(solid) + t - end(inside)) / r;
+          past = Math.max(past, e); gap = Math.max(gap, -e);
+        }
+        return { painted: on / n, past, gap };
+      });
+    }, id);
+  }
+
+  test('in every style, fruit collide where they are painted: the outline is all fruit and follows its edge', async () => {
+    const g = await openGame({ start: false });
+    const T = await g.page.evaluate(() => window.__fs.T);
+    const ids = await g.page.evaluate(() => Object.keys(window.__fs.STYLES).filter(k => window.__fs.STYLES[k].img));
+    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel', 'gems']);
+    for (const id of ids) { const pixelArt = await g.page.evaluate(id => !!window.__fs.STYLES[id].pixel, id); (await paintedVsOutline(g, id)).forEach((x, i) => {
+      // one shape for every style sits a little outside the slimmest picture, so a sliver of it can be empty (at most
+      // the dip at an apple's top or bottom: about 4%)
+      assert.ok(x.painted > 0.95, `${id} ${T[i][0]}: ${(100 * (1 - x.painted)).toFixed(1)}% of what collides is see-through`);
+      // Every style collides with the same shapes, so each picture only sits close to its fruit's shape. From the middle
+      // down and round the sides, a picture never reaches more than 6% of the fruit's size past it (no sinking into a
+      // neighbour); pixel art's edge is a staircase of blocks, about 5% of a fruit each, so there one block more.
+      // (Not the dragon fruit's: its spikes stick out all round, and like stems and leaves they are only drawn.)
+      if (T[i][0] !== 'Dragon fruit') assert.ok(x.past < (pixelArt ? 0.09 : 0.06), `${id} ${T[i][0]}: the picture reaches ${(100 * x.past).toFixed(1)}% of its size past its shape`);
+      // Where styles differ the shape leans outward, so the gaps can be bigger, but only under a dimple (the dip at the
+      // bottom of an apple or a plum, filled for the styles that are round there), never more than a tenth or so
+      if (T[i][0] !== 'Dragon fruit') assert.ok(x.gap < 0.11, `${id} ${T[i][0]}: a gap of ${(100 * x.gap).toFixed(1)}% of its size between its picture and its shape`);
+    }); }
+    await g.close();
+  });
+
+  test('the game opens in the cartoon style; ?style=classic draws the fruit in code; a missing picture falls back to that', async () => {
+    let g = await openGame({ start: false });
+    await g.page.waitForFunction(() => window.__fs.style.loaded);
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'cartoon');
+    await g.close();
+    g = await openGame({ start: false, style: 'classic' });
+    assert.deepEqual(await g.page.evaluate(() => [window.__fs.style.id, window.__fs.style.img]), ['classic', null]);
+    await g.close();
+    g = await openGame({ start: false });
+    await g.context.route('**/styles/*.webp', r => r.fulfill({ status: 404 }));
+    await g.reload();
+    await g.page.waitForFunction(() => window.__fs.style.id === 'classic');
+    await g.page.tap('#play');
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.tier('Apple'), 190, 300, 0); });
+    await g.page.waitForTimeout(1500);
+    assert.equal((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length, 2, 'classic apples, two lobes');
+    await g.close();
+  });
+
+  test('the store offers each picture style, not Classic; with only one style there is no Fruit section', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStore');
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.querySelector('b').textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['gems', 'Gems']]);
+    assert.equal(await g.page.isVisible('#fHead'), true);
+    await g.page.tap('#shopClose');
+    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'gems']) S[k].hidden = true; });
+    await g.page.tap('#oStore');
+    assert.equal(await g.page.isVisible('#fHead'), false);
+    assert.equal(await g.page.isVisible('#fList'), false);
+    assert.equal(await g.page.isVisible('.sk[data-kind=jar]'), true, 'jars and scenes are still there');
+    await g.page.evaluate(() => localStorage.setItem('fs_style', '"classic"'));
+    await g.reload();
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'cartoon');
+    await g.close();
+  });
+
+  test('the store\'s Fruit section switches the look mid-game without moving a single fruit, and the choice is kept', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear();
+      [5, 3, 4, 6, 1, 2, 3, 1, 0, 7, 0, 2, 4, 1, 8, 5].forEach((t, i) => f.spawn(t, 50 + (i * 83) % 290, -80 - i * 90, (i % 4) * .7)); });
+    await g.page.waitForTimeout(7000);
+    const before = await g.page.evaluate(() => window.__fs.balls());
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStore');
+    assert.equal(await g.page.isVisible('#store'), true);
+    assert.deepEqual(await g.page.$$eval('.sty[aria-checked=true]', b => b.map(x => [x.dataset.id, x.querySelector('em').textContent])), [['cartoon', 'Using']]);
+    await g.page.tap('.sty[data-id=pixel]');
+    assert.deepEqual(await g.page.$$eval('.sty[aria-checked=true]', b => b.map(x => x.dataset.id)), ['pixel']);
+    await g.page.keyboard.press('Escape');
+    assert.equal(await g.page.isVisible('#pause'), true, 'Escape goes back to the menu');
+    await g.page.tap('#resume');
+    await g.page.waitForTimeout(1500);
+    // every style collides with the same shapes, so the pile doesn't shift (a settled pile still creeps a hair on its own)
+    const after = await g.page.evaluate(() => window.__fs.balls());
+    const moved = Math.max(...before.map((b, i) => Math.hypot(b.x - after[i].x, b.y - after[i].y)));
+    assert.ok(moved < 2, `a fruit moved ${moved.toFixed(2)} units when the style changed`);
+    assert.deepEqual(after.map(b => b.parts.length), before.map(b => b.parts.length), 'same shapes');
+    await g.reload();
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'pixel', 'still pixel next time');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('the store\'s Fruit section is drawn before it opens, so its pictures never flash in', async () => {
+    const g = await openGame();  // a fresh browser: nothing cached
+    // every style's picture is fetched as the game starts, and its row drawn from it, all while the page is hidden
+    await g.page.waitForFunction(() => Object.values(window.__fs.STYLES).every(s => !s.img || s.ready), null, { timeout: 10000 });
+    await g.page.waitForTimeout(100);
+    const drawn = () => g.page.$$eval('.sty canvas', cs => cs.map(c => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      return n / (c.width * c.height);
+    }));
+    assert.equal(await g.page.isVisible('#store'), false);
+    const before = await drawn();
+    assert.equal(before.length, 4, 'a row for each style, made ahead');
+    for (const f of before) assert.ok(f > .3, `a row's picture is drawn before the page opens (${(f * 100).toFixed(0)}% painted)`);
+    // opening the page shows those same rows: nothing is made or drawn again
+    await g.page.evaluate(() => { for (const c of document.querySelectorAll('.sty canvas')) c.dataset.was = '1'; });
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStore');
+    assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'the same rows, not new ones');
+    await g.page.tap('.sty[data-id=gems]');
+    assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'picking a style keeps them too');
+    assert.deepEqual(g.errors, []);
     await g.close();
   });
 
@@ -1755,7 +1891,7 @@ describe('menus', () => {
 
   test('the start card opens the guide, power-ups and store, and each comes back to it', async () => {
     const g = await openGame({ start: false });
-    for (const [tile, page, close] of [['#sGuide', '#guide', '#gClose'], ['#sPow', '#powers', '#pClose'], ['#sStore', '#store', '#sClose']]) {
+    for (const [tile, page, close] of [['#sGuide', '#guide', '#gClose'], ['#sPow', '#powers', '#pClose'], ['#sStore', '#store', '#shopClose']]) {
       await g.page.tap(tile);
       assert.equal(await g.page.isVisible(page), true, page + ' opens');
       assert.equal(await g.page.isVisible('#start'), false);
@@ -1789,7 +1925,7 @@ describe('store', () => {
     await g.page.tap('#oStore');
     assert.equal(await g.page.isVisible('#store'), true);
     assert.equal((await g.state()).paused, true, 'the game waits while you shop');
-    const tiles = await g.page.$$eval('#sList .sk', bs => bs.map(b => [b.dataset.kind, b.querySelector('em').textContent, b.getAttribute('aria-pressed')]));
+    const tiles = await g.page.$$eval('#skList .sk', bs => bs.map(b => [b.dataset.kind, b.querySelector('em').textContent, b.getAttribute('aria-pressed')]));
     assert.equal(tiles.filter(t => t[0] === 'jar').length, 6);
     assert.equal(tiles.filter(t => t[0] === 'scene').length, 6);
     assert.deepEqual(tiles.filter(t => t[2] === 'true').map(t => t[1]), ['Using', 'Using'], 'one in use in each section');
@@ -1802,7 +1938,7 @@ describe('store', () => {
     assert.deepEqual([s.jar, s.scene], ['gold', 'night']);
     const sky = () => g.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim());
     assert.equal(await sky(), '#0a1838', 'the sky turns to night');
-    await g.page.tap('#sClose');
+    await g.page.tap('#shopClose');
     assert.equal(await g.page.isVisible('#pause'), true, 'back to the menu');
     await g.page.tap('#resume');
     await g.page.waitForTimeout(100);

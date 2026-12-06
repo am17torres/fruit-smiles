@@ -132,7 +132,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .rsq[hidden]{display:none}
 .opt.warn{background:var(--coral);color:#fff;box-shadow:0 4px 0 #c81e45}.opt.warn:active{box-shadow:0 1px 0 #c81e45}
 /* the store: one section a kind of look, each look a tile with a picture of it */
-.stc{width:min(400px,100%)}#sList{padding:8px 10px 0;margin-left:-10px;margin-right:-10px}
+.stc{width:min(400px,100%)}#shopList{padding:8px 10px 0;margin-left:-10px;margin-right:-10px}
 .sh{margin:10px 4px 6px;font-size:15px;font-weight:700;color:#5d6b8c;letter-spacing:.04em;text-transform:uppercase}.sh:first-child{margin-top:0}
 .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
 .sk{position:relative;border:0;background:#f1f8fb;color:var(--ink);border-radius:16px;padding:6px 6px 8px;display:grid;gap:5px;box-shadow:0 0 0 2px #dcebf2;font-size:14px;font-weight:600;line-height:1.1}
@@ -144,6 +144,11 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .sk[aria-pressed=true]::after{content:"";position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:12px;border:2px solid #fff;background:var(--coral) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
 @media (max-height:700px){.pgt{height:66px;grid-template-rows:28px auto}.pgt svg,.pgt img{width:26px;height:26px}.sw{height:56px}.card>.tiles{margin-top:10px}}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sty{width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;border:3px solid transparent;background:#f3fafc;border-radius:16px;padding:8px 12px;margin:3px 0;font:inherit;font-weight:600;font-size:18px;color:var(--ink);text-align:left}
+.sty canvas{grid-column:1/3;width:100%;height:auto;aspect-ratio:5/1}
+.sty[aria-checked=true]{border-color:#4fd067;background:#eafbe9}
+.sty em{font-style:normal;font-size:12px;font-weight:700;color:#2f9e44;letter-spacing:.03em}
+.sty[aria-checked=true]{border-color:var(--coral);background:#fff}.sty[aria-checked=true] em{color:var(--coral)}
 .opt{border:0;background:#e9f6fb;color:var(--ink);font-size:18px;font-weight:600;height:52px;border-radius:16px;box-shadow:0 4px 0 #c9e3ee}
 .opt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
@@ -315,9 +320,9 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 <div class="ov" id="store" hidden>
   <div class="card gcard stc">
     <h1>Store</h1>
-    <p>Dress up your jar and pick a place to play. Everything is free for now: tap one to use it.</p>
-    <div class="glist" id="sList"></div>
-    <button class="go" id="sClose">Done</button>
+    <p>Pick how your fruit look, dress up the jar and choose a place to play. Everything is free for now: tap one to use it.</p>
+    <div class="glist" id="shopList"><h2 class="sh" id="fHead">Fruit</h2><div id="fList" role="radiogroup" aria-labelledby="fHead"></div><div id="skList"></div></div>
+    <button class="go" id="shopClose">Done</button>
   </div>
 </div>
 
@@ -373,12 +378,125 @@ T.forEach((f,i)=>{const L=LOBE[i];if(L){f[4]=L[0]+L[1];f[5]=L[1]}});
 const [BLUE,STRAW,LIME,PLUM,KIWI,APPLE,ORANGE,DRAGON,COCO,PINE,WM,PUMP]=T.map((f,i)=>i);
 const MAX=PUMP, JW=380, JH=560, HEAD=130, G=1500;
 const SX=t=>t<0?1:T[t][4], SY=t=>t<0?1:T[t][5];
+// ---------- fruit styles ----------
+// A style is how the fruit look, and so also their shape: what you see is what collides. 'classic' is drawn in code.
+// A sprite style is one picture of all the fruit (an atlas) and, for each fruit: where its sprite is in the picture
+// (src), the middle of its body in the sprite (at), its size unit in pixels (px: the radius of a circle with the
+// same area as its body, so every style's fruit fill the jar alike), the circles its body is made of (parts: x, y,
+// radius, in size units from the middle), where its face goes and how big (face), its body's bounds (box), the
+// bounds of everything drawn, stems and leaves too (vis), and how its mass spreads (rho2, for turning).
+// Stems, leaves and crowns are only drawn: they never collide. tools/fit-sprites.py makes all this from a sprite sheet.
+// geometry
+// Every fruit style collides with these shapes, so switching styles never moves a fruit. Made by tools/fit-sprites.py
+// from all the styles' pictures together; each style's pictures are moved and sized to sit on them. Per fruit: the circles
+// its body is made of (x, y, radius, in size units from its middle), its body's bounds, and how its mass spreads (rho2).
+const GEO=[
+ {"parts":[[0.048,0.019,0.955],[0.295,-0.818,0.195],[-0.049,0.019,0.96],[-0.00296,-0.844,0.202]],"box":[-0.998,-1.04,1.0,0.96],"rho2":0.501},
+ {"parts":[[-0.00124,-0.114,0.943],[-0.00124,0.644,0.526],[-0.00124,0.279,0.77]],"box":[-0.935,-1.04,0.94,1.17],"rho2":0.511},
+ {"parts":[[0.102,0.000921,0.92],[-0.168,-0.00403,0.867],[-0.905,0.000921,0.262],[0.909,0.000921,0.262]],"box":[-1.16,-0.915,1.17,0.919],"rho2":0.511},
+ {"parts":[[-0.0836,0.0224,0.933],[0.0822,0.00246,0.932],[0.207,-0.163,0.765],[-0.208,-0.163,0.763],[0.248,0.251,0.673]],"box":[-0.998,-0.915,1.0,0.94],"rho2":0.501},
+ {"parts":[[-0.0377,-0.0067,0.899],[0.256,0.00322,0.841],[-0.264,0.00322,0.832]],"box":[-1.08,-0.894,1.09,0.877],"rho2":0.511},
+ {"parts":[[-0.2,-0.0229,0.802],[0.277,-0.161,0.754],[-0.503,-0.377,0.475],[-0.2,0.296,0.653],[0.134,0.193,0.783]],"box":[-0.998,-0.915,1.02,0.96],"rho2":0.507},
+ {"parts":[[0.0177,0.00699,0.987],[-0.0631,-0.0243,0.954]],"box":[-0.998,-0.977,1.0,0.981],"rho2":0.5},
+ {"parts":[[-0.00978,0.108,0.925],[0.0098,-0.924,0.338],[0.0196,0.267,0.832],[5.4e-06,-0.384,0.657],[0.031,-1.18,0.182]],"box":[-0.915,-1.35,0.898,1.09],"rho2":0.529},
+ {"parts":[[0.00123,0.0349,0.976],[-0.00371,-0.0557,0.956]],"box":[-0.956,-0.998,0.96,1.0],"rho2":0.5},
+ {"parts":[[0.00482,-0.0109,0.905],[0.0147,-0.194,0.864],[-0.267,-0.389,0.586],[-0.0874,0.259,0.784],[0.0871,0.238,0.807]],"box":[-0.894,-1.04,0.898,1.04],"rho2":0.507},
+ {"parts":[[0.00144,0.0409,0.975],[0.00642,-0.0819,0.947]],"box":[-0.956,-1.02,0.96,1.0],"rho2":0.501},
+ {"parts":[[0.0162,0.0794,0.78],[-0.447,-0.0342,0.69],[0.387,0.0629,0.735],[0.581,-0.303,0.469],[-0.405,0.0893,0.684],[-0.519,-0.28,0.547],[0.433,-0.62,0.222]],"box":[-1.12,-0.831,1.11,0.856],"rho2":0.533}];
+// end geometry
+const STYLES={
+ // drawn in code: not offered in the menu, but kept for when a style's picture can't be loaded (and as ?style=classic)
+ classic:{name:'Classic',hidden:true},
+ // style:cartoon
+ cartoon:{name:'Cartoon',img:'styles/cartoon.webp',fruit:[
+  {"src":[4,4,331,344],"at":[166.4,178.1],"px":165.35,"face":[-0.00265,0.0116,0.986],"vis":[-1.01,-1.08,0.995,1.0]},
+  {"src":[339,4,307,390],"at":[153.5,202.8],"px":161.1,"face":[0.00309,-0.0363,0.915],"vis":[-0.953,-1.26,0.953,1.16]},
+  {"src":[650,4,395,298],"at":[200.3,148.9],"px":163.71,"face":[-0.00202,0.000613,0.909],"vis":[-1.22,-0.91,1.19,0.911]},
+  {"src":[1049,4,314,381],"at":[156.4,235.5],"px":156.07,"face":[-0.00274,0.00335,0.865],"vis":[-1.0,-1.51,1.01,0.932]},
+  {"src":[4,398,372,307],"at":[187.4,153.2],"px":165.86,"face":[-0.00252,0.00511,0.886],"vis":[-1.13,-0.923,1.11,0.928]},
+  {"src":[380,398,346,393],"at":[172.2,232.1],"px":169.28,"face":[-0.00103,0.0647,0.809],"vis":[-1.02,-1.37,1.03,0.951]},
+  {"src":[730,398,340,393],"at":[170.4,223.8],"px":169.22,"face":[-0.00237,0.0782,0.916],"vis":[-1.01,-1.32,1.0,1.0]},
+  {"src":[1074,398,334,457],"at":[165.4,273.5],"px":168.49,"face":[-0.00238,0.0744,0.866],"vis":[-0.982,-1.62,1.0,1.09]},
+  {"src":[4,859,376,380],"at":[187.3,190.9],"px":182.97,"face":[-0.00148,0.000411,0.976],"vis":[-1.02,-1.04,1.03,1.03]},
+  {"src":[384,859,280,501],"at":[138.4,340.0],"px":154.03,"face":[-0.00264,0.0127,0.902],"vis":[-0.899,-2.21,0.919,1.05]},
+  {"src":[668,859,367,438],"at":[181.6,246.5],"px":187.69,"face":[0.00204,0.0025,0.97],"vis":[-0.968,-1.31,0.988,1.02]},
+  {"src":[1039,859,401,402],"at":[201.0,247.1],"px":177.11,"face":[0.000272,0.0558,0.766],"vis":[-1.13,-1.4,1.13,0.874]}]},
+ // end style:cartoon
+ // style:photo
+ photo:{name:'Photo',img:'styles/photo.webp',fruit:[
+  {"src":[4,4,333,330],"at":[165.2,168.7],"px":164.99,"face":[-0.00104,0.0142,0.963],"vis":[-1.0,-1.02,1.02,0.978]},
+  {"src":[341,4,302,397],"at":[151.4,213.8],"px":156.36,"face":[-0.00256,-0.0624,0.916],"vis":[-0.968,-1.37,0.963,1.17]},
+  {"src":[647,4,403,300],"at":[202.1,149.9],"px":166.0,"face":[-0.000639,0.000756,0.904],"vis":[-1.22,-0.903,1.21,0.904]},
+  {"src":[1054,4,365,389],"at":[208.1,243.5],"px":154.94,"face":[-0.000679,-0.029,0.88],"vis":[-1.34,-1.57,1.01,0.939]},
+  {"src":[4,405,375,298],"at":[187.9,149.1],"px":167.85,"face":[0.000644,-0.00653,0.867],"vis":[-1.12,-0.888,1.11,0.887]},
+  {"src":[383,405,344,406],"at":[171.3,236.3],"px":170.02,"face":[-0.00158,0.0688,0.9],"vis":[-1.01,-1.39,1.02,0.998]},
+  {"src":[731,405,392,392],"at":[171.9,220.3],"px":171.59,"face":[0.000489,0.00978,0.977],"vis":[-1.0,-1.28,1.28,1.0]},
+  {"src":[1127,405,324,463],"at":[163.6,265.1],"px":171.91,"face":[0.00233,0.127,0.85],"vis":[-0.952,-1.54,0.933,1.15]},
+  {"src":[4,872,381,392],"at":[188.8,194.0],"px":183.79,"face":[0.000816,-0.00547,0.971],"vis":[-1.03,-1.06,1.05,1.08]},
+  {"src":[389,872,278,505],"at":[140.8,351.1],"px":147.01,"face":[0.0016,0.102,0.891],"vis":[-0.958,-2.39,0.934,1.05]},
+  {"src":[671,872,367,439],"at":[182.6,248.7],"px":188.38,"face":[0.00189,-0.0035,0.974],"vis":[-0.97,-1.32,0.979,1.01]},
+  {"src":[1042,872,402,400],"at":[201.5,249.6],"px":178.08,"face":[-0.00278,0.081,0.753],"vis":[-1.13,-1.4,1.13,0.845]}]},
+ // end style:photo
+ // style:pixel
+ pixel:{name:'Pixel',img:'styles/pixel.webp',pixel:true,fruit:[
+  {"src":[4,4,311,311],"at":[155.8,163.6],"px":152.79,"face":[0.00161,0.0286,0.932],"vis":[-1.02,-1.07,1.02,0.965]},
+  {"src":[319,4,300,397],"at":[149.4,213.4],"px":152.69,"face":[-0.00239,-0.0746,0.897],"vis":[-0.978,-1.4,0.987,1.2]},
+  {"src":[623,4,382,297],"at":[193.0,146.3],"px":157.24,"face":[0.000228,0.0107,0.917],"vis":[-1.23,-0.931,1.2,0.958]},
+  {"src":[1009,4,347,371],"at":[196.8,233.3],"px":148.02,"face":[0.00156,0.00498,0.919],"vis":[-1.33,-1.58,1.01,0.931]},
+  {"src":[4,405,365,291],"at":[185.3,148.0],"px":163.75,"face":[-0.00203,-0.0121,0.885],"vis":[-1.13,-0.904,1.1,0.873]},
+  {"src":[373,405,324,374],"at":[160.3,221.2],"px":160.46,"face":[-0.00202,0.0238,0.866],"vis":[-0.999,-1.38,1.02,0.952]},
+  {"src":[701,405,373,374],"at":[168.6,213.0],"px":160.43,"face":[0.00263,0.0496,0.92],"vis":[-1.05,-1.33,1.27,1.0]},
+  {"src":[1078,405,322,459],"at":[159.0,268.8],"px":172.24,"face":[0.000113,0.0885,0.859],"vis":[-0.923,-1.56,0.946,1.1]},
+  {"src":[4,868,383,391],"at":[192.9,191.4],"px":182.56,"face":[0.000771,0.02,0.964],"vis":[-1.06,-1.05,1.04,1.09]},
+  {"src":[391,868,273,509],"at":[136.1,354.4],"px":149.57,"face":[-0.000368,0.0241,0.916],"vis":[-0.91,-2.37,0.916,1.03]},
+  {"src":[668,868,359,434],"at":[178.7,248.2],"px":184.9,"face":[0.00175,-0.0282,0.968],"vis":[-0.966,-1.34,0.975,1.0]},
+  {"src":[1031,868,398,399],"at":[199.2,249.8],"px":175.18,"face":[-0.00128,0.0697,0.758],"vis":[-1.14,-1.43,1.13,0.852]}]},
+ // end style:pixel
+ // style:gems
+ gems:{name:'Gems',img:'styles/gems.webp',fruit:[
+  {"src":[4,4,332,348],"at":[166.4,181.5],"px":166.0,"face":[-0.00241,0.0151,0.983],"vis":[-1.0,-1.09,0.998,1.0]},
+  {"src":[340,4,306,398],"at":[153.2,212.0],"px":160.07,"face":[-0.00116,-0.0311,0.921],"vis":[-0.957,-1.32,0.955,1.16]},
+  {"src":[650,4,387,298],"at":[192.6,148.6],"px":163.97,"face":[0.00259,0.00272,0.907],"vis":[-1.17,-0.906,1.19,0.911]},
+  {"src":[1041,4,314,380],"at":[156.9,234.6],"px":156.19,"face":[0.000594,-0.0103,0.877],"vis":[-1.0,-1.5,1.01,0.931]},
+  {"src":[4,406,374,308],"at":[191.3,153.2],"px":165.78,"face":[-0.00198,-0.00102,0.887],"vis":[-1.15,-0.924,1.1,0.934]},
+  {"src":[382,406,346,393],"at":[171.8,230.3],"px":169.47,"face":[0.00118,0.0748,0.808],"vis":[-1.01,-1.36,1.03,0.96]},
+  {"src":[732,406,340,394],"at":[169.7,223.7],"px":169.42,"face":[0.00187,-0.0575,0.836],"vis":[-1.0,-1.32,1.01,1.01]},
+  {"src":[1076,406,335,456],"at":[166.7,276.3],"px":166.39,"face":[0.00154,0.0583,0.882],"vis":[-1.0,-1.66,1.01,1.08]},
+  {"src":[4,866,382,379],"at":[186.2,190.0],"px":182.78,"face":[-0.000859,-0.00547,0.974],"vis":[-1.02,-1.04,1.07,1.03]},
+  {"src":[390,866,280,503],"at":[138.6,340.8],"px":154.13,"face":[0.00277,-0.057,0.895],"vis":[-0.899,-2.21,0.918,1.05]},
+  {"src":[674,866,366,438],"at":[181.2,246.2],"px":187.83,"face":[-0.00115,0.00426,0.967],"vis":[-0.965,-1.31,0.984,1.02]},
+  {"src":[1044,866,401,401],"at":[199.5,246.1],"px":178.42,"face":[0.0028,0.0555,0.761],"vis":[-1.12,-1.38,1.13,0.868]}]},
+ // end style:gems
+};
+const WILD={parts:[[0,0,1,1]],box:[-1,-1,1,1],vis:[-1,-1,1,1],face:[0,0,1],M:1,rho2:.5,e:1};
+// the classic fruit: one oval, or two round lobes side by side
+function classicShape(t){const L=LOBE[t],crown=t===APPLE||t===PINE||t===PUMP||t===DRAGON;let H;
+ if(L){const[a,k]=L;H={parts:[[-a,0,k,k],[a,0,k,k]],box:[-a-k,-k,a+k,k],face:[0,0,k],M:(a+k)*k,rho2:((a+k)**2+k*k)/4}}
+ else{const sx=T[t][4],sy=T[t][5];H={parts:[[0,0,sx,sy]],box:[-sx,-sy,sx,sy],face:[0,t===STRAW?-sy*.08:0,Math.min(sx,sy)],M:sx*sy,rho2:(sx*sx+sy*sy)/4,orient:sx!==sy,wide:sx>sy}}
+ const B=H.box;H.vis=[B[0],B[1]*(crown?1.4:1.08),B[2],B[3]];return H}
+// a picture style's fruit: the shared shape (GEO) it collides with, and its own picture's bounds and face
+function spriteShape(F,i){const G=GEO[i];return{parts:G.parts.map(([x,y,k])=>[x,y,k,k]),box:G.box,vis:F.vis,face:F.face,M:1,rho2:G.rho2}}
+let style,SHAPE=[],sheet=null;
+function shapesFor(st){const S=T.map((f,i)=>st.fruit?spriteShape(st.fruit[i],i):classicShape(i));
+ for(const H of S)H.e=Math.max(...H.parts.map(q=>Math.hypot(q[0],q[1])+Math.max(q[2],q[3])));return S}
+// each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had)
+const sheets={};
+function loadSheet(st){return sheets[st.img]||(sheets[st.img]=new Promise(ok=>{const im=new Image();im.onload=()=>{st.ready=im;ok(im)};im.onerror=()=>ok(null);im.src=st.img}))}
+function useStyle(id){style=STYLES[id]||STYLES.classic;SHAPE=shapesFor(style);sheet=style.ready||null;
+ if(style.img&&!sheet){const want=style;loadSheet(want).then(im=>{if(style!==want)return;if(im){sheet=im;artChanged()}else{useStyle('classic');reshape()}})}}
+// the jar's fruit take on the current style's shapes, where they are (a switch from the menu, mid-game)
+function reshape(){for(const b of balls)prep(b);artChanged()}
+const SH=t=>t<0?WILD:SHAPE[t];
+// a fruit's reach from its middle, in size units: half its width, how far it hangs below, how far its body reaches up, and the most of any
+const HW=t=>{const B=SH(t).box;return Math.max(-B[0],B[2])}, HB=t=>SH(t).box[3], HT=t=>-SH(t).box[1], BIG=t=>{const B=SH(t).box;return Math.max(-B[0],B[2],-B[1],B[3])};
+// draws fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
+function icon(g,t,cx,cy,w,h,mood){const V=SH(t).vis,R=Math.min(w/(V[2]-V[0]),h/(V[3]-V[1]));g.save();g.translate(cx-R*(V[0]+V[2])/2,cy-R*(V[1]+V[3])/2);fruit(g,t,R,mood||'happy',false,0,0);g.restore();return R}
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 // ---------- skins ----------
-// Looks for the jar and the scene around it, picked in the Store. Every look has a price, and owns() says whether the
+// Looks for the jar and the scene around it, picked in the Store beside the fruit styles (STYLES, below). Every look has a price, and owns() says whether the
 // player has it: for now everything is free and always owned, so any look can be picked. When there's a way to earn
 // them, owns() and price are the only things that change.
 const SKINS={
@@ -398,7 +516,7 @@ const SKINS={
   {id:'beach',name:'Beach',price:0,vars:{sky1:'#22b8e6',sky2:'#c4f3ff',star:'transparent',sun:'#ffd93b',ray:'#ffd93b',sunface:'#d98a00',h1:'#2fc4c4',h2:'#f6dc9a',h3:'#e8c475',cloth:'#ffe9b8',check:'rgba(255,120,60,.4)',cloud:'#ffffff'}},
   {id:'candy',name:'Candyland',price:0,vars:{sky1:'#ff9ed8',sky2:'#ffe3f3',star:'transparent',sun:'#fff1a8',ray:'#ffe066',sunface:'#e08aa0',h1:'#b9f0d8',h2:'#ffb5d0',h3:'#ff8fbb',cloth:'#ffffff',check:'rgba(167,123,255,.35)',cloud:'#ffffff'}}]};
 const SCENE_VARS=['sky1','sky2','star','sun','ray','sunface','h1','h2','h3','cloth','check','cloud'];
-const owns=(kind,id)=>true; // nothing to earn yet: every look is the player's
+const owns=(kind,id)=>true; // nothing to earn yet: every look (fruit style, jar or scene) is the player's
 const skinOf=kind=>{const want=store.get('fs_skin',{})||{},L=SKINS[kind];return L.find(x=>x.id===want[kind]&&owns(kind,x.id))||L[0]};
 const jarSkin=()=>skinOf('jar');
 const THEME0=document.querySelector('meta[name=theme-color]').content;
@@ -527,20 +645,20 @@ addEventListener('resize',layout);
 // exact ellipse; an apple or a plum is two overlapping circles, so it sits on both lobes and a small fruit can
 // settle into the dip between them. Contacts come from the separating-axis test on each pair of parts' support
 // functions, so what you see is what collides.
-function prep(b){b.c=Math.cos(b.a);b.s=Math.sin(b.a);const L=b.t<0?null:LOBE[b.t];
- if(L){b.lr=b.r*L[0];b.lk=b.r*L[1];b.hx=b.lr+b.lk;b.hy=b.lk;b.round=false;
-  if(!b.P||b.P.o!==b||!b.P[1])(b.P=[0,1].map(i=>({i,c:1,s:0,round:true}))).o=b;place(b)}
- else{const sx=SX(b.t),sy=SY(b.t);b.lr=0;b.hx=b.r*sx;b.hy=b.r*sy;b.round=sx===sy;b.i=0;if(!b.P||b.P[0]!==b)b.P=[b]}
- const m=b.hx*b.hy;b.im=1/m;b.ii=4/(m*(b.hx*b.hx+b.hy*b.hy));b.e=Math.max(b.hx,b.hy)}
-// a two-lobed fruit's lobes follow its centre and angle; returns the fruit's parts
-function place(b){const P=b.P;if(b.lr){const ox=b.lr*b.c,oy=b.lr*b.s;P[0].x=b.x-ox;P[0].y=b.y-oy;P[1].x=b.x+ox;P[1].y=b.y+oy;P[0].hx=P[0].hy=P[1].hx=P[1].hy=b.lk}return P}
-// half-width of fruit (or part) b measured along unit direction (nx,ny); for two lobes, of the pair together
-function ext(b,nx,ny){if(b.lr)return Math.abs(nx*b.c+ny*b.s)*b.lr+b.lk;const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s;return Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)}
-// the point of b's outline furthest along (nx,ny), relative to its centre
-function SP(b,nx,ny){if(b.lr){const g=nx*b.c+ny*b.s>=0?b.lr:-b.lr;return[g*b.c+nx*b.lk,g*b.s+ny*b.lk]}
- const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s,h=Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)||1,px=b.hx*b.hx*u/h,py=b.hy*b.hy*v/h;return[px*b.c-py*b.s,px*b.s+py*b.c]}
-const topOf=b=>b.y-ext(b,0,1), inside=(b,x,y,pad)=>{if(b.lr)return place(b).some(p=>(x-p.x)**2+(y-p.y)**2<(b.lk+pad)**2);
- const dx=x-b.x,dy=y-b.y,u=dx*b.c+dy*b.s,v=dy*b.c-dx*b.s;return(u/(b.hx+pad))**2+(v/(b.hy+pad))**2<1};
+function prep(b){b.c=Math.cos(b.a);b.s=Math.sin(b.a);const H=SH(b.t),Q=H.parts,r=b.r;
+ if(Q.length===1&&!Q[0][0]&&!Q[0][1]){b.multi=0;b.hx=r*Q[0][2];b.hy=r*Q[0][3];b.round=Q[0][2]===Q[0][3];b.i=0;if(!b.P||b.P[0]!==b)b.P=[b]}
+ else{b.multi=1;if(!b.P||b.P.o!==b||b.P.length!==Q.length)(b.P=Q.map((q,i)=>({i}))).o=b;
+  b.P.forEach((p,i)=>{const q=Q[i];p.ox=q[0]*r;p.oy=q[1]*r;p.hx=q[2]*r;p.hy=q[3]*r;p.round=q[2]===q[3]});place(b)}
+ const m=r*r*H.M;b.im=1/m;b.ii=1/(m*r*r*H.rho2);b.e=r*H.e}
+// a fruit's parts follow its middle and angle; returns the fruit's parts
+function place(b){const P=b.P;if(b.multi)for(const p of P){p.x=b.x+p.ox*b.c-p.oy*b.s;p.y=b.y+p.ox*b.s+p.oy*b.c;p.c=b.c;p.s=b.s}return P}
+// half-width of part b (one oval or circle) measured along unit direction (nx,ny)
+function ext(b,nx,ny){const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s;return Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)}
+// the point of part b's outline furthest along (nx,ny), relative to its centre
+function SP(b,nx,ny){const u=nx*b.c+ny*b.s,v=ny*b.c-nx*b.s,h=Math.sqrt(b.hx*b.hx*u*u+b.hy*b.hy*v*v)||1,px=b.hx*b.hx*u/h,py=b.hy*b.hy*v/h;return[px*b.c-py*b.s,px*b.s+py*b.c]}
+const topOf=b=>{let m=1e9;for(const p of place(b))m=Math.min(m,p.y-ext(p,0,1));return m},
+ inPart=(p,x,y,pad)=>{const dx=x-p.x,dy=y-p.y,u=dx*p.c+dy*p.s,v=dy*p.c-dx*p.s;return(u/(p.hx+pad))**2+(v/(p.hy+pad))**2<1},
+ inside=(b,x,y,pad)=>place(b).some(p=>inPart(p,x,y,pad));
 // overlap of parts a and b (each one ellipse or circle): [nx,ny,depth] with the normal pointing from a to b, or null if apart
 function contact(a,b){const dx=b.x-a.x,dy=b.y-a.y;
  if(a.round&&b.round){const rs=a.hx+b.hx,d2=dx*dx+dy*dy;if(d2>=rs*rs)return null;const d=Math.sqrt(d2)||.01;return[dx/d,dy/d,rs-d]}
@@ -575,9 +693,9 @@ function spawn(t,x,y,vx,vy,r0,a){const b={id:uid++,t,x,y,vx:vx||0,vy:vy||0,w:0,R
  prep(b);balls.push(b);if(t>seen){seen=t;legDirty=true}return b}
 function setTier(b,t){b.t=t;b.R=rad(t);prep(b)}
 
-function drop(){if(over||!playing||cool>0||mode||blend||party||lastDrop===2)return;const r=rad(held),hx=r*SX(held);aimX=clamp(aimX,hx,JW-hx);
+function drop(){if(over||!playing||cool>0||mode||blend||party||lastDrop===2)return;const r=rad(held),hx=r*HW(held);aimX=clamp(aimX,hx,JW-hx);
  snap={balls:balls.map(b=>({...b})),score,stars,held,next,biggest,topCombo,nextPower,powerFrom,pw:{...pw},wildFrom,recent:[...recent]};
- spawn(held,aimX,-r*SY(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
+ spawn(held,aimX,-r*HB(held)-18,0,60);held=next;wildFrom=null;next=randTier();cool=.5;sDrop();drawNext();hud();
  if(lastDrop===1){lastDrop=2;judgeT=time}}
 
 const SHOUT={[WM]:['WATERMELON!','#4fd067'],[PUMP]:['PUMPKIN!','#ff9a3c']};
@@ -586,8 +704,8 @@ function merge(a,b){a.dead=b.dead=true;const t=a.t<0?b.t:a.t;const wa=a.R*a.R,wb
  const base=(t+1)*(t+2)/2*2;let gain=base*combo;
  if(t===MAX){gain=3000*combo;megaSplash(x,y)}
  else{const nt=t+1;
-  // an oval is born lying along the line between its two parents, so it fills the space they left
-  let ang=0;if(SX(nt)!==SY(nt)){const L=Math.atan2(b.y-a.y,b.x-a.x);ang=SX(nt)>SY(nt)?L:L-Math.PI/2;ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2}
+  // an oval is born lying along the line between its two parents, so it fills the space they left (a sprite's fruit is born upright)
+  let ang=0;if(SH(nt).orient){const L=Math.atan2(b.y-a.y,b.x-a.x);ang=SH(nt).wide?L:L-Math.PI/2;ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2}
   const n=spawn(nt,x,y,(a.vx+b.vx)*.25,Math.min(a.vy,b.vy)*.3-60,Math.max(a.r,b.r),ang);n.w=(a.w+b.w)*.3;n.mood='happy';n.moodT=time+1;n.sqT=time;n.sqK=.12;n.sqA=-Math.PI/2;biggest=Math.max(biggest,nt);
   burst(x,y,T[t][2],10+t*2);ring(x,y,T[nt][1],T[nt][2]);sPop(t,combo);if(t>=5)shakeAmp=Math.max(shakeAmp,(3+t)/2);
   if(SHOUT[nt]){sYay();say(x,y-60,SHOUT[nt][0],34,SHOUT[nt][1])}
@@ -627,11 +745,11 @@ function scrunch(q,o,vn,ang){const m=(o.r/q.r)**1.2;if(m<=.35)return;const k2=Ma
  if(k2>q.sqK*.6||time-q.sqT>.25){q.sqT=time;q.sqK=k2;q.sqA=ang}}
 // every part of a against every part of b: the first touch merges a matching pair, otherwise each touching
 // pair of parts gets its own contact (each remembered under its own key for the warm start)
-function touchPair(a,b){let first=true;const key=(a.id*4096+b.id)*4;
+function touchPair(a,b){let first=true;const key=(a.id*65536+b.id)*64;
  for(const pa of a.P)for(const pb of b.P){place(a);place(b);const c=contact(pa,pb);if(!c)continue;
   if(first){first=false;if(!over&&!noMerge&&!a.doom&&!b.doom&&((a.t===b.t&&a.t>=0)||(a.t<0)!==(b.t<0))){merge(a,b);return true}} // matching fruit merge anywhere, up above the line too
   const[nx,ny,pen]=c,sa=SP(pa,nx,ny),sb=SP(pb,nx,ny),px=(pa.x+sa[0]+pb.x-sb[0])/2,py=(pa.y+sa[1]+pb.y-sb[1])/2;
-  const vn=addContact(a,b,nx,ny,pen,px,py,.06,.4,.4,key+pa.i*2+pb.i);
+  const vn=addContact(a,b,nx,ny,pen,px,py,.06,.4,.4,key+pa.i*8+pb.i);
   if(vn<-170){const ang=Math.atan2(ny,nx);scrunch(a,b,vn,ang);scrunch(b,a,vn,ang);sBonk(-vn,Math.min(a.t,b.t)<0?3:Math.min(a.t,b.t))}}
  return false}
 function step(h){
@@ -644,9 +762,9 @@ function step(h){
   for(let j=i+1;j<n;j++){const b=balls[j];if(b.dead||b.ghost)continue;
    const dx=b.x-a.x,dy=b.y-a.y,rs=a.e+b.e;if(dx*dx+dy*dy>=rs*rs)continue;
    if(touchPair(a,b))break}}
- // jar walls and floor, part by part (a two-lobed fruit can rest on both lobes)
+ // jar walls and floor, part by part (a fruit can rest on more than one of its parts)
  for(const b of balls){if(b.dead||b.ghost)continue;
-  for(const p of b.P){place(b);const k=-1-b.id*6-p.i*3,hw=ext(p,1,0);
+  for(const p of b.P){place(b);const k=-1-(b.id*8+p.i)*3,hw=ext(p,1,0);
    if(p.x-hw<0){const q=SP(p,-1,0);addContact(b,WALL,-1,0,hw-p.x,p.x+q[0],p.y+q[1],.12,.35,1,k)}
    if(p.x+hw>JW){const q=SP(p,1,0);addContact(b,WALL,1,0,p.x+hw-JW,p.x+q[0],p.y+q[1],.12,.35,1,k-1)}
    const hh=ext(p,0,1);if(p.y+hh>JH){const q=SP(p,0,1),vn=addContact(b,WALL,0,1,p.y+hh-JH,p.x+q[0],p.y+q[1],.08,.5,1,k-2);
@@ -661,7 +779,7 @@ function unlock(k,msg,col,size){pw[k]++;specialAt=time;const el=$(k==='blend'?'b
  el.classList.remove('new');void el.offsetWidth;el.classList.add('new');store.set(k==='blend'?'fs_blender':'fs_party',true);announce(msg,size,col,{after:.7,hold:1.5});hud()}
 const unlockBlender=msg=>unlock('blend',msg,'#ff9ad0',24),unlockParty=msg=>{unlock('party',msg,'#ffd93b',28);sFanfare()};
 // Blender demo: pack the jar nearly to the top (no two matching fruits touching, so nothing merges) and hand over a Blender
-let demo=false,noMerge=false;
+let demo=false,noMerge=false,showShapes=false; // showShapes: outline what collides (tests and tuning only)
 // building a demo jar: run the physics on its own for a while, and make sure no two matching fruits touch (or they'd
 // merge the moment play starts) by turning one of each such pair into a fruit none of its neighbours is
 const settle=sec=>{for(let i=0;i<sec*240;i++)step(1/240)},closeTo=(a,b,pad)=>Math.hypot(a.x-b.x,a.y-b.y)<a.e+b.e+pad;
@@ -674,7 +792,7 @@ function demoStill(){for(const b of balls){b.vx=b.vy=b.w=0;b.born=time-5;b.moodT
 function seedPile(){balls=[];parts=[];texts=[];stageFree=0;shock=null;snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
  const top=()=>Math.min(JH,...balls.map(topOf));
  for(let round=0;round<5;round++){
-  for(let k=0;k<40&&top()>62;k++){const t=STRAW+Math.floor(Math.random()*(top()<200?5:COCO)),r=T[t][1],hx=r*SX(t);spawn(t,rnd(hx,JW-hx),-r*SY(t)-10,0,0,0,rnd(-.3,.3));settle(.6)}
+  for(let k=0;k<40&&top()>62;k++){const t=STRAW+Math.floor(Math.random()*(top()<200?5:COCO)),r=T[t][1],hx=r*HW(t);spawn(t,rnd(hx,JW-hx),-r*HB(t)-10,0,0,0,rnd(-.3,.3));settle(.6)}
   balls=balls.filter(b=>topOf(b)>8);unmatch(4,.5);
   if(top()<90)break}
  settle(1);
@@ -688,10 +806,10 @@ function seedPartyDemo(){seedPile();pw.party=0;unlockParty('Party demo: tap Frui
 // your hand. Drop it on the other one: they make a second pumpkin, which lands on the first, two pumpkins burst in a
 // MEGA SPLASH, and its shockwave bursts the small fruit
 function seedMegaDemo(){balls=[];parts=[];texts=[];stageFree=0;shock=null;snap=null;dangerT=0;lastDrop=0;demo=true;noMerge=true;
- const hy=t=>T[t][1]*SY(t);
- spawn(PUMP,JW/2,JH-hy(PUMP),0,0,0,0);settle(1);
- for(let k=0;k<8;k++){const t=[LIME,STRAW,BLUE,STRAW][k>>1],hx=T[t][1]*SX(t),side=k%2;spawn(t,side?JW-hx-1:hx+1,JH*.3,0,0,0,0);settle(.4)}
- spawn(WM,JW/2,JH-2*hy(PUMP)-hy(WM)-2,0,0,0,0);settle(1.5);unmatch(6,.5,BLUE,PLUM);
+ const hb=t=>T[t][1]*HB(t),ht=t=>T[t][1]*HT(t);
+ spawn(PUMP,JW/2,JH-hb(PUMP),0,0,0,0);settle(1);
+ for(let k=0;k<8;k++){const t=[LIME,STRAW,BLUE,STRAW][k>>1],hx=T[t][1]*HW(t),side=k%2;spawn(t,side?JW-hx-1:hx+1,JH*.3,0,0,0,0);settle(.4)}
+ spawn(WM,JW/2,JH-hb(PUMP)-ht(PUMP)-hb(WM)-2,0,0,0,0);settle(1.5);unmatch(6,.5,BLUE,PLUM);
  noMerge=false;demoStill();
  held=WM;next=randTier();wildFrom=null;biggest=PUMP;drawNext();
  say(JW/2,JH*.1,'Drop the watermelon!',26,'#fff',true);texts[texts.length-1].life=texts[texts.length-1].max=3;hud()}
@@ -753,7 +871,7 @@ function startBlend(){audio();if(!pw.blend||blend||party||shock||over||!playing|
  const [r_,g_,b_]=rgb.map(x=>x/A/255),mx=Math.max(r_,g_,b_),mn=Math.min(r_,g_,b_),dd=mx-mn;let hue=0;
  if(dd>0){hue=mx===r_?((g_-b_)/dd+6)%6:mx===g_?(b_-r_)/dd+2:(r_-g_)/dd+4;hue*=60}if(dd<.08)hue=340;
  blend={t:0,spin:0,vd:0,L:0,pts,done:false,col:`hsl(${hue|0} 92% 60%)`,lite:`hsl(${hue|0} 100% 80%)`,deep:`hsl(${hue|0} 75% 42%)`,cols:cols.length?cols:['#fff'],maxL:clamp(Math.PI*A/JW*1.3,240,JH*.72),w:0};
- if(keep){const m=Math.max(SX(keep.t),SY(keep.t)),rk=Math.min(keep.r,54/m);keep.mood='happy';keep.moodT=time+99;keep.sqT=-9;
+ if(keep){const m=BIG(keep.t),rk=Math.min(keep.r,54/m);keep.mood='happy';keep.moodT=time+99;keep.sqT=-9;
   blend.keep={b:keep,x0:keep.x,y0:keep.y,r0:keep.r,a0:keep.a,rk,ky:rk*m+20,al:0}}
  sWhirr();hud()}
 function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
@@ -772,7 +890,7 @@ function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
    b.x=clamp(CX+Math.cos(b.pa)*b.pr,b.r,JW-b.r);b.y=clamp(b.py+b.depth*b.pr*.18,-80,JH-b.r);
    if(b.depth>0&&Math.random()<dt*14){const v=B.w*b.pr*.5;parts.push({x:b.x,y:b.y,vx:-Math.sin(b.pa)*v+rnd(-40,40),vy:rnd(-320,-120),r:rnd(2,6)*(b.r0/40+.5),c:b.t<0?'#fff':T[b.t][2],life:rnd(.35,.7),max:.7})}}}
  else if(!B.done){B.done=true;balls=[];score+=B.pts;checkPowers();hud();sYay();const K=B.keep;
-  say(JW/2,K?Math.max(JH-B.maxL-50,K.ky+K.rk*Math.max(SX(K.b.t),SY(K.b.t))+40):JH-B.maxL-50,'Smoothie! +'+B.pts.toLocaleString(),34,'#fff',true);
+  say(JW/2,K?Math.max(JH-B.maxL-50,K.ky+K.rk*BIG(K.b.t)+40):JH-B.maxL-50,'Smoothie! +'+B.pts.toLocaleString(),34,'#fff',true);
   for(let k=0;k<34;k++)parts.push({x:CX+rnd(-60,60),y:JH-B.maxL+B.vd*.6,vx:rnd(-160,160),vy:rnd(-480,-180),r:rnd(3,8),c:k%3?B.lite:'#fff',life:rnd(.6,1.1),max:1.1})}
  else if(t<HOLD){B.vd=Math.min(B.L*.7,120+Math.sin(t*9)*10);shakeAmp=Math.max(shakeAmp,2)}
  else if(t<DRAIN){const k=(t-HOLD)/(DRAIN-HOLD);if(!B.gurgled){B.gurgled=1;sGurgle()}B.L=B.maxL*(1-ss(0,1,k));B.vd=Math.min(B.L*.85,120+k*80)}
@@ -782,7 +900,7 @@ function updateBlend(dt){const B=blend;B.t+=dt;const t=B.t,e=Math.min(1,t/SW);
   if(demo)endDemo();else say(JW/2,JH*.55,K?'Your '+T[K.b.t][0].toLowerCase()+' is safe!':'Squeaky clean!',26,'#fff',true)}}
 function endDemo(){demo=false;reset();say(JW/2,JH*.5,'Demo over. Now it counts!',26,'#fff',true)}
 // the fruit the Blender keeps, in its bubble
-function drawKeep(K){const b=K.b,R=Math.max(b.r*SX(b.t),b.r*SY(b.t))+9;drawBall(b);
+function drawKeep(K){const b=K.b,R=b.r*BIG(b.t)+9;drawBall(b);
  ctx.save();ctx.globalAlpha=K.al;ctx.fillStyle='rgba(255,255,255,.14)';ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.x,b.y,R,0,7);ctx.fill();ctx.stroke();
  ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.ellipse(b.x-R*.45,b.y-R*.52,R*.2,R*.09,-.65,0,7);ctx.fill();ctx.restore()}
 function surfY(x,B){const y0=JH-B.L,u=(x-CX)/(48+B.vd*.25);return y0+B.vd*Math.exp(-u*u)+Math.sin(x*.045+B.spin*.7)*4*(1-B.vd/200)+Math.sin(x*.025-time*5)*3}
@@ -872,6 +990,10 @@ function fruit(g,t,r,mood,blink,lx,ly){
  if(t<0){const cg=g.createConicGradient?g.createConicGradient(time*2,0,0):null;
   if(cg){['#ff4d6d','#ffa23a','#ffe14a','#4fd067','#4cc9f0','#a77bff','#ff4d6d'].forEach((c,i)=>cg.addColorStop(i/6,c))}
   g.fillStyle=cg||'#ffcd45';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(0,0,r*.62,0,7);g.fill();face(g,r,'happy',blink,lx,ly,'#2b1420');return}
+ // a sprite style: the fruit's picture, its middle on the body's middle, and the face on top
+ if(sheet){const F=style.fruit[t],k=r/F.px,[x0,y0,w0,h0]=F.src,sm=g.imageSmoothingEnabled;if(style.pixel)g.imageSmoothingEnabled=false;
+  g.drawImage(sheet,x0,y0,w0,h0,-F.at[0]*k,-F.at[1]*k,w0*k,h0*k);g.imageSmoothingEnabled=sm;
+  g.save();g.translate(F.face[0]*r,F.face[1]*r);face(g,F.face[2]*r*.92,mood,blink,lx,ly,INK[t],t);g.restore();return}
  const [,,c,d,sx,sy]=T[t],L=LOBE[t],hx=r*sx,hy=r*sy,nt=L?-r*Math.sqrt(L[1]**2-L[0]**2):-hy; // nt: top of the dip between two lobes
  // things behind the body: the pineapple's crown, a fan of long pointed leaves, darker ones at the back
  if(t===PINE){const by=-hy*.8;
@@ -963,8 +1085,9 @@ function drawBall(b){
   const dx=aimX-b.x,dy=-80-b.y,dl=Math.hypot(dx,dy)||1,ca=Math.cos(-b.a),sa=Math.sin(-b.a),lx=dx/dl,ly=dy/dl;
   const bl=((time+b.blink)%4)<.12;
   fruit(ctx,b.t,b.r,moodOf(b),bl,lx*ca-ly*sa,lx*sa+ly*ca);
-  if(mode){ctx.strokeStyle='rgba(255,255,255,'+(.5+.4*Math.sin(time*10))+')';ctx.lineWidth=3;ctx.beginPath();if(b.lr)lobePath(ctx,b.lr,b.lk+4);else ctx.ellipse(0,0,b.r*SX(b.t)+4,b.r*SY(b.t)+4,0,0,7);ctx.stroke()}
-  ctx.restore()}
+  if(mode){const B=SH(b.t).box;ctx.strokeStyle='rgba(255,255,255,'+(.5+.4*Math.sin(time*10))+')';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(b.r*(B[0]+B[2])/2,b.r*(B[1]+B[3])/2,b.r*(B[2]-B[0])/2+4,b.r*(B[3]-B[1])/2+4,0,0,7);ctx.stroke()}
+  ctx.restore();
+ if(showShapes){ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle='#ff0';for(const p of place(b)){ctx.beginPath();ctx.ellipse(p.x,p.y,p.hx,p.hy,b.a,0,7);ctx.stroke()}ctx.restore()}}
 // a bump squashes a fruit a little: one quick squish and a small rebound, then it's still (not a jelly wobble)
 function squash(b){const age=time-b.sqT;return age<.45&&b.sqK>0?b.sqK*Math.cos(age*24)*Math.exp(-age*13):0}
 function draw(){
@@ -975,10 +1098,12 @@ function draw(){
  if(blend){const bk=balls.filter(b=>b.depth<0).sort((a,b)=>a.depth-b.depth);for(const b of bk)drawBall(b)}
  drawSmoothie(ctx);
  // aim guide + held fruit
- if(playing&&!over&&!blend&&!party){const r=rad(held),hx=r*SX(held),hy=r*SY(held),x=clamp(aimX,hx,JW-hx),y=-hy-18,cx=pressing&&cancelAim;
+ if(playing&&!over&&!blend&&!party){const r=rad(held),hx=r*HW(held),hy=r*HB(held),x=clamp(aimX,hx,JW-hx),y=-hy-18,cx=pressing&&cancelAim;
   if(!cx){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=3;ctx.setLineDash([2,10]);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y+hy);ctx.lineTo(x,JH);ctx.stroke();ctx.setLineDash([])}
   if(!mode){const k=cool>0?Math.max(0,1-cool/.5):1,e=k<1?k*k*(3-2*k):1;if(e>0){ctx.save();if(cx)ctx.globalAlpha=.35;ctx.translate(x,y);ctx.scale(e,e);ctx.rotate(Math.sin(time*3)*.12);fruit(ctx,held,r,'normal',false,0,1);ctx.restore()}}}
- for(const b of blend?balls.filter(b=>b.depth>=0).sort((a,b)=>a.depth-b.depth):balls)drawBall(b);
+ // fruit are inside the glass: a leaf or stem that pokes past a wall or the floor is hidden behind it (open at the top)
+ ctx.save();ctx.beginPath();ctx.roundRect(0,-JH*3,JW,JH*4,[0,0,26,26]);ctx.clip();
+ for(const b of blend?balls.filter(b=>b.depth>=0).sort((a,b)=>a.depth-b.depth):balls)drawBall(b);ctx.restore();
  if(blend&&blend.keep)drawKeep(blend.keep);
  if(time<magnetT){ctx.strokeStyle='rgba(255,77,109,'+(.55+.3*Math.sin(time*12))+')';ctx.lineWidth=4;ctx.setLineDash([3,9]);ctx.lineCap='round';
   for(const a of balls)if(a.mag&&(a.mag.mag!==a||a.id<a.mag.id)){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.mag.x,a.mag.y);ctx.stroke()}ctx.setLineDash([])}
@@ -1062,26 +1187,48 @@ function starRow(el,n){if(el.childElementCount===n)return;el.innerHTML=STAR.repe
 function saveBest(){let rec=readRecord();if(beats(bestStars,best,rec.stars,rec.score))rec={score:best,stars:bestStars};if(beats(stars,score,rec.stars,rec.score))rec={score,stars};
  best=rec.score;bestStars=rec.stars;store.set('fs_record',rec);store.set('fs_best',Math.max(+store.get('fs_best',0)||0,best))}
 addEventListener('storage',e=>{if(e.key!=='fs_best'&&e.key!=='fs_record')return;const r=readRecord();if(beats(r.stars,r.score,bestStars,best)){best=r.score;bestStars=r.stars;hud()}});
-function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,64,64);g.translate(32,34);fruit(g,next,26/Math.max(SX(next),SY(next)),'normal',false,0,0)}
+function drawNext(){const c=$('nextC'),g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,64,64);icon(g,next,32,33,54,54,'normal')}
 function ladder(c){const w=c.clientWidth||320,h=c.clientHeight||70,r2=window.devicePixelRatio||1;c.width=w*r2;c.height=h*r2;const g=c.getContext('2d');g.scale(r2,r2);
- const hw=i=>T[i][1]*SX(i),tot=T.reduce((a,f,i)=>a+hw(i)*2,0),sc=Math.min((w-12)/tot*1.4,(h-16)/(T[MAX][1]*SY(MAX)*2.25));
- const rr=i=>Math.max(5,T[i][1]*sc),span=T.reduce((a,f,i)=>a+rr(i)*SX(i)*2*(i<MAX?.74:1),0);let x=Math.max(6,(w-span)/2);
- T.forEach((f,i)=>{const r=rr(i);g.save();g.translate(x+r*SX(i),h-r*SY(i)-4);g.globalAlpha=over&&i>biggest?.35:1;fruit(g,i,r,'happy',false,0,0);g.restore();x+=r*SX(i)*2*.74})}
-// fruit whose leaves or crown reach well above them get a little less room in the icons, and sit a little lower
-const CROWN=t=>t===APPLE||t===PINE||t===PUMP||t===DRAGON;
+ const hw=i=>T[i][1]*HW(i),tot=T.reduce((a,f,i)=>a+hw(i)*2,0),sc=Math.min((w-12)/tot*1.4,(h-16)/(T[MAX][1]*(SH(MAX).vis[3]-SH(MAX).vis[1])*1.12));
+ const rr=i=>Math.max(5,T[i][1]*sc),span=T.reduce((a,f,i)=>a+rr(i)*HW(i)*2*(i<MAX?.74:1),0);let x=Math.max(6,(w-span)/2);
+ T.forEach((f,i)=>{const r=rr(i);g.save();g.translate(x+r*HW(i),h-r*HB(i)-4);g.globalAlpha=over&&i>biggest?.35:1;fruit(g,i,r,'happy',false,0,0);g.restore();x+=r*HW(i)*2*.74})}
 // the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
 function drawLegend(){legDirty=false;const c=$('legC'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;const r2=Math.min(3,window.devicePixelRatio||1);c.width=w*r2;c.height=h*r2;
  const g=c.getContext('2d');g.scale(r2,r2);const n=T.length,rel=i=>.52+.48*i/(n-1),gap=4,k=Math.min((h-gap*n)/T.reduce((a,f,i)=>a+rel(i),0),w-6);let y=gap/2;
- for(let i=0;i<n;i++){const d=rel(i)*k,R=d/2/Math.max(SX(i),SY(i))*(CROWN(i)?.82:.95);
+ for(let i=0;i<n;i++){const d=rel(i)*k;
   if(i){g.fillStyle='rgba(29,43,79,.28)';g.beginPath();g.moveTo(w/2-3,y-gap/2-1.2);g.lineTo(w/2,y-gap/2+1.2);g.lineTo(w/2+3,y-gap/2-1.2);g.fill()}
-  g.save();g.globalAlpha=i<=Math.max(2,seen)?1:.32;g.translate(w/2,y+d/2+(CROWN(i)?d*.08:0));fruit(g,i,R,'happy',false,0,0);g.restore();y+=d+gap}}
+  g.save();g.globalAlpha=i<=Math.max(2,seen)?1:.32;icon(g,i,w/2,y+d/2,d*1.06,d*1.06);g.restore();y+=d+gap}}
 let gIcons=null;
-function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.translate(48,52);fruit(g,t,34/Math.max(SX(t),SY(t))*(CROWN(t)?.86:1),'happy',false,0,0);return c.toDataURL()}
+function artChanged(){gIcons=null;legDirty=true;storeArt();if(typeof next==='number'){drawNext();ladder($('lad1'))}}
+function guideIcon(t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');icon(g,t,48,48,86,86);return c.toDataURL()}
 // a list that scrolls fades out at the bottom while there is more below
 function listFade(gl){gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',gl.scrollTop+gl.clientHeight<gl.scrollHeight-4);gl.onscroll()}
 function openGuide(from){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
   $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`)+`</div>`).join('')}
  openPage('guide',from);listFade($('gList'))}
+// the store's Fruit section: each style as a row of five of its fruit. Each row's picture is drawn once, as soon as that
+// style's sheet is in, so the store never shows them arriving: every style's sheet is fetched in the background as the
+// game starts (the one in use first), and the rows are made then too
+const STY_SHOW=[0,4,5,6,10]; // blueberry, kiwi, apple, orange, watermelon
+function stylePreview(id,c){const st=STYLES[id],g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+ const was=[style,SHAPE,sheet];style=st;SHAPE=shapesFor(st);sheet=st.ready||null;
+ try{STY_SHOW.forEach((t,i)=>icon(g,t,50+i*100,50,90,90,'happy'))}finally{[style,SHAPE,sheet]=was}}
+function styleRows(){const L=$('fList');if(L.children.length)return L;
+ for(const id of shownStyles()){const b=document.createElement('button'),c=document.createElement('canvas');
+  b.className='sty';b.setAttribute('role','radio');b.dataset.id=id;c.width=500;c.height=100;
+  b.append(c,Object.assign(document.createElement('b'),{textContent:STYLES[id].name}),document.createElement('em'));b.onclick=()=>pickStyle(id);L.append(b);
+  // drawn when its sheet is in (or, if it can't be had, as the drawn-in-code fruit)
+  if(!STYLES[id].img)stylePreview(id,c);else loadSheet(STYLES[id]).then(()=>stylePreview(id,c))}
+ return L}
+const styleId=()=>Object.keys(STYLES).find(k=>STYLES[k]===style);
+function styleList(){const cur=styleId();
+ for(const b of styleRows().children){const on=b.dataset.id===cur;b.setAttribute('aria-checked',on);b.querySelector('em').textContent=on?'Using':'Free'}}
+function pickStyle(id){if(!owns('fruit',id))return;const was=styleId();store.set('fs_style',id);useStyle(id);reshape();styleList();storeArt();
+ if(id!==was){tone(620,.12,'triangle',.1,1.6);setTimeout(()=>tone(930,.14,'triangle',.08,1.2),80)}}
+function preloadStyles(){const cur=style.img?loadSheet(style):Promise.resolve();
+ cur.then(()=>{for(const id of shownStyles())if(STYLES[id].img)loadSheet(STYLES[id])}).then(styleRows)}
+// the store offers fruit styles only when there is more than one to choose from
+const shownStyles=()=>Object.keys(STYLES).filter(k=>!STYLES[k].hidden);
 // the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
 // found one, and then the Fruit Party is the next secret
 const PDESC={undo:'Take back your last drop.',pop:'Tap a fruit to pop it out of the jar.',grow:'Tap a fruit to make it the next one up.',
@@ -1101,13 +1248,13 @@ let page=null,pageFrom=null;
 function openPage(id,from){if(page)return;page=id;pageFrom=from;rsAsk(false);$(from).hidden=true;$(id).hidden=false;$(id).querySelector('.go').focus({preventScroll:true})}
 function closePage(){if(!page)return;const id=page;page=null;$(id).hidden=true;$(pageFrom).hidden=false;const b=$(pageFrom).querySelector(`[data-page=${id}]`);if(b)b.focus({preventScroll:true})}
 // the store: a tile for every look, with a picture of it; tap one to use it. "Using" marks the one in use in each section
-function openStore(from){if(!$('sList').firstChild)storeList();storeMarks();openPage('store',from);listFade($('sList'))}
-function storeList(){const L=$('sList');
+function openStore(from){const one=shownStyles().length<2;$('fHead').hidden=$('fList').hidden=one;if(!one)styleList();if(!$('skList').firstChild)storeList();storeMarks();openPage('store',from);listFade($('shopList'))}
+function storeList(){const L=$('skList');
  L.innerHTML=[['jar','Jars'],['scene','Scenes']].map(([k,t])=>`<h2 class="sh">${t}</h2><div class="sg">`+SKINS[k].map(x=>
   `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${k==='jar'?'<canvas class="pv" width="160" height="160"></canvas>':`<span class="pv" style="background:${scenePic(x)}"></span>`}<span>${x.name}</span><em></em></button>`).join('')+'</div>').join('');
  for(const b of L.querySelectorAll('.sk')){if(b.dataset.kind==='jar')jarPic(b.querySelector('canvas'),SKINS.jar.find(x=>x.id===b.dataset.id));
   b.onclick=()=>{audio();if(skinOf(b.dataset.kind).id===b.dataset.id)return;useSkin(b.dataset.kind,b.dataset.id);storeMarks();tone(620,.12,'triangle',.1,1.6);setTimeout(()=>tone(930,.14,'triangle',.08,1.2),80)}}}
-function storeMarks(){for(const b of $('sList').querySelectorAll('.sk')){const k=b.dataset.kind,x=SKINS[k].find(x=>x.id===b.dataset.id),on=skinOf(k).id===x.id;
+function storeMarks(){for(const b of $('skList').querySelectorAll('.sk')){const k=b.dataset.kind,x=SKINS[k].find(x=>x.id===b.dataset.id),on=skinOf(k).id===x.id;
  b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'Using':owns(k,x.id)?(x.price?x.price:'Free'):x.price}}
 // a scene's picture: its sky, sun, two hills and the cloth
 function scenePic(x){const v=x.vars||x.show;return`radial-gradient(circle at 72% 30%,${v.sun} 0 12%,transparent 13%),linear-gradient(${v.sky1},${v.sky2} 56%,${v.h1} 56% 68%,${v.h2} 68% 80%,${v.cloth} 80%)`}
@@ -1115,6 +1262,9 @@ function scenePic(x){const v=x.vars||x.show;return`radial-gradient(circle at 72%
 function jarPic(c,sk){const g=c.getContext('2d'),k=c.height/(JH+70);g.clearRect(0,0,c.width,c.height);g.save();g.translate((c.width-JW*k)/2,28*k);g.scale(k,k);jar(g,sk,true);
  for(const[t,x,y]of[[COCO,92,JH-77],[DRAGON,268,JH-69],[ORANGE,170,JH-178],[LIME,300,JH-166],[STRAW,64,JH-180]]){g.save();g.translate(x,y);fruit(g,t,T[t][1],'happy',false,0,0);g.restore()}
  g.restore()}
+// the pictures that show the fruit in the style in use: the guide tiles' strawberry and the jars in the store
+function storeArt(){for(const im of document.querySelectorAll('.pgt .fi'))im.src=guideIcon(STRAW);
+ for(const b of $('skList').querySelectorAll('.sk[data-kind=jar]'))jarPic(b.querySelector('canvas'),SKINS.jar.find(x=>x.id===b.dataset.id))}
 // Restart asks first, so a stray tap can't throw a game away
 function rsAsk(on){$('rsAsk').hidden=!on;$('oRestart').hidden=on;if(on)$('oRestartNo').focus({preventScroll:true})}
 function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow it':'Tap a fruit to pop it';$('hint').style.display=m?'block':'none';hud()}
@@ -1158,7 +1308,7 @@ $('pUndo').onclick=$('oUndo').onclick=undo;
 for(const sv of document.querySelectorAll('.pw svg')){try{const g=sv.getBBox();if(g.width)sv.setAttribute('viewBox',`${(g.x+g.width/2-12).toFixed(2)} ${(g.y+g.height/2-12).toFixed(2)} 24 24`)}catch(e){}}
 $('blendB').onclick=startBlend;$('partyB').onclick=startParty;
 for(const b of document.querySelectorAll('.pgt'))b.onclick=()=>{audio();const from=b.closest('.ov').id;({guide:openGuide,powers:openPowers,store:openStore})[b.dataset.page](from)};
-$('gClose').onclick=$('pClose').onclick=$('sClose').onclick=closePage;
+$('gClose').onclick=$('pClose').onclick=$('shopClose').onclick=closePage;
 const trayEl=$('tray');trayEl.addEventListener('scroll',trayFit,{passive:true});trayEl.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){trayEl.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('play').onclick=start;$('again').onclick=start;
 const fsOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -1370,8 +1520,9 @@ clipUI();
 if(window.__FS_TEST__)window.__fs={
  get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
- balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,lr:b.lr,lk:b.lk,sq:squash(b)})),
- spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set roll(v){ROLL=v},
+ balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
+ pickStyle,STYLES,GEO,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
+ spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set shapes(v){showShapes=v},set roll(v){ROLL=v},
  setScore:v=>{score=v;checkPowers();hud()},setStars:n=>{stars=n;hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,
  gameOver:()=>gameOver(),
@@ -1381,8 +1532,11 @@ if(window.__FS_TEST__)window.__fs={
  toClip:(x,y)=>({x:(x-CL_X0)*CL_K,y:(y-CL_Y0)*CL_K}),get time(){return time},seedDemo:()=>seedBlenderDemo(),seedMega:()=>seedMegaDemo(),seedParty:()=>seedPartyDemo(),
  get keep(){const K=blend&&blend.keep;return K?{t:K.b.t,x:K.b.x,y:K.b.y,r:K.b.r,R:K.b.R}:null},
  get texts(){return texts.map(t=>({txt:t.txt,wait:t.wait||0,on:!(t.wait>0),y:t.y,life:t.life,stage:!!t.stage}))},get demo(){return demo}};
-for(const im of document.querySelectorAll('.pgt .fi'))im.src=guideIcon(STRAW);
-reset();layout();requestAnimationFrame(frame);
+// ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
+// a saved choice that is no longer offered (Classic, say) goes back to the default
+{const saved=store.get('fs_style','');useStyle(new URLSearchParams(location.search).get('style')||(STYLES[saved]&&!STYLES[saved].hidden?saved:'cartoon'))}
+storeArt();
+reset();layout();requestAnimationFrame(frame);preloadStyles();
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);
 }
