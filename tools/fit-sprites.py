@@ -4,185 +4,259 @@
   npm run style -- path/to/gems.png            (or: python3 tools/fit-sprites.py path/to/gems.png)
   npm run style -- pixel.png --pixel           pixel art, drawn without smoothing so it stays crisp
   npm run style -- sheet.jpg --style gems --name "Gem stones"
+  npm run style -- --remove potato             take a style out again
+  npm run style                                just make everything again from the sheets in art/
 
 SHEET: a picture of the 12 fruit in order (rows of 4, smallest first: blueberry, strawberry, lime, plum / kiwi, apple,
 orange, dragon fruit / coconut, pineapple, watermelon, pumpkin) on a flat black background.
 The style is named after the file (gems.png or gems-sheet.jpg: style "gems", shown in the menu as "Gems") unless
---style / --name say otherwise. Running it again for the same style replaces that style (keeping its name and --pixel).
+--style / --name say otherwise. Adding a sheet for a style that's there already replaces it (keeping its name and --pixel).
+
+One shape per fruit, for every style. Each fruit collides with the same circles whatever it looks like, so switching
+styles mid-game never moves a fruit. Those circles are fitted to the consensus of all the styles' pictures of that fruit
+(each lined up on its middle and sized to the same area: where a third of them or more are, the fruit is), so no one style's quirk
+decides the shape; then each style's pictures are moved and sized to sit on them as closely as they can. Adding a style
+nudges the shapes a little, for every style: that's why every style is made again each time, from its sheet in art/.
 
 It writes:
-  - art/STYLE-sheet.EXT   the sheet itself, kept so the style can be made again
-  - styles/STYLE.webp     all the fruit, cut out and packed into one picture (the game loads this)
-  - index.html            the style's data, between `// style:STYLE` and `// end style:STYLE`, so it shows in the menu
-  - art/STYLE-check.png   for you to look at: each fruit dimmed, its collision outline in yellow, red where something
-                          is drawn but doesn't collide (should be only stems, leaves, spikes), blue where something
-                          collides but isn't drawn (should be next to none)
-and prints, per fruit, how many circles it got and how closely they match. Then run `npm test`: a test checks every
-style's outlines against what is painted.
+  - art/STYLE-sheet.EXT     the sheet itself, kept so the style can be made again
+  - styles/STYLE.webp       each style's fruit, cut out and packed into one picture (the game loads this)
+  - index.html              the shapes (between `// geometry` and `// end geometry`) and each style's data (between
+                            `// style:STYLE` and `// end style:STYLE`), so they show in the Fruit style menu
+  - art/STYLE-check.png     for you to look at (not kept in git): each fruit dimmed, the shape it collides with in
+                            yellow, red where something is drawn but doesn't collide (should be only stems, leaves,
+                            spikes, fuzz), blue where something collides but isn't drawn (should be next to none)
+and prints, per fruit, how closely each style's picture matches the shared shape. Then run `npm test`: a test checks
+every style against what is painted.
 
-For each fruit it finds:
+For each fruit in a sheet it finds:
   - the fruit, cut out: everything not black, with black pockets (inside a curly vine, say) see-through, and soft
     edges recovered from how bright the edge pixels are against the black;
   - its body: the fruit without thin bits (stems, leaves, spikes), by an opening a sixth of its size wide. For the
     fruit listed in --leafy, green is not body either (a leaf on an orange, a crown on a pineapple);
-  - its size unit: the radius of a circle with the same area as the body, so every style fills the jar alike;
-  - its collision shape: a few circles, nudged to match the body as closely as possible, keeping only those that help;
   - where its face goes: on the body's middle line, as big as fits inside the body.
 Needs numpy, scipy and Pillow.
 """
-import sys, json, re, argparse, os
+import sys, json, re, argparse, os, shutil
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument('sheet', help='the sprite sheet: a picture of the 12 fruit on black')
+ap.add_argument('sheet', nargs='?', help='the sprite sheet: a picture of the 12 fruit on black')
 ap.add_argument('style', nargs='?', help='(old form) the style id; same as --style')
 ap.add_argument('--style', dest='style_opt', default=None, help='the style id (default: from the file name)')
-ap.add_argument('--leafy', default='5,6,9,11', help='fruit (0-11) whose green parts are not body')
 ap.add_argument('--name', default=None, help='the name shown in the menu (default: the id, capitalised)')
 ap.add_argument('--pixel', action='store_true', help='pixel art: drawn without smoothing, so it stays crisp')
+ap.add_argument('--remove', metavar='STYLE', help='take this style out of the game')
+ap.add_argument('--leafy', default='5,6,9,11', help='fruit (0-11) whose green parts are not body')
 ap.add_argument('--game', default=os.path.join(os.path.dirname(__file__), '..', 'index.html'))
 A = ap.parse_args()
-A.style = A.style_opt or A.style or re.sub(r'[-_ ]?sheet$', '', os.path.splitext(os.path.basename(A.sheet))[0], flags=re.I)
-A.style = re.sub(r'\W+', '_', A.style.lower()).strip('_')
-if not re.match(r'^[a-z]\w*$', A.style) or A.style == 'classic': sys.exit(f'pick a style id with --style (got {A.style!r})')
-ROOT = os.path.dirname(os.path.abspath(A.game))
 LEAFY = {int(x) for x in A.leafy.split(',') if x}
 NAMES = ['Blueberry', 'Strawberry', 'Lime', 'Plum', 'Kiwi', 'Apple', 'Orange', 'Dragon fruit', 'Coconut', 'Pineapple', 'Watermelon', 'Pumpkin']
+ROOT = os.path.dirname(os.path.abspath(A.game)); ART = os.path.join(ROOT, 'art')
+GAME = open(A.game).read()
+STYLE_PAT = lambda s: re.compile(rf" // style:{re.escape(s)}\n.*? // end style:{re.escape(s)}\n", re.S)
+GEO_PAT = re.compile(r"// geometry\n.*?// end geometry\n", re.S)
+f3 = lambda z: float('%.3g' % z)
 
 def disk(r):
     y, x = np.ogrid[-r:r + 1, -r:r + 1]; return x * x + y * y <= r * r
 
-# ---- cut the sheet into its 12 fruit
-img = np.asarray(Image.open(A.sheet).convert('RGB')).astype(float); H, W = img.shape[:2]
-v = img.max(2); dark = v < 18
-lab, n = nd.label(dark); sz = nd.sum(dark, lab, range(1, n + 1))
-edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
-pockets = {i + 1 for i, s in enumerate(sz) if s > 120}
-fg = ~np.isin(lab, list(edge | pockets))
-fl, fn = nd.label(fg); fs = nd.sum(fg, fl, range(1, fn + 1))
-big = [i + 1 for i, s in enumerate(fs) if s > 2000]
-if len(big) != 12: sys.exit(f'expected 12 fruit, found {len(big)}')
-cen = {i: nd.center_of_mass(fl == i) for i in big}
-order = sorted(big, key=lambda i: (int(cen[i][0] // (H / 3)), cen[i][1]))
-own = {i: fl == i for i in order}
-for s in (i + 1 for i, x in enumerate(fs) if 30 < x <= 2000):  # crumbs: a leaf drawn apart from its fruit
-    cy, cx = nd.center_of_mass(fl == s); own[min(order, key=lambda i: np.hypot(cy - cen[i][0], cx - cen[i][1]))] |= fl == s
+def sheet_of(style):
+    sh = sorted(f for f in os.listdir(ART) if f.startswith(style + '-sheet.')) if os.path.isdir(ART) else []
+    return os.path.join(ART, sh[0]) if sh else None
 
-rows, sprites, checks = [], [], []
-for k, i in enumerate(order):
-    ys, xs = np.where(own[i]); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    m = own[i][y0:y1, x0:x1]; c = img[y0:y1, x0:x1]; vv = c.max(2)
-    # soft edges: against black, an edge pixel is its colour times how much of it there is
-    core = nd.binary_erosion(m, iterations=3)
-    _, (iy, ix) = nd.distance_transform_edt(~core, return_indices=True)
-    inner = c[iy, ix]; vin = np.maximum(inner.max(2), 1)
-    band = nd.binary_dilation(m, iterations=2) & ~core
-    a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0
-    rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
-    # the body
-    R0 = np.sqrt(m.sum() / np.pi); r0 = int(round(.16 * R0)); mb = m.copy()
-    # leaf: a clearly coloured pixel whose hue is green, from yellow-green on. Shine (near white) is not leaf, however
-    # green it is. The pineapple's body is golden, so its crown starts a little further along; the pumpkin's leaf is
-    # olive, and its body far from it, so there leaf starts sooner
-    if k in LEAFY:
-        mx, mn = c.max(2), c.min(2); ch = np.maximum(mx - mn, 1e-6)
-        hue = np.where(mx == c[..., 1], 60 * (2 + (c[..., 2] - c[..., 0]) / ch), np.where(mx == c[..., 0], 60 * (((c[..., 1] - c[..., 2]) / ch) % 6), 60 * (4 + (c[..., 0] - c[..., 1]) / ch)))
-        mb &= ~((hue >= {9: 62, 11: 40}.get(k, 55)) & (hue <= 175) & (ch / np.maximum(mx, 1) > .3) & (mx > 40))
-    p = np.pad(mb, r0 + 2); b = nd.binary_opening(p, disk(r0))[r0 + 2:-r0 - 2, r0 + 2:-r0 - 2]
-    l, nl = nd.label(b)
-    if nl > 1: b = l == (np.argmax(nd.sum(b, l, range(1, nl + 1))) + 1)
-    yy, xx = np.where(a > .02); t0, t1, l0, l1 = yy.min(), yy.max() + 1, xx.min(), xx.max() + 1
-    rgba, b = rgba[t0:t1, l0:l1], b[t0:t1, l0:l1]
-    Ab = b.sum(); r = np.sqrt(Ab / np.pi); cy, cx = nd.center_of_mass(b)
-    by, bx = np.nonzero(b); rho2 = ((by - cy) ** 2 + (bx - cx) ** 2).mean() / r ** 2
-    # collision circles: start from the biggest circles inside the body, then nudge them to match it
-    D = nd.distance_transform_edt(np.pad(b, 1))[1:-1, 1:-1]
-    Y, X = np.mgrid[0:b.shape[0], 0:b.shape[1]]
-    cand = [(y, x, D[y, x]) for y in range(0, b.shape[0], 3) for x in range(0, b.shape[1], 3) if D[y, x] > r * .18]
-    cov = np.zeros_like(b); parts = []
+# ---- which styles: those in the game (in their order), plus the one being added; each with its sheet, name and flags
+styles = []  # [id, sheet, name, pixel]
+for sid in re.findall(r" // style:(\w+)\n", GAME):
+    blk = STYLE_PAT(sid).search(GAME)[0]
+    styles.append([sid, sheet_of(sid), re.search(r"name:'((?:[^'\\]|\\.)*)'", blk)[1].replace("\\'", "'"), 'pixel:true' in blk])
+if A.remove:
+    if A.remove not in [s[0] for s in styles]: sys.exit(f'no style {A.remove!r} in the game')
+    styles = [s for s in styles if s[0] != A.remove]
+    for f in [os.path.join(ROOT, 'styles', A.remove + '.webp'), os.path.join(ART, A.remove + '-check.png'), sheet_of(A.remove)]:
+        if f and os.path.exists(f): os.remove(f); print('removed', f)
+if A.sheet:
+    sid = A.style_opt or A.style or re.sub(r'[-_ ]?sheet$', '', os.path.splitext(os.path.basename(A.sheet))[0], flags=re.I)
+    sid = re.sub(r'\W+', '_', sid.lower()).strip('_')
+    if not re.match(r'^[a-z]\w*$', sid) or sid == 'classic': sys.exit(f'pick a style id with --style (got {sid!r})')
+    keep = os.path.join(ART, sid + '-sheet' + os.path.splitext(A.sheet)[1].lower()); os.makedirs(ART, exist_ok=True)
+    if os.path.abspath(A.sheet) != os.path.abspath(keep):
+        for f in os.listdir(ART):  # a new sheet for a style replaces its old one
+            if f.startswith(sid + '-sheet.'): os.remove(os.path.join(ART, f))
+        shutil.copyfile(A.sheet, keep); print('kept the sheet as', keep)
+    old = next((s for s in styles if s[0] == sid), None)
+    entry = [sid, keep, A.name or (old[2] if old else sid.replace('_', ' ').capitalize()), A.pixel or bool(old and old[3])]
+    if old: styles[styles.index(old)] = entry
+    else: styles.append(entry)
+for s in styles:
+    if not s[1]: sys.exit(f'no sheet for the {s[0]} style in art/ (art/{s[0]}-sheet.png, say)')
+if not styles: sys.exit('no styles: give a sheet')
+
+# ---- cut a sheet into its 12 fruit: each one's picture (RGBA), its body (a mask the same size), and the body's
+# middle and equal-area radius in that picture's pixels
+def cut(path):
+    img = np.asarray(Image.open(path).convert('RGB')).astype(float); H, W = img.shape[:2]
+    v = img.max(2); dark = v < 18
+    lab, n = nd.label(dark); sz = nd.sum(dark, lab, range(1, n + 1))
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    pockets = {i + 1 for i, s in enumerate(sz) if s > 120}
+    fg = ~np.isin(lab, list(edge | pockets))
+    fl, fn = nd.label(fg); fs = nd.sum(fg, fl, range(1, fn + 1))
+    big = [i + 1 for i, s in enumerate(fs) if s > 2000]
+    if len(big) != 12: sys.exit(f'{path}: expected 12 fruit, found {len(big)}')
+    cen = {i: nd.center_of_mass(fl == i) for i in big}
+    order = sorted(big, key=lambda i: (int(cen[i][0] // (H / 3)), cen[i][1]))
+    own = {i: fl == i for i in order}
+    for s in (i + 1 for i, x in enumerate(fs) if 30 < x <= 2000):  # crumbs: a leaf drawn apart from its fruit
+        cy, cx = nd.center_of_mass(fl == s); own[min(order, key=lambda i: np.hypot(cy - cen[i][0], cx - cen[i][1]))] |= fl == s
+    out = []
+    for k, i in enumerate(order):
+        ys, xs = np.where(own[i]); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        m = own[i][y0:y1, x0:x1]; c = img[y0:y1, x0:x1]; vv = c.max(2)
+        # soft edges: against black, an edge pixel is its colour times how much of it there is
+        core = nd.binary_erosion(m, iterations=3)
+        _, (iy, ix) = nd.distance_transform_edt(~core, return_indices=True)
+        inner = c[iy, ix]; vin = np.maximum(inner.max(2), 1)
+        band = nd.binary_dilation(m, iterations=2) & ~core
+        a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0
+        rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
+        # the body
+        R0 = np.sqrt(m.sum() / np.pi); r0 = int(round(.16 * R0)); mb = m.copy()
+        # leaf: a clearly coloured pixel whose hue is green, from yellow-green on. Shine (near white) is not leaf, however
+        # green it is. The pineapple's body is golden, so its crown starts a little further along; the pumpkin's leaf
+        # is olive, and its body far from it, so there leaf starts sooner
+        if k in LEAFY:
+            mx, mn = c.max(2), c.min(2); ch = np.maximum(mx - mn, 1e-6)
+            hue = np.where(mx == c[..., 1], 60 * (2 + (c[..., 2] - c[..., 0]) / ch), np.where(mx == c[..., 0], 60 * (((c[..., 1] - c[..., 2]) / ch) % 6), 60 * (4 + (c[..., 0] - c[..., 1]) / ch)))
+            mb &= ~((hue >= {9: 62, 11: 40}.get(k, 55)) & (hue <= 175) & (ch / np.maximum(mx, 1) > .3) & (mx > 40))
+        p = np.pad(mb, r0 + 2); b = nd.binary_opening(p, disk(r0))[r0 + 2:-r0 - 2, r0 + 2:-r0 - 2]
+        l, nl = nd.label(b)
+        if nl > 1: b = l == (np.argmax(nd.sum(b, l, range(1, nl + 1))) + 1)
+        yy, xx = np.where(a > .02); t0, t1, l0, l1 = yy.min(), yy.max() + 1, xx.min(), xx.max() + 1
+        rgba, b = rgba[t0:t1, l0:l1], b[t0:t1, l0:l1]
+        cy, cx = nd.center_of_mass(b)
+        out.append(dict(rgba=rgba, body=b, at=[cx, cy], px=np.sqrt(b.sum() / np.pi)))
+    return out
+
+CUT = {}
+for s in styles:
+    print('cutting', os.path.relpath(s[1], ROOT)); CUT[s[0]] = cut(s[1])
+
+# ---- the shared shapes. Bodies are compared on one grid in size units (L each side of the middle, S cells per unit)
+L, S = 1.8, 48
+gu = (np.arange(int(2 * L * S)) + .5) / S - L
+GX, GY = np.meshgrid(gu, gu)
+def sample(f, at, px):  # a style's body, seen on the grid, its middle at `at` and px pixels to a size unit
+    b = f['body']; x = np.round(at[0] + GX * px).astype(int); y = np.round(at[1] + GY * px).astype(int)
+    ok = (x >= 0) & (y >= 0) & (x < b.shape[1]) & (y < b.shape[0])
+    return ok & b[np.clip(y, 0, b.shape[0] - 1), np.clip(x, 0, b.shape[1] - 1)]
+def union(P, X=GX, Y=GY):
+    U = np.zeros(X.shape, bool)
+    for u, v, w in P: U |= (X - u) ** 2 + (Y - v) ** 2 <= w * w
+    return U
+iou = lambda U, B: (U & B).sum() / max((U | B).sum(), 1)
+
+def fit_circles(B):  # a few circles matching a mask on the grid: biggest circles inside first, then nudged to match
+    D = nd.distance_transform_edt(np.pad(B, 1))[1:-1, 1:-1] / S; Ab = B.sum()
+    cand = [(GX[y, x], GY[y, x], D[y, x]) for y in range(0, B.shape[0], 2) for x in range(0, B.shape[1], 2) if D[y, x] > .18]
+    cov = np.zeros_like(B); P = []
     for _ in range(7):
-        def gain(y, x, R):  # how much of the body this circle would add
-            sl = np.s_[int(max(0, y - R)):int(y + R + 1), int(max(0, x - R)):int(x + R + 1)]
-            return (((Y[sl] - y) ** 2 + (X[sl] - x) ** 2 <= R * R) & ~cov[sl]).sum()
-        y, x, R = max(cand, key=lambda c_: gain(*c_))
-        cov |= (Y - y) ** 2 + (X - x) ** 2 <= R * R; parts.append((x, y, R))
+        u, v, w = max(cand, key=lambda c: (((GX - c[0]) ** 2 + (GY - c[1]) ** 2 <= c[2] ** 2) & ~cov).sum())
+        cov |= (GX - u) ** 2 + (GY - v) ** 2 <= w * w; P.append([u, v, w])
         if cov.sum() / Ab >= .985: break
-    # matched on a grid with room round the picture, so a circle can't grow past its edge unnoticed
-    q = max(1, int(round(r / 40))); M = int(np.ceil(.5 * r / q)); bs = np.pad(b[::q, ::q], M); Ys, Xs = np.mgrid[0:bs.shape[0], 0:bs.shape[1]]
-    P = [[x / q + M, y / q + M, R / q] for x, y, R in parts]
-    def match(P):
-        U = np.zeros_like(bs)
-        for x, y, R in P: U |= (Xs - x) ** 2 + (Ys - y) ** 2 <= R * R
-        return (U & bs).sum() / (U | bs).sum()
-    cur = match(P)
-    for stp in (2, 1, .5, .5, .25, .25):
+    cur = iou(union(P), B)
+    for stp in (.04, .02, .01, .01, .005, .005):
         for j in range(len(P)):
             for d in range(3):
                 for sg in (stp, -stp):
-                    T = [p_[:] for p_ in P]; T[j][d] += sg; mv = match(T)
+                    T = [p[:] for p in P]; T[j][d] += sg; mv = iou(union(T), B)
                     if mv > cur + 1e-5: P, cur = T, mv
-        while len(P) > 1:
-            drops = [match(P[:j] + P[j + 1:]) for j in range(len(P))]; j = int(np.argmax(drops))
+        while len(P) > 1:  # keep only the circles that help
+            drops = [iou(union(P[:j] + P[j + 1:]), B) for j in range(len(P))]; j = int(np.argmax(drops))
             if cur - drops[j] < .006: P.pop(j); cur = drops[j]
             else: break
-    parts = [((x - M) * q, (y - M) * q, R * q) for x, y, R in P]
-    fx = int(round(cx)); col = D[:, fx]; fy = int(np.argmax(col)); fr = col[fy]
-    f3 = lambda z: float('%.3g' % z)
-    pr = [[f3((x - cx) / r), f3((y - cy) / r), f3(R / r)] for x, y, R in parts]
-    if len(pr) == 1: pr[0][0] = pr[0][1] = 0
-    rows.append(dict(at=[round(cx, 1), round(cy, 1)], px=round(r, 2), parts=pr,
-                     face=[f3((fx - cx) / r), f3((fy - cy) / r), f3(fr / r)],
-                     box=[f3((bx.min() - cx) / r), f3((by.min() - cy) / r), f3((bx.max() + 1 - cx) / r), f3((by.max() + 1 - cy) / r)],
-                     vis=[f3(-cx / r), f3(-cy / r), f3((rgba.shape[1] - cx) / r), f3((rgba.shape[0] - cy) / r)], rho2=round(rho2, 3)))
-    sprites.append(rgba); checks.append((rgba, parts, cx, cy, r))
-    print(f'{NAMES[k]:13s} {len(pr)} circles, match {cur:.3f}')
+    return P
 
-# ---- pack the sprites into one picture: three rows of four
-G = 4; grid = [sprites[i * 4:i * 4 + 4] for i in range(3)]
-Wt = max(sum(s.shape[1] + G for s in g) for g in grid) + G; Ht = sum(max(s.shape[0] for s in g) + G for g in grid) + G
-atlas = np.zeros((Ht, Wt, 4), np.uint8); y = G
-for gi, g in enumerate(grid):
-    x = G
-    for j, s in enumerate(g):
-        atlas[y:y + s.shape[0], x:x + s.shape[1]] = s; rows[gi * 4 + j]['src'] = [x, y, s.shape[1], s.shape[0]]; x += s.shape[1] + G
-    y += max(s.shape[0] for s in g) + G
-root = os.path.dirname(os.path.abspath(A.game)); os.makedirs(os.path.join(root, 'styles'), exist_ok=True)
-out = os.path.join(root, 'styles', A.style + '.webp'); Image.fromarray(atlas).save(out, quality=88, method=6)
-print('wrote', out, os.path.getsize(out) // 1024, 'KB')
+def place(f, P, at, px):  # move and size a style's picture until its body matches the circles best
+    U = union(P); cur = iou(U, sample(f, at, px))
+    for stp in (.04, .02, .01, .005, .0025):
+        for _ in range(3):
+            for d in range(3):
+                for sg in (1, -1):
+                    t = [at[0], at[1], px]; t[d] += sg * stp * px; mv = iou(U, sample(f, t[:2], t[2]))
+                    if mv > cur + 1e-6: at, px, cur = t[:2], t[2], mv
+    return at, px, cur
 
-# ---- the style's data, into the game
-keys = ['src', 'at', 'px', 'parts', 'face', 'box', 'vis', 'rho2']
-data = ',\n  '.join(json.dumps({k: f[k] for k in keys}, separators=(',', ':')) for f in rows)
-g = open(A.game).read()
-pat = re.compile(rf" // style:{re.escape(A.style)}\n.*? // end style:{re.escape(A.style)}\n", re.S)
-old = pat.search(g)
-if old and not A.name: A.name = (re.search(r"name:'([^']*)'", old[0]) or [None, None])[1]
-if old and 'pixel:true' in old[0]: A.pixel = True
-name = (A.name or A.style.replace('_', ' ').capitalize()).replace("'", "\\'")
-px = ',pixel:true' if A.pixel else ''
-block = f" // style:{A.style}\n {A.style}:{{name:'{name}',img:'styles/{A.style}.webp'{px},fruit:[\n  {data}]}},\n // end style:{A.style}\n"
-if old: g = pat.sub(lambda _: block, g)
-else:  # a new style goes last, after the other styles (the menu lists them in this order)
-    ends = list(re.finditer(r" // end style:[\w-]+\n", g))
-    if not ends: sys.exit('could not find where the styles are in ' + A.game)
-    g = g[:ends[-1].end()] + block + g[ends[-1].end():]
-open(A.game, 'w').write(g); print('updated', A.game)
+GEO, PLACE = [], {s[0]: [] for s in styles}
+for k in range(12):
+    pl = {s[0]: (CUT[s[0]][k]['at'], CUT[s[0]][k]['px']) for s in styles}
+    for rnd in range(3):
+        # where the styles' bodies are: in a third of them or more. Where they disagree the shape leans outward, as a
+        # gap (under one style's dimple, say) is far less to see than one fruit's picture sinking into another's
+        C = np.mean([sample(CUT[sid][k], *pl[sid]) for sid in pl], axis=0) >= 1 / 3 - 1e-9
+        l, nl = nd.label(C)
+        if nl > 1: C = l == (np.argmax(nd.sum(C, l, range(1, nl + 1))) + 1)
+        # size unit: the consensus body's own middle and equal-area radius
+        cx, cy, rr = GX[C].mean(), GY[C].mean(), np.sqrt(C.sum() / np.pi) / S
+        P = [[(u - cx) / rr, (v - cy) / rr, w / rr] for u, v, w in fit_circles(C)]
+        if len(P) == 1: P[0][0] = P[0][1] = 0
+        pl = {sid: place(CUT[sid][k], P, *pl[sid])[:2] for sid in pl}
+    U = union(P)
+    rho2 = (GX[U] ** 2 + GY[U] ** 2).mean() / (np.sqrt(U.sum() / np.pi) / S) ** 2
+    GEO.append(dict(parts=[[f3(u), f3(v), f3(w)] for u, v, w in P],
+                    box=[f3(GX[U].min()), f3(GY[U].min()), f3(GX[U].max()), f3(GY[U].max())], rho2=round(rho2, 3)))
+    line = []
+    for sid in pl:
+        at, px, m = place(CUT[sid][k], P, *pl[sid]); PLACE[sid].append((at, px)); line.append(f'{sid} {m:.3f}')
+    print(f'{NAMES[k]:13s} {len(P)} circles; match {", ".join(line)}')
 
-# ---- keep the sheet, and draw the check picture
-import shutil
-keep = os.path.join(ROOT, 'art', A.style + '-sheet' + os.path.splitext(A.sheet)[1].lower())
-os.makedirs(os.path.dirname(keep), exist_ok=True)
-if os.path.abspath(A.sheet) != os.path.abspath(keep): shutil.copyfile(A.sheet, keep); print('kept the sheet as', keep)
-tiles = []
-for rgba, parts, cx, cy, r in checks:
-    h, w = rgba.shape[:2]; a = rgba[..., 3] > 128; Y, X = np.mgrid[0:h, 0:w]; U = np.zeros((h, w), bool)
-    for x, y, R in parts: U |= (X - x) ** 2 + (Y - y) ** 2 <= R * R
-    o = np.full((h, w, 3), 30.); o[a] = rgba[a, :3] * .45 + 30
-    o[a & ~U] = [255, 60, 60]; o[U & ~a] = [60, 140, 255]; o[U & ~nd.binary_erosion(U, iterations=2)] = [255, 255, 0]
-    t = Image.fromarray(o.astype(np.uint8)); t.thumbnail((300, 300)); tiles.append(t)
-sheet_img = Image.new('RGB', (1200, 900), (20, 20, 20))
-for i, t in enumerate(tiles): sheet_img.paste(t, ((i % 4) * 300 + (300 - t.width) // 2, (i // 4) * 300 + (300 - t.height) // 2))
-chk = os.path.join(ROOT, 'art', A.style + '-check.png'); sheet_img.save(chk)
-print(f"\ndone: style '{A.style}' (\"{name}\") is in the game's Fruit style menu.\nlook at {chk}, then run npm test")
+# ---- each style: its pictures packed into one, its data, and its check picture
+blocks = []
+for sid, sheet, name, pixel in styles:
+    rows, sprites = [], []
+    for k, f in enumerate(CUT[sid]):
+        (cx, cy), r = PLACE[sid][k]; rgba = f['rgba']
+        D = nd.distance_transform_edt(np.pad(f['body'], 1))[1:-1, 1:-1]
+        fx = int(round(min(max(cx, 0), D.shape[1] - 1))); col = D[:, fx]; fy = int(np.argmax(col))
+        rows.append(dict(at=[round(cx, 1), round(cy, 1)], px=round(r, 2), face=[f3((fx - cx) / r), f3((fy - cy) / r), f3(col[fy] / r)],
+                         vis=[f3(-cx / r), f3(-cy / r), f3((rgba.shape[1] - cx) / r), f3((rgba.shape[0] - cy) / r)]))
+        sprites.append(rgba)
+    G = 4; grid = [sprites[i * 4:i * 4 + 4] for i in range(3)]
+    Wt = max(sum(s.shape[1] + G for s in g) for g in grid) + G; Ht = sum(max(s.shape[0] for s in g) + G for g in grid) + G
+    atlas = np.zeros((Ht, Wt, 4), np.uint8); y = G
+    for gi, g in enumerate(grid):
+        x = G
+        for j, s in enumerate(g):
+            atlas[y:y + s.shape[0], x:x + s.shape[1]] = s; rows[gi * 4 + j]['src'] = [x, y, s.shape[1], s.shape[0]]; x += s.shape[1] + G
+        y += max(s.shape[0] for s in g) + G
+    os.makedirs(os.path.join(ROOT, 'styles'), exist_ok=True)
+    Image.fromarray(atlas).save(os.path.join(ROOT, 'styles', sid + '.webp'), quality=88, method=6)
+    data = ',\n  '.join(json.dumps({k: f[k] for k in ['src', 'at', 'px', 'face', 'vis']}, separators=(',', ':')) for f in rows)
+    nm = name.replace('\\', '\\\\').replace("'", "\\'")
+    blocks.append(f" // style:{sid}\n {sid}:{{name:'{nm}',img:'styles/{sid}.webp'{',pixel:true' if pixel else ''},fruit:[\n  {data}]}},\n // end style:{sid}\n")
+    tiles = []
+    for k, f in enumerate(CUT[sid]):
+        (cx, cy), r = PLACE[sid][k]; rgba = f['rgba']; h, w = rgba.shape[:2]; a = rgba[..., 3] > 128
+        Y, X = np.mgrid[0:h, 0:w]; U = union([(cx + u * r, cy + v * r, q * r) for u, v, q in GEO[k]['parts']], X, Y)
+        o = np.full((h, w, 3), 30.); o[a] = rgba[a, :3] * .45 + 30
+        o[a & ~U] = [255, 60, 60]; o[U & ~a] = [60, 140, 255]; o[U & ~nd.binary_erosion(U, iterations=2)] = [255, 255, 0]
+        t = Image.fromarray(o.astype(np.uint8)); t.thumbnail((300, 300)); tiles.append(t)
+    chk = Image.new('RGB', (1200, 900), (20, 20, 20))
+    for i, t in enumerate(tiles): chk.paste(t, ((i % 4) * 300 + (300 - t.width) // 2, (i // 4) * 300 + (300 - t.height) // 2))
+    chk.save(os.path.join(ART, sid + '-check.png'))
+
+# ---- into the game: the shapes, then the styles, in place of the old ones
+geo = ',\n '.join(json.dumps(g, separators=(',', ':')) for g in GEO)
+gblock = ("// geometry\n// Every fruit style collides with these shapes, so switching styles never moves a fruit. Made by tools/fit-sprites.py\n"
+          "// from all the styles' pictures together; each style's pictures are moved and sized to sit on them. Per fruit: the circles\n"
+          "// its body is made of (x, y, radius, in size units from its middle), its body's bounds, and how its mass spreads (rho2).\n"
+          f"const GEO=[\n {geo}];\n// end geometry\n")
+g = GEO_PAT.sub(lambda _: gblock, GAME) if GEO_PAT.search(GAME) else GAME.replace('const STYLES={', gblock + 'const STYLES={', 1)
+cls = g.index("classic:{name:'Classic'"); anchor = g.index('\n', cls) + 1  # the styles go after Classic, in order
+g = re.sub(r" // style:(\w+)\n.*? // end style:\1\n", '', g, flags=re.S)
+g = g[:anchor] + ''.join(blocks) + g[anchor:]
+open(A.game, 'w').write(g)
+print(f"\ndone: {', '.join(s[2] for s in styles)} in the game's Fruit style menu, all with the same fruit shapes.")
+print(f"look at {', '.join('art/' + s[0] + '-check.png' for s in styles)}, then run npm test")

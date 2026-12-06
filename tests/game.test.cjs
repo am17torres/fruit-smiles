@@ -1339,23 +1339,24 @@ describe('fruit', () => {
   async function paintedVsOutline(g, id) {
     return g.page.evaluate(async id => {
       const st = window.__fs.STYLES[id], im = new Image(); im.src = st.img; await im.decode();
-      return st.fruit.map(F => {
+      return st.fruit.map((F, i) => {
         const [sx, sy, w, h] = F.src, c = document.createElement('canvas'); c.width = w; c.height = h;
         const x = c.getContext('2d'); x.drawImage(im, sx, sy, w, h, 0, 0, w, h);
         const A = x.getImageData(0, 0, w, h).data, painted = (px, py) => px >= 0 && py >= 0 && px < w && py < h && A[(py * w + px) * 4 + 3] > 128;
-        const [cx, cy] = F.at, r = F.px, inside = (px, py) => F.parts.some(([u, v, k]) => (px - cx - u * r) ** 2 + (py - cy - v * r) ** 2 <= (k * r) ** 2);
+        const [cx, cy] = F.at, r = F.px, inside = (px, py) => window.__fs.GEO[i].parts.some(([u, v, k]) => (px - cx - u * r) ** 2 + (py - cy - v * r) ** 2 <= (k * r) ** 2);
         let n = 0, on = 0;
         for (let py = 0; py < h; py += 2) for (let px = 0; px < w; px += 2) if (inside(px, py)) { n++; if (painted(px, py)) on++; }
         // from the middle straight out, along the lower half (where nothing leafy grows): where the paint ends vs where the outline ends
-        let worst = 0;
-        for (let d = 20; d <= 160; d += 10) {
-          const ux = Math.cos(d * Math.PI / 180), uy = Math.sin(d * Math.PI / 180), end = f => { let s = 0; while (s < 3 * r && f(Math.round(cx + ux * s), Math.round(cy + uy * s))) s++; return s; };
+        let past = 0, gap = 0;
+        for (let a = 20; a <= 160; a += 10) {
+          const ux = Math.cos(a * Math.PI / 180), uy = Math.sin(a * Math.PI / 180), end = f => { let s = 0; while (s < 3 * r && f(Math.round(cx + ux * s), Math.round(cy + uy * s))) s++; return s; };
           // solid paint: wisps and tufts under 12 pixels thick (a coconut's hairs, in pictures ~330 pixels across) are
           // drawn, not part of the fruit's edge
           const solid = (px, py) => painted(px, py) && painted(px - 6, py) && painted(px + 6, py) && painted(px, py - 6) && painted(px, py + 6);
-          worst = Math.max(worst, Math.abs(end(solid) + 6 - end(inside)) / r);
+          const e = (end(solid) + 6 - end(inside)) / r;
+          past = Math.max(past, e); gap = Math.max(gap, -e);
         }
-        return { painted: on / n, edge: worst };
+        return { painted: on / n, past, gap };
       });
     }, id);
   }
@@ -1364,13 +1365,19 @@ describe('fruit', () => {
     const g = await openGame({ start: false });
     const T = await g.page.evaluate(() => window.__fs.T);
     const ids = await g.page.evaluate(() => Object.keys(window.__fs.STYLES).filter(k => window.__fs.STYLES[k].img));
-    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel', 'potato']);
+    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel']);
     for (const id of ids) { const pixelArt = await g.page.evaluate(id => !!window.__fs.STYLES[id].pixel, id); (await paintedVsOutline(g, id)).forEach((x, i) => {
-      assert.ok(x.painted > 0.97, `${id} ${T[i][0]}: ${(100 * (1 - x.painted)).toFixed(1)}% of what collides is see-through`);
-      // a fruit's own edge, from the middle down and round its sides, is within 6% of its size of the outline: no visible gaps or overlaps
-      // (not the dragon fruit's: its spikes stick out all round, and like stems and leaves they are only drawn).
-      // Pixel art's edge is a staircase of blocks, about 5% of a fruit each: a smooth outline is within one of them
-      if (T[i][0] !== 'Dragon fruit') assert.ok(x.edge < (pixelArt ? 0.09 : 0.06), `${id} ${T[i][0]}: paint and outline part by ${(100 * x.edge).toFixed(1)}% of its size`);
+      // one shape for every style sits a little outside the slimmest picture, so a sliver of it can be empty (at most
+      // the dip at an apple's top or bottom: about 4%)
+      assert.ok(x.painted > 0.95, `${id} ${T[i][0]}: ${(100 * (1 - x.painted)).toFixed(1)}% of what collides is see-through`);
+      // Every style collides with the same shapes, so each picture only sits close to its fruit's shape. From the middle
+      // down and round the sides, a picture never reaches more than 6% of the fruit's size past it (no sinking into a
+      // neighbour); pixel art's edge is a staircase of blocks, about 5% of a fruit each, so there one block more.
+      // (Not the dragon fruit's: its spikes stick out all round, and like stems and leaves they are only drawn.)
+      if (T[i][0] !== 'Dragon fruit') assert.ok(x.past < (pixelArt ? 0.09 : 0.06), `${id} ${T[i][0]}: the picture reaches ${(100 * x.past).toFixed(1)}% of its size past its shape`);
+      // Where styles differ the shape leans outward, so the gaps can be bigger, but only under a dimple (the dip at the
+      // bottom of an apple or a plum, filled for the styles that are round there), never more than a tenth or so
+      if (T[i][0] !== 'Dragon fruit') assert.ok(x.gap < 0.11, `${id} ${T[i][0]}: a gap of ${(100 * x.gap).toFixed(1)}% of its size between its picture and its shape`);
     }); }
     await g.close();
   });
@@ -1398,9 +1405,9 @@ describe('fruit', () => {
     const g = await openGame();
     await g.page.tap('#pauseB');
     await g.page.tap('#oStyle');
-    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['potato', 'Potato']]);
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel']]);
     await g.page.tap('#sClose');
-    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'potato']) S[k].hidden = true; });
+    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel']) S[k].hidden = true; });
     await g.page.tap('#resume');
     await g.page.tap('#pauseB');
     assert.equal(await g.page.isVisible('#oStyle'), false);
@@ -1412,11 +1419,12 @@ describe('fruit', () => {
     await g.close();
   });
 
-  test('the menu\'s Fruit style page switches the fruit mid-game, and the choice is kept', async () => {
+  test('the menu\'s Fruit style page switches the look mid-game without moving a single fruit, and the choice is kept', async () => {
     const g = await openGame();
-    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 190, 400, 0); });
-    await g.page.waitForTimeout(800);
-    assert.ok((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length > 2, 'a cartoon apple: circles fitted to its picture');
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear();
+      [5, 3, 4, 6, 1, 2, 3, 1, 0, 7, 0, 2, 4, 1, 8, 5].forEach((t, i) => f.spawn(t, 50 + (i * 83) % 290, -80 - i * 90, (i % 4) * .7)); });
+    await g.page.waitForTimeout(7000);
+    const before = await g.page.evaluate(() => window.__fs.balls());
     await g.page.tap('#pauseB');
     await g.page.tap('#oStyle');
     assert.equal(await g.page.isVisible('#styles'), true);
@@ -1426,9 +1434,12 @@ describe('fruit', () => {
     await g.page.keyboard.press('Escape');
     assert.equal(await g.page.isVisible('#pause'), true, 'Escape goes back to the menu');
     await g.page.tap('#resume');
-    await g.page.waitForTimeout(1000);
-    const [n, want] = await g.page.evaluate(() => [window.__fs.balls()[0].parts.length, window.__fs.STYLES.pixel.fruit[window.__fs.tier('Apple')].parts.length]);
-    assert.equal(n, want, 'the apple in the jar now has the pixel apple\'s shape');
+    await g.page.waitForTimeout(1500);
+    // every style collides with the same shapes, so the pile doesn't shift (a settled pile still creeps a hair on its own)
+    const after = await g.page.evaluate(() => window.__fs.balls());
+    const moved = Math.max(...before.map((b, i) => Math.hypot(b.x - after[i].x, b.y - after[i].y)));
+    assert.ok(moved < 2, `a fruit moved ${moved.toFixed(2)} units when the style changed`);
+    assert.deepEqual(after.map(b => b.parts.length), before.map(b => b.parts.length), 'same shapes');
     await g.reload();
     assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'pixel', 'still pixel next time');
     assert.deepEqual(g.errors, []);
