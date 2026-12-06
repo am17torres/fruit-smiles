@@ -1446,6 +1446,31 @@ describe('fruit', () => {
     await g.close();
   });
 
+  test('the Fruit style page is drawn before it opens, so its pictures never flash in', async () => {
+    const g = await openGame();  // a fresh browser: nothing cached
+    // every style's picture is fetched as the game starts, and its row drawn from it, all while the page is hidden
+    await g.page.waitForFunction(() => Object.values(window.__fs.STYLES).every(s => !s.img || s.ready), null, { timeout: 10000 });
+    await g.page.waitForTimeout(100);
+    const drawn = () => g.page.$$eval('.sty canvas', cs => cs.map(c => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      return n / (c.width * c.height);
+    }));
+    assert.equal(await g.page.isVisible('#styles'), false);
+    const before = await drawn();
+    assert.equal(before.length, 4, 'a row for each style, made ahead');
+    for (const f of before) assert.ok(f > .3, `a row's picture is drawn before the page opens (${(f * 100).toFixed(0)}% painted)`);
+    // opening the page shows those same rows: nothing is made or drawn again
+    await g.page.evaluate(() => { for (const c of document.querySelectorAll('.sty canvas')) c.dataset.was = '1'; });
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStyle');
+    assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'the same rows, not new ones');
+    await g.page.tap('.sty[data-id=gems]');
+    assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'picking a style keeps them too');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
   test('two pumpkins make a mega splash', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });

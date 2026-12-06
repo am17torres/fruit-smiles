@@ -117,7 +117,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .menu{display:grid;gap:10px;margin-top:14px}.menu .go{margin:0}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sty{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;border:3px solid transparent;background:#f3fafc;border-radius:16px;padding:8px 12px;margin:3px 0;font:inherit;font-weight:600;font-size:18px;color:var(--ink);text-align:left}
-.sty img{grid-column:1/3;width:100%;height:auto;aspect-ratio:5/1}
+.sty canvas{grid-column:1/3;width:100%;height:auto;aspect-ratio:5/1}
 .sty[aria-checked=true]{border-color:#4fd067;background:#eafbe9}
 .sty[aria-checked=true] b::after{content:'✓';color:#2f9e44;margin-left:6px}
 .opt{border:0;background:#e9f6fb;color:var(--ink);font-size:18px;font-weight:600;height:52px;border-radius:16px;box-shadow:0 4px 0 #c9e3ee}
@@ -1139,16 +1139,24 @@ function openGuide(){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
 function closeGuide(){$('guide').hidden=true;$('pause').hidden=false}
 // the fruit-style page: each style as a row of five of its fruit; tapping one switches to it at once (and remembers it)
 const STY_SHOW=[0,4,5,6,10]; // blueberry, kiwi, apple, orange, watermelon
-function stylePreview(id){const st=STYLES[id],c=document.createElement('canvas');c.width=500;c.height=100;const g=c.getContext('2d');
+// Each row's picture is drawn once, as soon as that style's sheet is in, so the page never shows them arriving: every
+// style's sheet is fetched in the background as the game starts (the one in use first), and the rows are made then too
+function stylePreview(id,c){const st=STYLES[id],g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
  const was=[style,SHAPE,sheet];style=st;SHAPE=shapesFor(st);sheet=st.ready||null;
- try{STY_SHOW.forEach((t,i)=>icon(g,t,50+i*100,50,90,90,'happy'))}finally{[style,SHAPE,sheet]=was}return c.toDataURL()}
+ try{STY_SHOW.forEach((t,i)=>icon(g,t,50+i*100,50,90,90,'happy'))}finally{[style,SHAPE,sheet]=was}}
+function styleRows(){const L=$('sList');if(L.children.length)return L;
+ for(const id of shownStyles()){const b=document.createElement('button'),c=document.createElement('canvas');
+  b.className='sty';b.setAttribute('role','radio');b.dataset.id=id;c.width=500;c.height=100;
+  b.append(c,Object.assign(document.createElement('b'),{textContent:STYLES[id].name}));b.onclick=()=>pickStyle(id);L.append(b);
+  // drawn when its sheet is in (or, if it can't be had, as the drawn-in-code fruit)
+  if(!STYLES[id].img)stylePreview(id,c);else loadSheet(STYLES[id]).then(()=>stylePreview(id,c))}
+ return L}
 function styleList(){const cur=Object.keys(STYLES).find(k=>STYLES[k]===style);
- $('sList').innerHTML=shownStyles().map(id=>`<button class="sty" role="radio" data-id="${id}" aria-checked="${id===cur}"><img src="${stylePreview(id)}" alt=""><b>${STYLES[id].name}</b></button>`).join('');
- for(const b of $('sList').children)b.onclick=()=>pickStyle(b.dataset.id)}
+ for(const b of styleRows().children)b.setAttribute('aria-checked',b.dataset.id===cur)}
 function pickStyle(id){store.set('fs_style',id);useStyle(id);reshape();styleList()}
-function openStyles(){styleList();$('pause').hidden=true;$('styles').hidden=false;listFade($('sList'));
- // pictures not fetched yet: show each once it arrives
- for(const id of shownStyles())if(STYLES[id].img&&!STYLES[id].ready)loadSheet(STYLES[id]).then(im=>{if(im&&!$('styles').hidden)styleList()})}
+function openStyles(){styleList();$('pause').hidden=true;$('styles').hidden=false;listFade($('sList'))}
+function preloadStyles(){const cur=style.img?loadSheet(style):Promise.resolve();
+ cur.then(()=>{for(const id of shownStyles())if(STYLES[id].img)loadSheet(STYLES[id])}).then(styleRows)}
 // the menu offers Fruit style only when there is more than one to choose from
 const shownStyles=()=>Object.keys(STYLES).filter(k=>!STYLES[k].hidden);
 function styleBtn(){const one=shownStyles().length<2;$('oStyle').hidden=one;$('oStyle').parentElement.style.gridTemplateColumns=one?'1fr':''}
@@ -1431,7 +1439,7 @@ if(window.__FS_TEST__)window.__fs={
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
 // a saved choice that is no longer offered (Classic, say) goes back to the default
 {const saved=store.get('fs_style','');useStyle(new URLSearchParams(location.search).get('style')||(STYLES[saved]&&!STYLES[saved].hidden?saved:'cartoon'))}
-reset();layout();requestAnimationFrame(frame);
+reset();layout();requestAnimationFrame(frame);preloadStyles();
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);
 }
