@@ -642,11 +642,12 @@ const sWarn=()=>{tone(700,.16,'square',.05,.85);setTimeout(()=>tone(520,.3,'squa
 const sGurgle=()=>{for(let i=0;i<9;i++)setTimeout(()=>tone(rnd(140,300)-i*8,.14,'sine',.16,.45),i*150+rnd(0,60))};
 // ---------- music: six recorded soundtracks, picked in the Store, each played on a loop ----------
 // It runs through the same audio context as the sound effects (a media element source into mus.out, then master), so it
-// fades in and out with play and pause, follows the volume slider, wakes with the rest of the sound after an
+// follows the volume slider, wakes with the rest of the sound after an
 // interruption, and isn't cut by the iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS).
-// It plays during a game, and in the Store so a song can be heard as it's picked.
+// It plays during a game, paused too (so the volume slider can be heard as it moves), and in the Store so a song
+// can be heard as it's picked; it fades out on game over, while a clip plays and while the page is hidden.
 const mus={on:false,out:null,el:null,ctx:null,id:'',stop:0};
-function musicSync(){const tr=skinOf('music'),want=vol>0&&(page==='store'||playing&&!paused&&!over);if(want)audio();if(!ac)return;
+function musicSync(){const tr=skinOf('music'),want=vol>0&&!document.hidden&&(page==='store'||playing&&!over&&!clip.open);if(want)audio();if(!ac)return;
  // a media element can only ever feed one context, so a new context gets a new element
  if(!mus.out||mus.ctx!==ac){if(mus.el)mus.el.pause();mus.ctx=ac;mus.out=ac.createGain();mus.out.gain.value=0;mus.out.connect(master);
   mus.el=new Audio();mus.el.loop=true;mus.el.preload='auto';mus.id='';try{ac.createMediaElementSource(mus.el).connect(mus.out)}catch(e){}}
@@ -1365,7 +1366,7 @@ $('resume').onclick=()=>setPause(false);
 $('oRestart').onclick=()=>rsAsk(true);$('oRestartNo').onclick=()=>{rsAsk(false);$('oRestart').focus({preventScroll:true})};$('oRestartYes').onclick=()=>{rsAsk(false);start()};
 $('oVol').oninput=e=>{audio();setVol(e.target.value);musicSync()};$('oVol').onchange=e=>{setVol(e.target.value);store.set('fs_vol',vol);if(!muted)tone(620,.12,'triangle',.1,1.6)};
 $('oSfx').onclick=()=>{muted=!muted;store.set('fs_mute',muted);optLabels();audio()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);musicSync()});
 optLabels();
 $('oFs').onclick=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}};
 for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{optLabels();setTimeout(layout,60)});

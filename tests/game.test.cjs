@@ -80,8 +80,7 @@ describe('audio', () => {
     assert.equal(await g.page.getAttribute('[data-kind=music][data-id=sunday-orchard-combo]', 'aria-pressed'), 'false');
     assert.ok(await g.peakLevel() > AUDIBLE, 'it plays in the Store, so you can hear what you picked');
     await g.page.tap('#shopClose');
-    await g.page.waitForTimeout(700);
-    assert.ok(await g.peakLevel(300) < SILENT, 'and stops in the pause menu');
+    assert.ok(await g.peakLevel() > AUDIBLE, 'and keeps playing in the pause menu');
     await g.page.tap('#resume');
     assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
     const s = await g.state();
@@ -102,10 +101,10 @@ describe('audio', () => {
     await g.page.tap('#pauseB');
     assert.equal(await g.page.inputValue('#oVol'), '80');
     await g.page.fill('#oVol', '30');
-    await g.page.tap('#resume');
     await g.page.waitForTimeout(300);
     const quiet = await g.peakLevel();
-    assert.ok(quiet > SILENT && quiet < loud * 0.4, `quieter music (${quiet} against ${loud})`);
+    assert.ok(quiet > SILENT && quiet < loud * 0.4, `quieter music, heard right there in the pause menu (${quiet} against ${loud})`);
+    await g.page.tap('#resume');
     await g.page.tap('#pauseB');
     await g.page.fill('#oVol', '0');
     await g.page.tap('#resume');
@@ -119,17 +118,20 @@ describe('audio', () => {
     await g.close();
   });
 
-  test('pausing stops the song where it was, and resuming carries on from there', async () => {
+  test('music stops while the page is hidden, and carries on from there when it comes back', async () => {
     const g = await openGame();
     await g.page.waitForFunction(() => window.__fs.s.musAt > 1);
-    await g.page.tap('#pauseB');
+    const hide = h => g.page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    await hide(true);
     await g.page.waitForTimeout(900);
     const at = (await g.state()).musAt;
+    assert.equal((await g.state()).paused, true, 'the game pauses');
     await g.page.waitForTimeout(500);
-    assert.equal((await g.state()).musAt, at, 'stopped while paused');
-    await g.page.tap('#resume');
+    assert.equal((await g.state()).musAt, at, 'the song stopped');
+    await hide(false);
     await g.page.waitForFunction(at => window.__fs.s.musAt > at + .3, at);
     assert.ok((await g.state()).musAt < at + 3, 'carried on rather than starting over');
+    assert.equal((await g.state()).paused, true, 'still paused, with music playing');
     await g.close();
   });
 
@@ -151,13 +153,14 @@ describe('audio', () => {
     await g.close();
   });
 
-  test('pause stops the music and resume brings it back', async () => {
+  test('music keeps playing while paused, and stops on game over', async () => {
     const g = await openGame();
     await g.page.tap('#pauseB');
-    await g.page.waitForTimeout(600);
-    assert.ok(await g.peakLevel(300) < SILENT);
+    assert.ok(await g.peakLevel() > AUDIBLE, 'playing in the pause menu');
     await g.page.tap('#resume');
-    assert.ok(await g.peakLevel() > AUDIBLE);
+    await g.page.evaluate(() => window.__fs.gameOver());
+    await g.page.waitForTimeout(1500);
+    assert.ok(await g.peakLevel(300) < SILENT, 'quiet on game over');
     await g.close();
   });
 });
