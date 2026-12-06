@@ -70,25 +70,25 @@ describe('audio', () => {
     await g.close();
   });
 
-  test('the pause menu offers three soundtracks; picking one plays it, turns music on and is remembered', async () => {
+  test('the pause menu offers six soundtracks; picking one plays it, turns music on and is remembered', async () => {
     const g = await openGame();
     await g.page.tap('#pauseB');
-    assert.equal(await g.page.locator('.trk').count(), 3);
+    assert.equal(await g.page.locator('.trk').count(), 6);
     assert.equal(await g.page.getAttribute('.trk[data-id="sunday-orchard-combo"]', 'aria-checked'), 'true', 'the first is picked to begin with');
     assert.ok(await g.page.evaluate(() => [...document.querySelectorAll('.trk img')].every(i => i.complete && i.naturalWidth > 0)), 'every cover shows');
-    await g.page.tap('.trk[data-id="citrus-cascade"]');
-    assert.equal(await g.page.getAttribute('.trk[data-id="citrus-cascade"]', 'aria-checked'), 'true');
+    await g.page.tap('.trk[data-id="midday-market-rush"]');
+    assert.equal(await g.page.getAttribute('.trk[data-id="midday-market-rush"]', 'aria-checked'), 'true');
     assert.equal(await g.page.getAttribute('.trk[data-id="sunday-orchard-combo"]', 'aria-checked'), 'false');
     assert.equal(await g.page.textContent('#oMus'), 'Music on');
     await g.page.tap('#resume');
     assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
     const s = await g.state();
-    assert.equal(s.track, 'citrus-cascade');
+    assert.equal(s.track, 'midday-market-rush');
     assert.ok(s.musAt > 0, 'the song is playing');
     await g.reload();
     await g.page.tap('#play');
     await g.page.waitForFunction(() => window.__fs.s.playing);
-    assert.equal((await g.state()).track, 'citrus-cascade', 'remembered');
+    assert.equal((await g.state()).track, 'midday-market-rush', 'remembered');
     assert.deepEqual(g.errors, []);
     await g.close();
   });

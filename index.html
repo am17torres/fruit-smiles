@@ -149,11 +149,11 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
 .ic.off{opacity:.55}
 /* the soundtrack picker: each song's cover, ringed when it's the one playing */
-.trks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.trks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}
 .trk{position:relative;border:0;background:#f1f8fb;color:#5d6b8c;border-radius:16px;padding:5px 5px 6px;display:grid;gap:4px;box-shadow:0 0 0 2px #dcebf2;font-size:12px;font-weight:700;line-height:1.1}
 .trk img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:11px;object-fit:cover;background:#e6eef3}
 .trk[aria-checked=true]{background:#fff;color:var(--coral);box-shadow:0 0 0 3px var(--coral)}
-@media (max-height:700px){.trks{width:66%;margin:0 auto;gap:8px}.trk{padding:4px}.trk span{display:none}}
+@media (max-height:700px){.trks{grid-template-columns:repeat(6,1fr);gap:6px}.trk{padding:3px;border-radius:12px}.trk img{border-radius:9px}.trk span{display:none}}
 .tip{margin:0!important;font-size:14px!important;color:#5d6b8c}.tip[hidden]{display:none}
 #meter{position:relative;height:18px;flex:none;pointer-events:none;z-index:2}
 .mt{position:absolute;left:0;right:12px;top:0;bottom:0;border-radius:9px;background:rgba(255,255,255,.55);border:2px solid #fff;overflow:hidden;box-shadow:0 0 0 2px rgba(29,43,79,.18);transition:box-shadow .2s}
@@ -622,14 +622,17 @@ const sParty=()=>{[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.
 const sFanfare=()=>{[[523,0],[659,120],[784,240],[1046,360],[784,520],[1046,640]].forEach(([f,d])=>setTimeout(()=>tone(f,d>500?.35:.16,'triangle',.13,1.01),d+700))};
 const sWarn=()=>{tone(700,.16,'square',.05,.85);setTimeout(()=>tone(520,.3,'square',.05,.7),170)};
 const sGurgle=()=>{for(let i=0;i<9;i++)setTimeout(()=>tone(rnd(140,300)-i*8,.14,'sine',.16,.45),i*150+rnd(0,60))};
-// ---------- music: three recorded soundtracks; the player picks one in the pause menu and it plays on a loop ----------
+// ---------- music: six recorded soundtracks; the player picks one in the pause menu and it plays on a loop ----------
 // It runs through the same audio context as the sound effects (a media element source into mus.out), so it fades
 // in and out with play and pause, wakes with the rest of the sound after an interruption, and isn't cut by the
 // iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS), so switching keeps the volume.
 const TRACKS=[
- {id:'sunday-orchard-combo',name:'Sunday Orchard Combo',kind:'Upbeat'},
+ {id:'sunday-orchard-combo',name:'Sunday Orchard Combo',kind:'Bubblegum pop'},
  {id:'pockets-of-sunlight',name:'Pockets of Sunlight',kind:'Chill lo-fi'},
- {id:'citrus-cascade',name:'Citrus Cascade',kind:'Synth pop'}];
+ {id:'citrus-cascade',name:'Citrus Cascade',kind:'Synth pop'},
+ {id:'where-gems-breathe',name:'Where Gems Breathe',kind:'Dreamy harp'},
+ {id:'citrus-creases',name:'Citrus Creases',kind:'Bossa nova'},
+ {id:'midday-market-rush',name:'Midday Market Rush',kind:'Steel drum'}];
 const trackOf=()=>TRACKS.find(t=>t.id===store.get('fs_track',''))||TRACKS[0];
 const mus={on:false,out:null,el:null,ctx:null,id:'',stop:0};
 function musicSync(){const want=musicOn&&playing&&!paused&&!over;if(want)audio();if(!ac)return;
