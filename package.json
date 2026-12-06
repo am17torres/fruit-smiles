@@ -4,6 +4,7 @@
   "description": "Fruit Smiles: a physics fruit-merge game in one HTML file",
   "scripts": {
     "test": "node --test --test-concurrency=1 tests/*.test.cjs",
-    "og": "node tools/og-image.cjs"
+    "og": "node tools/og-image.cjs",
+    "style": "python3 tools/fit-sprites.py"
   }
 }

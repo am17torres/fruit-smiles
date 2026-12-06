@@ -1336,9 +1336,9 @@ describe('fruit', () => {
 
   // The cartoon style's fruit are pictures; their collision circles are fitted to each picture by tools/fit-sprites.py.
   // Read each picture's see-through-ness back from the page and check the circles against what is actually painted.
-  async function paintedVsOutline(g) {
-    return g.page.evaluate(async () => {
-      const st = window.__fs.style, im = new Image(); im.src = st.img; await im.decode();
+  async function paintedVsOutline(g, id) {
+    return g.page.evaluate(async id => {
+      const st = window.__fs.STYLES[id], im = new Image(); im.src = st.img; await im.decode();
       return st.fruit.map(F => {
         const [sx, sy, w, h] = F.src, c = document.createElement('canvas'); c.width = w; c.height = h;
         const x = c.getContext('2d'); x.drawImage(im, sx, sy, w, h, 0, 0, w, h);
@@ -1350,22 +1350,28 @@ describe('fruit', () => {
         let worst = 0;
         for (let d = 20; d <= 160; d += 10) {
           const ux = Math.cos(d * Math.PI / 180), uy = Math.sin(d * Math.PI / 180), end = f => { let s = 0; while (s < 3 * r && f(Math.round(cx + ux * s), Math.round(cy + uy * s))) s++; return s; };
-          worst = Math.max(worst, Math.abs(end(painted) - end(inside)) / r);
+          // solid paint: wisps and tufts under 12 pixels thick (a coconut's hairs, in pictures ~330 pixels across) are
+          // drawn, not part of the fruit's edge
+          const solid = (px, py) => painted(px, py) && painted(px - 6, py) && painted(px + 6, py) && painted(px, py - 6) && painted(px, py + 6);
+          worst = Math.max(worst, Math.abs(end(solid) + 6 - end(inside)) / r);
         }
         return { painted: on / n, edge: worst };
       });
-    });
+    }, id);
   }
 
-  test('cartoon fruit collide where they are painted: the outline is all fruit and follows its edge', async () => {
-    const g = await openGame();
-    await g.page.waitForFunction(() => window.__fs.style.loaded);
-    const T = await g.page.evaluate(() => window.__fs.T), m = await paintedVsOutline(g);
-    m.forEach((x, i) => {
-      assert.ok(x.painted > 0.97, `${T[i][0]}: ${(100 * (1 - x.painted)).toFixed(1)}% of what collides is see-through`);
+  test('in every style, fruit collide where they are painted: the outline is all fruit and follows its edge', async () => {
+    const g = await openGame({ start: false });
+    const T = await g.page.evaluate(() => window.__fs.T);
+    const ids = await g.page.evaluate(() => Object.keys(window.__fs.STYLES).filter(k => window.__fs.STYLES[k].img));
+    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel', 'potato']);
+    for (const id of ids) { const pixelArt = await g.page.evaluate(id => !!window.__fs.STYLES[id].pixel, id); (await paintedVsOutline(g, id)).forEach((x, i) => {
+      assert.ok(x.painted > 0.97, `${id} ${T[i][0]}: ${(100 * (1 - x.painted)).toFixed(1)}% of what collides is see-through`);
       // a fruit's own edge, from the middle down and round its sides, is within 6% of its size of the outline: no visible gaps or overlaps
-      assert.ok(x.edge < 0.06, `${T[i][0]}: paint and outline part by ${(100 * x.edge).toFixed(1)}% of its size`);
-    });
+      // (not the dragon fruit's: its spikes stick out all round, and like stems and leaves they are only drawn).
+      // Pixel art's edge is a staircase of blocks, about 5% of a fruit each: a smooth outline is within one of them
+      if (T[i][0] !== 'Dragon fruit') assert.ok(x.edge < (pixelArt ? 0.09 : 0.06), `${id} ${T[i][0]}: paint and outline part by ${(100 * x.edge).toFixed(1)}% of its size`);
+    }); }
     await g.close();
   });
 
@@ -1388,8 +1394,14 @@ describe('fruit', () => {
     await g.close();
   });
 
-  test('with only the cartoon style to choose from, the menu has no Fruit style button; a saved Classic is not kept', async () => {
+  test('the menu offers each picture style, not Classic; with only one style there is no Fruit style button', async () => {
     const g = await openGame();
+    await g.page.tap('#pauseB');
+    await g.page.tap('#oStyle');
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['potato', 'Potato']]);
+    await g.page.tap('#sClose');
+    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'potato']) S[k].hidden = true; });
+    await g.page.tap('#resume');
     await g.page.tap('#pauseB');
     assert.equal(await g.page.isVisible('#oStyle'), false);
     const fs = await g.page.$eval('#oFs', b => b.getBoundingClientRect().width), rs = await g.page.$eval('#oRestart', b => b.getBoundingClientRect().width);
@@ -1402,24 +1414,23 @@ describe('fruit', () => {
 
   test('the menu\'s Fruit style page switches the fruit mid-game, and the choice is kept', async () => {
     const g = await openGame();
-    // a second style to choose from (the drawn-in-code one, offered for this test)
-    await g.page.evaluate(() => { window.__fs.STYLES.classic.hidden = false; });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 190, 400, 0); });
     await g.page.waitForTimeout(800);
     assert.ok((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length > 2, 'a cartoon apple: circles fitted to its picture');
     await g.page.tap('#pauseB');
     await g.page.tap('#oStyle');
     assert.equal(await g.page.isVisible('#styles'), true);
-    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.getAttribute('aria-checked')])), [['classic', 'false'], ['cartoon', 'true']]);
-    await g.page.tap('.sty[data-id=classic]');
-    assert.equal(await g.page.getAttribute('.sty[data-id=classic]', 'aria-checked'), 'true');
+    assert.deepEqual(await g.page.$$eval('.sty[aria-checked=true]', b => b.map(x => x.dataset.id)), ['cartoon']);
+    await g.page.tap('.sty[data-id=pixel]');
+    assert.deepEqual(await g.page.$$eval('.sty[aria-checked=true]', b => b.map(x => x.dataset.id)), ['pixel']);
     await g.page.keyboard.press('Escape');
     assert.equal(await g.page.isVisible('#pause'), true, 'Escape goes back to the menu');
     await g.page.tap('#resume');
     await g.page.waitForTimeout(1000);
-    assert.equal((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length, 2, 'the apple in the jar is now a classic two-lobed one');
-    // (kept while it is offered)
-    assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_style')), '"classic"', 'remembered');
+    const [n, want] = await g.page.evaluate(() => [window.__fs.balls()[0].parts.length, window.__fs.STYLES.pixel.fruit[window.__fs.tier('Apple')].parts.length]);
+    assert.equal(n, want, 'the apple in the jar now has the pixel apple\'s shape');
+    await g.reload();
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'pixel', 'still pixel next time');
     assert.deepEqual(g.errors, []);
     await g.close();
   });
