@@ -351,7 +351,8 @@ const SX=t=>t<0?1:T[t][4], SY=t=>t<0?1:T[t][5];
 // bounds of everything drawn, stems and leaves too (vis), and how its mass spreads (rho2, for turning).
 // Stems, leaves and crowns are only drawn: they never collide. tools/fit-sprites.py makes all this from a sprite sheet.
 const STYLES={
- classic:{name:'Classic'},
+ // drawn in code: not offered in the menu, but kept for when a style's picture can't be loaded (and as ?style=classic)
+ classic:{name:'Classic',hidden:true},
  // style:cartoon
  cartoon:{name:'Cartoon',img:'styles/cartoon.webp',fruit:[
   {"src":[4,4,331,344],"at":[165.6,178.5],"px":165.35,"parts":[[0,0,0.998]],"face":[0.00235,0.00911,0.986],"box":[-1.0,-1.06,1.0,1.0],"vis":[-1.0,-1.08,1.0,1.0],"rho2":0.5},
@@ -1078,12 +1079,15 @@ function stylePreview(id){const st=STYLES[id],c=document.createElement('canvas')
  const was=[style,SHAPE,sheet];style=st;SHAPE=shapesFor(st);sheet=st.ready||null;
  try{STY_SHOW.forEach((t,i)=>icon(g,t,50+i*100,50,90,90,'happy'))}finally{[style,SHAPE,sheet]=was}return c.toDataURL()}
 function styleList(){const cur=Object.keys(STYLES).find(k=>STYLES[k]===style);
- $('sList').innerHTML=Object.keys(STYLES).map(id=>`<button class="sty" role="radio" data-id="${id}" aria-checked="${id===cur}"><img src="${stylePreview(id)}" alt=""><b>${STYLES[id].name}</b></button>`).join('');
+ $('sList').innerHTML=shownStyles().map(id=>`<button class="sty" role="radio" data-id="${id}" aria-checked="${id===cur}"><img src="${stylePreview(id)}" alt=""><b>${STYLES[id].name}</b></button>`).join('');
  for(const b of $('sList').children)b.onclick=()=>pickStyle(b.dataset.id)}
 function pickStyle(id){store.set('fs_style',id);useStyle(id);reshape();styleList()}
 function openStyles(){styleList();$('pause').hidden=true;$('styles').hidden=false;listFade($('sList'));
  // pictures not fetched yet: show each once it arrives
- for(const id in STYLES)if(STYLES[id].img&&!STYLES[id].ready)loadSheet(STYLES[id]).then(im=>{if(im&&!$('styles').hidden)styleList()})}
+ for(const id of shownStyles())if(STYLES[id].img&&!STYLES[id].ready)loadSheet(STYLES[id]).then(im=>{if(im&&!$('styles').hidden)styleList()})}
+// the menu offers Fruit style only when there is more than one to choose from
+const shownStyles=()=>Object.keys(STYLES).filter(k=>!STYLES[k].hidden);
+function styleBtn(){const one=shownStyles().length<2;$('oStyle').hidden=one;$('oStyle').parentElement.style.gridTemplateColumns=one?'1fr':''}
 function closeStyles(){$('styles').hidden=true;$('pause').hidden=false}
 // the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
 // found one, and then the Fruit Party is the next secret
@@ -1100,7 +1104,7 @@ function openPowers(){const ic=sel=>{const v=document.querySelector(sel);return 
  $('pause').hidden=true;$('powers').hidden=false;listFade($('pList'))}
 function closePowers(){$('powers').hidden=true;$('pause').hidden=false}
 function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow it':'Tap a fruit to pop it';$('hint').style.display=m?'block':'none';hud()}
-function setPause(p){if(p&&(!playing||over||!$('guide').hidden||!$('powers').hidden||clip.open))return;paused=p;pressing=false;$('pause').hidden=!p;if(p){setMode('');optLabels();audioStat()}musicSync()}
+function setPause(p){if(p&&(!playing||over||!$('guide').hidden||!$('powers').hidden||clip.open))return;paused=p;pressing=false;$('pause').hidden=!p;if(p){setMode('');optLabels();audioStat();styleBtn()}musicSync()}
 function optLabels(){$('oMus').textContent='Music '+(musicOn?'on':'off');$('oMus').classList.toggle('off',!musicOn);$('oSfx').textContent='Sounds '+(muted?'off':'on');$('oSfx').classList.toggle('off',muted);
  $('oFs').style.display=fsOK?'':'none'}
 function gameOver(){over=true;clip.overT=time;dangerT=0;lastDrop=0;sBoom();hud();musicSync();$('fScore').textContent=score.toLocaleString();$('fBest').textContent=best.toLocaleString();starRow($('fBestS'),bestStars);
@@ -1349,7 +1353,7 @@ if(window.__FS_TEST__)window.__fs={
  get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
- pickStyle,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
+ pickStyle,STYLES,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set shapes(v){showShapes=v},set roll(v){ROLL=v},
  setScore:v=>{score=v;checkPowers();hud()},setStars:n=>{stars=n;hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,
@@ -1361,7 +1365,8 @@ if(window.__FS_TEST__)window.__fs={
  get keep(){const K=blend&&blend.keep;return K?{t:K.b.t,x:K.b.x,y:K.b.y,r:K.b.r,R:K.b.R}:null},
  get texts(){return texts.map(t=>({txt:t.txt,wait:t.wait||0,on:!(t.wait>0),y:t.y,life:t.life,stage:!!t.stage}))},get demo(){return demo}};
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
-useStyle(new URLSearchParams(location.search).get('style')||store.get('fs_style','')||'cartoon');
+// a saved choice that is no longer offered (Classic, say) goes back to the default
+{const saved=store.get('fs_style','');useStyle(new URLSearchParams(location.search).get('style')||(STYLES[saved]&&!STYLES[saved].hidden?saved:'cartoon'))}
 reset();layout();requestAnimationFrame(frame);
 (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{layout();clip.bg=null;ladder($('lad1'));drawNext()});
 setTimeout(()=>ladder($('lad1')),300);

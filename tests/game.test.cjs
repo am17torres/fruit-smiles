@@ -1388,8 +1388,22 @@ describe('fruit', () => {
     await g.close();
   });
 
+  test('with only the cartoon style to choose from, the menu has no Fruit style button; a saved Classic is not kept', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    assert.equal(await g.page.isVisible('#oStyle'), false);
+    const fs = await g.page.$eval('#oFs', b => b.getBoundingClientRect().width), rs = await g.page.$eval('#oRestart', b => b.getBoundingClientRect().width);
+    assert.ok(Math.abs(fs - rs) < 1, 'Full screen takes the whole row');
+    await g.page.evaluate(() => localStorage.setItem('fs_style', '"classic"'));
+    await g.reload();
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'cartoon');
+    await g.close();
+  });
+
   test('the menu\'s Fruit style page switches the fruit mid-game, and the choice is kept', async () => {
     const g = await openGame();
+    // a second style to choose from (the drawn-in-code one, offered for this test)
+    await g.page.evaluate(() => { window.__fs.STYLES.classic.hidden = false; });
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); f.spawn(f.tier('Apple'), 190, 400, 0); });
     await g.page.waitForTimeout(800);
     assert.ok((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length > 2, 'a cartoon apple: circles fitted to its picture');
@@ -1404,8 +1418,8 @@ describe('fruit', () => {
     await g.page.tap('#resume');
     await g.page.waitForTimeout(1000);
     assert.equal((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length, 2, 'the apple in the jar is now a classic two-lobed one');
-    await g.reload();
-    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'classic', 'still classic next time');
+    // (kept while it is offered)
+    assert.equal(await g.page.evaluate(() => localStorage.getItem('fs_style')), '"classic"', 'remembered');
     assert.deepEqual(g.errors, []);
     await g.close();
   });
