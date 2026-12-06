@@ -667,7 +667,13 @@ function musicSync(){const tr=skinOf('music'),want=vol>0&&!document.hidden&&(pag
 // they get room for a 28px icon, its name and the count badge (62px; 54px on a short screen, still past the 48px a
 // fingertip needs). The menu, the score, the camera and Next all take that height.
 const GU=8,RIM=14.5,FOOT=18; // gutter; the jar's glass reaches RIM past its walls, and its shadow FOOT below its floor
-function layout(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
+// A phone that turns can report its new size late, or in steps (iPhone Safari fires resize before the safe-area edges
+// and sometimes the height have settled), so the layout remembers what it was made for and is redone whenever that
+// changes (fitCheck, every frame); a layout that would leave no room for the jar keeps the last good one and tries again.
+let laidFor='';
+const fitKey=()=>{const sa=$('safe').getBoundingClientRect();return[innerWidth,innerHeight,window.devicePixelRatio,sa.left,sa.right,sa.top,sa.bottom].map(v=>Math.round(v*10)).join()};
+function fitCheck(){if(fitKey()!==laidFor)layout()}
+function layout(){const was=[W,H,dpr,S,OX,OY];laidFor=fitKey();dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
  const rs=document.documentElement.style,sh=H<600?54:62;rs.setProperty('--sh',sh+'px');  // the power-up height: every box's
  const sa=$('safe').getBoundingClientRect(),L0=sa.left+12,R0=sa.right-12;
  const tb=$('top').getBoundingClientRect().bottom+GU,bb=H-$('bar').getBoundingClientRect().top+GU,ah=H-tb-bb,need=HEAD+JH+FOOT;
@@ -676,6 +682,8 @@ function layout(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
  const cw=(R0-L0-4*GU)/5,chh=(sH*(JW+2*RIM)-3*GU)/4,C=Math.max(44,Math.min(cw,chh)),gw=5*C+4*GU,gx=L0+(R0-L0-gw)/2;
  // the jar fills columns 2-5; only on a very short screen (a phone on its side) is it smaller, centred in them
  S=Math.min((4*C+3*GU)/(JW+2*RIM),sH);OX=gx+C+GU+(4*C+3*GU-(JW+2*RIM)*S)/2+RIM*S;OY=H-bb-(JH+FOOT)*S; // just above the reward track; spare height goes to the sky above
+ if(!(W>0&&H>0&&S>0&&isFinite(OX)&&isFinite(OY))){[W,H,dpr,S,OX,OY]=was;laidFor='';return} // not settled yet: next frame tries again
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=W*dpr;cv.height=H*dpr}
  // the fruit ladder starts level with the jar's fill line; Next sits just above it, beside the fruit you're holding
  const ct=OY-GU-sh,ch=OY+(JH+RIM)*S-ct;
  for(const[k,v]of[['--gx',gx],['--gw',gw],['--gc',C],['--ct',ct],['--ch',ch],['--nf',Math.round(Math.min(C-12,sh-20))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
@@ -688,6 +696,9 @@ function trayFit(){const tr=$('tray'),shown=[...tr.querySelectorAll('.pw')].filt
  tr.classList.toggle('tight',parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gc'))<56);
  tr.classList.toggle('more',tr.scrollWidth>tr.clientWidth+1&&tr.scrollLeft+tr.clientWidth<tr.scrollWidth-4);tr.classList.toggle('back',tr.scrollLeft>4)}
 addEventListener('resize',layout);
+// after a turn, look again as things settle; fitCheck in every frame catches anything later still
+for(const ev of['resize','orientationchange'])addEventListener(ev,()=>{for(const ms of[100,300,800])setTimeout(fitCheck,ms)});
+if(window.visualViewport)visualViewport.addEventListener('resize',fitCheck);
 
 // ---------- physics: rigid ovals and two-lobed fruit ----------
 // Each fruit is a rigid body that can slide, roll and tip over, made of one or two parts: an oval fruit is one
@@ -1173,7 +1184,7 @@ function draw(){
 
 // ---------- loop ----------
 let last=performance.now();
-function frame(now){let dt=Math.min(.034,(now-last)/1000);last=now;if(paused){draw();requestAnimationFrame(frame);return}time+=dt;
+function frame(now){fitCheck();let dt=Math.min(.034,(now-last)/1000);last=now;if(paused){draw();requestAnimationFrame(frame);return}time+=dt;
  if(playing){if(blend)updateBlend(dt);else{const n=Math.ceil(dt/(1/240));for(let i=0;i<n;i++)step(dt/n);if(party)updateParty(dt);if(shock)shockTick()}}
  cool=Math.max(0,cool-dt);shakeAmp*=.86;if(shakeAmp<.3)shakeAmp=0;
  for(const p of parts){p.life-=dt;if(!p.ring){p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98}}parts=parts.filter(p=>p.life>0);

@@ -1038,6 +1038,29 @@ describe('core play', () => {
 });
 
 describe('layout', () => {
+  test('turning the phone mid-game keeps the jar on screen, even when the new size arrives late', async () => {
+    const g = await openGame();
+    const jar = () => g.page.evaluate(() => { const f = window.__fs, a = f.toScreen(0, 0), b = f.toScreen(f.JW, f.JH); return { l: a.x, t: a.y, r: b.x, b: b.y, W: innerWidth, H: innerHeight, cw: document.getElementById('c').width }; });
+    const onScreen = j => j.l >= 0 && j.r <= j.W && j.t >= 0 && j.b <= j.H && j.r - j.l > 100;
+    // what an iPhone does on a turn: resize fires while innerHeight still says the old (portrait) height,
+    // and the real height comes through a moment later with no second resize event
+    await g.page.evaluate(() => { window.__ih = Object.getOwnPropertyDescriptor(window, 'innerHeight'); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 664 }); });
+    await g.page.setViewportSize({ width: 844, height: 390 });
+    await g.page.waitForTimeout(50);
+    await g.page.evaluate(() => Object.defineProperty(window, 'innerHeight', window.__ih));
+    await g.page.waitForTimeout(300);
+    let j = await jar();
+    assert.equal(j.H, 390);
+    assert.ok(onScreen(j), 'the jar is on screen on its side: ' + JSON.stringify(j));
+    assert.equal(j.cw, Math.round(844 * Math.min(2, await g.page.evaluate(() => devicePixelRatio))), 'and the canvas fills the new width');
+    await g.page.setViewportSize({ width: 390, height: 664 });
+    await g.page.waitForTimeout(300);
+    j = await jar();
+    assert.ok(onScreen(j), 'and again when turned back: ' + JSON.stringify(j));
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
   // the edges of things, in screen pixels
   const grid = g => g.page.evaluate(() => {
     const box = e => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
