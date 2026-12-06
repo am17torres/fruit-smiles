@@ -6,6 +6,7 @@
   npm run style -- sheet.jpg --style gems --name "Gem stones"
   npm run style -- --remove gems               take a style out again
   npm run style                                just make everything again from the sheets in art/
+  npm run style -- --keep-geo                  the same, but keep the game's fruit shapes: only the pictures change
 
 SHEET: a picture of the 12 fruit in order (rows of 4, smallest first: blueberry, strawberry, lime, plum / kiwi, apple,
 orange, dragon fruit / coconut, pineapple, watermelon, pumpkin) on a flat black background.
@@ -50,6 +51,7 @@ ap.add_argument('--name', default=None, help='the name shown in the menu (defaul
 ap.add_argument('--pixel', action='store_true', help='pixel art: drawn without smoothing, so it stays crisp')
 ap.add_argument('--remove', metavar='STYLE', help='take this style out of the game')
 ap.add_argument('--leafy', default='5,6,9,11', help='fruit (0-11) whose green parts are not body')
+ap.add_argument('--keep-geo', action='store_true', help="keep the game's fruit shapes as they are: only cut the pictures and place them on those shapes")
 ap.add_argument('--quorum', type=int, default=1, help='how many styles must cover a spot for it to be fruit (default 1: any)')
 ap.add_argument('--game', default=os.path.join(os.path.dirname(__file__), '..', 'index.html'))
 A = ap.parse_args()
@@ -104,6 +106,15 @@ def cut(path):
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     pockets = {i + 1 for i, s in enumerate(sz) if s > 120}
     fg = ~np.isin(lab, list(edge | pockets))
+    # a halo: a patch of near-black grey left round a fruit's edge (where a sparkle reaches out into the background), joined to
+    # the background through more of the same, is not drawn; nor is the paler grey glow on the rim right by it. It still
+    # counts as body, as before: the shapes and how the pictures sit on them stay as they were
+    ch = img.max(2) - img.min(2); grey = fg & (v < 50) & (ch < 14)
+    # Only a thick patch (4 pixels in, at least) is a halo: a photo's thin dark rim is the fruit's own shadow, and stays
+    gl, gn = nd.label(grey); deep = nd.maximum(nd.distance_transform_edt(grey), gl, range(1, gn + 1)) if gn else []
+    halo = np.isin(gl, [i for i in set(np.unique(gl[nd.binary_dilation(~fg) & grey])) - {0} if deep[i - 1] >= 4])
+    if halo.any():
+        halo |= nd.binary_dilation(halo, iterations=4) & nd.binary_dilation(~fg | halo, iterations=3) & fg & (v < 100) & (ch < 22)
     fl, fn = nd.label(fg); fs = nd.sum(fg, fl, range(1, fn + 1))
     big = [i + 1 for i, s in enumerate(fs) if s > 2000]
     if len(big) != 12: sys.exit(f'{path}: expected 12 fruit, found {len(big)}')
@@ -115,7 +126,7 @@ def cut(path):
     out = []
     for k, i in enumerate(order):
         ys, xs = np.where(own[i]); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        m = own[i][y0:y1, x0:x1]; c = img[y0:y1, x0:x1]; vv = c.max(2)
+        m = own[i][y0:y1, x0:x1]; c = img[y0:y1, x0:x1]; vv = c.max(2); hm = halo[y0:y1, x0:x1]
         # the body
         R0 = np.sqrt(m.sum() / np.pi); r0 = int(round(.16 * R0)); mb = m.copy()
         # leaf: a clearly coloured pixel whose hue is green, from yellow-green on. Shine (near white) is not leaf, however
@@ -136,11 +147,11 @@ def cut(path):
         if nl > 1: b = l == (np.argmax(nd.sum(b, l, range(1, nl + 1))) + 1)
         b = nd.binary_fill_holes(b)
         # soft edges: against black, an edge pixel is its colour times how much of it there is
-        core = nd.binary_erosion(m, iterations=3)
+        drawn = m & ~hm; core = nd.binary_erosion(drawn, iterations=3)
         _, (iy, ix) = nd.distance_transform_edt(~core, return_indices=True)
         inner = c[iy, ix]; vin = np.maximum(inner.max(2), 1)
-        band = nd.binary_dilation(m, iterations=2) & ~core
-        a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0
+        band = nd.binary_dilation(drawn, iterations=2) & ~core
+        a = core.astype(float); a[band] = np.clip(vv[band] / vin[band], 0, 1); a[band & (vv < 14)] = 0; a[hm] = 0
         rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
         yy, xx = np.where(a > .02); t0, t1, l0, l1 = yy.min(), yy.max() + 1, xx.min(), xx.max() + 1
         rgba, b = rgba[t0:t1, l0:l1], b[t0:t1, l0:l1]
@@ -197,10 +208,25 @@ def place(f, P, at, px):  # move and size a style's picture until its body match
                     if mv > cur + 1e-6: at, px, cur = t[:2], t[2], mv
     return at, px, cur
 
-GEO, PLACE = [], {s[0]: [] for s in styles}
+GEO, PLACE, SAME = [], {s[0]: [] for s in styles}, {s[0]: set() for s in styles}
+if A.keep_geo:
+    m = re.search(r"const GEO=(\[.*?\]);\n// end geometry", GAME, re.S)
+    if not m: sys.exit('--keep-geo: the game has no fruit shapes yet')
+    KEPT = json.loads(m[1])
+    OLD = {s[0]: np.asarray(Image.open(f).convert('RGBA')) for s in styles for f in [os.path.join(ROOT, 'styles', s[0] + '.webp')] if os.path.exists(f)}
 for k in range(12):
     pl = {s[0]: (CUT[s[0]][k]['at'], CUT[s[0]][k]['px']) for s in styles}
-    for rnd in range(3):
+    if A.keep_geo:  # the shapes stay; each picture is moved and sized onto them, from where the game has it now
+        same = set()
+        for sid in pl:
+            blk = STYLE_PAT(sid).search(GAME)
+            rows = re.findall(r'"src":\[(\d+),(\d+),(\d+),(\d+)\],"at":\[([-\d.]+),([-\d.]+)\],"px":([-\d.]+)', blk[0]) if blk else []
+            if len(rows) == 12: pl[sid] = ([float(rows[k][4]), float(rows[k][5])], float(rows[k][6]))
+            # a picture with the same outline as the one in the game keeps exactly where it sits
+            x, y, w, h = (int(z) for z in rows[k][:4]) if len(rows) == 12 else (0, 0, 0, 0); f = CUT[sid][k]['rgba']
+            if f.shape[:2] == (h, w) and sid in OLD and ((OLD[sid][y:y + h, x:x + w, 3] > 128) != (f[..., 3] > 128)).mean() < .001: same.add(sid)
+        P = KEPT[k]['parts']; pl = {sid: pl[sid] if sid in same else place(CUT[sid][k], P, *pl[sid])[:2] for sid in pl}
+    for rnd in range(0 if A.keep_geo else 3):
         # where the styles' bodies are: in at least --quorum of them (default 1: any). Where they disagree the shape
         # leans outward, as a gap (under one style's dimple, say) is far less to see than one fruit's picture sinking
         # into another's
@@ -213,12 +239,16 @@ for k in range(12):
         if len(P) == 1: P[0][0] = P[0][1] = 0
         pl = {sid: place(CUT[sid][k], P, *pl[sid])[:2] for sid in pl}
     U = union(P)
-    rho2 = (GX[U] ** 2 + GY[U] ** 2).mean() / (np.sqrt(U.sum() / np.pi) / S) ** 2
-    GEO.append(dict(parts=[[f3(u), f3(v), f3(w)] for u, v, w in P],
-                    box=[f3(GX[U].min()), f3(GY[U].min()), f3(GX[U].max()), f3(GY[U].max())], rho2=round(rho2, 3)))
+    if A.keep_geo: GEO.append(KEPT[k])
+    else:
+        rho2 = (GX[U] ** 2 + GY[U] ** 2).mean() / (np.sqrt(U.sum() / np.pi) / S) ** 2
+        GEO.append(dict(parts=[[f3(u), f3(v), f3(w)] for u, v, w in P],
+                        box=[f3(GX[U].min()), f3(GY[U].min()), f3(GX[U].max()), f3(GY[U].max())], rho2=round(rho2, 3)))
     line = []
     for sid in pl:
-        at, px, m = place(CUT[sid][k], P, *pl[sid]); PLACE[sid].append((at, px)); line.append(f'{sid} {m:.3f}')
+        at, px, m = place(CUT[sid][k], P, *pl[sid])
+        if A.keep_geo and sid in same: at, px = pl[sid]; SAME[sid].add(k)
+        PLACE[sid].append((at, px)); line.append(f'{sid} {m:.3f}')
     print(f'{NAMES[k]:13s} {len(P)} circles; match {", ".join(line)}')
 
 # ---- each style: its pictures packed into one, its data, and its check picture
@@ -231,6 +261,8 @@ for sid, sheet, name, pixel in styles:
         fx = int(round(min(max(cx, 0), D.shape[1] - 1))); col = D[:, fx]; fy = int(np.argmax(col))
         rows.append(dict(at=[round(cx, 1), round(cy, 1)], px=round(r, 2), face=[f3((fx - cx) / r), f3((fy - cy) / r), f3(col[fy] / r)],
                          vis=[f3(-cx / r), f3(-cy / r), f3((rgba.shape[1] - cx) / r), f3((rgba.shape[0] - cy) / r)]))
+        if k in SAME[sid]:  # unchanged: its numbers stay exactly as they were
+            for key in ('face', 'vis'): rows[-1][key] = json.loads(re.findall(rf'"{key}":(\[[^\]]*\])', STYLE_PAT(sid).search(GAME)[0])[k])
         sprites.append(rgba)
     G = 4; grid = [sprites[i * 4:i * 4 + 4] for i in range(3)]
     Wt = max(sum(s.shape[1] + G for s in g) for g in grid) + G; Ht = sum(max(s.shape[0] for s in g) + G for g in grid) + G
