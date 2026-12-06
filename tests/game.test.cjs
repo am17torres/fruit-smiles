@@ -1405,7 +1405,7 @@ describe('fruit', () => {
     const g = await openGame();
     await g.page.tap('#pauseB');
     await g.page.tap('#oStore');
-    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.querySelector('b').textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['gems', 'Gems']]);
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.querySelector('span').textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['gems', 'Gems']]);
     assert.equal(await g.page.isVisible('#fHead'), true);
     await g.page.tap('#shopClose');
     await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'gems']) S[k].hidden = true; });
@@ -1458,13 +1458,13 @@ describe('fruit', () => {
     }));
     assert.equal(await g.page.isVisible('#store'), false);
     const before = await drawn();
-    assert.equal(before.length, 4, 'a row for each style, made ahead');
-    for (const f of before) assert.ok(f > .3, `a row's picture is drawn before the page opens (${(f * 100).toFixed(0)}% painted)`);
+    assert.equal(before.length, 4, 'a card for each style, made ahead');
+    for (const f of before) assert.ok(f > .3, `a card's picture is drawn before the page opens (${(f * 100).toFixed(0)}% painted)`);
     // opening the page shows those same rows: nothing is made or drawn again
     await g.page.evaluate(() => { for (const c of document.querySelectorAll('.sty canvas')) c.dataset.was = '1'; });
     await g.page.tap('#pauseB');
     await g.page.tap('#oStore');
-    assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'the same rows, not new ones');
+    assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'the same cards, not new ones');
     await g.page.tap('.sty[data-id=gems]');
     assert.ok(await g.page.$$eval('.sty canvas', cs => cs.every(c => c.dataset.was === '1')), 'picking a style keeps them too');
     assert.deepEqual(g.errors, []);

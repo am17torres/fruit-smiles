@@ -134,21 +134,16 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 /* the store: one section a kind of look, each look a tile with a picture of it */
 .stc{width:min(400px,100%)}#shopList{padding:8px 10px 0;margin-left:-10px;margin-right:-10px}
 .sh{margin:10px 4px 6px;font-size:15px;font-weight:700;color:#5d6b8c;letter-spacing:.04em;text-transform:uppercase}.sh:first-child{margin-top:0}
-.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}.sg[hidden],.sh[hidden]{display:none}
 .sk{position:relative;border:0;background:#f1f8fb;color:var(--ink);border-radius:16px;padding:6px 6px 8px;display:grid;gap:5px;box-shadow:0 0 0 2px #dcebf2;font-size:14px;font-weight:600;line-height:1.1}
 .sk .pv{display:block;width:100%;aspect-ratio:1;border-radius:11px;overflow:hidden}
 .sk canvas.pv{background:linear-gradient(#bdf1ff,#e9fbff)}
 .sk em{font-style:normal;font-size:11px;font-weight:700;color:#2f9e44;letter-spacing:.03em}
-.sk[aria-pressed=true]{background:#fff;box-shadow:0 0 0 3px var(--coral)}
-.sk[aria-pressed=true] em{color:var(--coral)}
-.sk[aria-pressed=true]::after{content:"";position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:12px;border:2px solid #fff;background:var(--coral) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.sk[aria-pressed=true],.sk[aria-checked=true]{background:#fff;box-shadow:0 0 0 3px var(--coral)}
+.sk[aria-pressed=true] em,.sk[aria-checked=true] em{color:var(--coral)}
+.sk[aria-pressed=true]::after,.sk[aria-checked=true]::after{content:"";position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:12px;border:2px solid #fff;background:var(--coral) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
 @media (max-height:700px){.pgt{height:66px;grid-template-rows:28px auto}.pgt svg,.pgt img{width:26px;height:26px}.sw{height:56px}.card>.tiles{margin-top:10px}}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sty{width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;border:3px solid transparent;background:#f3fafc;border-radius:16px;padding:8px 12px;margin:3px 0;font:inherit;font-weight:600;font-size:18px;color:var(--ink);text-align:left}
-.sty canvas{grid-column:1/3;width:100%;height:auto;aspect-ratio:5/1}
-.sty[aria-checked=true]{border-color:#4fd067;background:#eafbe9}
-.sty em{font-style:normal;font-size:12px;font-weight:700;color:#2f9e44;letter-spacing:.03em}
-.sty[aria-checked=true]{border-color:var(--coral);background:#fff}.sty[aria-checked=true] em{color:var(--coral)}
 .opt{border:0;background:#e9f6fb;color:var(--ink);font-size:18px;font-weight:600;height:52px;border-radius:16px;box-shadow:0 4px 0 #c9e3ee}
 .opt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
@@ -321,7 +316,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
   <div class="card gcard stc">
     <h1>Store</h1>
     <p>Pick how your fruit look, dress up the jar and choose a place to play. Everything is free for now: tap one to use it.</p>
-    <div class="glist" id="shopList"><h2 class="sh" id="fHead">Fruit</h2><div id="fList" role="radiogroup" aria-labelledby="fHead"></div><div id="skList"></div></div>
+    <div class="glist" id="shopList"><h2 class="sh" id="fHead">Fruit</h2><div class="sg" id="fList" role="radiogroup" aria-labelledby="fHead"></div><div id="skList"></div></div>
     <button class="go" id="shopClose">Done</button>
   </div>
 </div>
@@ -1206,17 +1201,16 @@ function listFade(gl){gl.scrollTop=0;gl.onscroll=()=>gl.classList.toggle('more',
 function openGuide(from){if(!gIcons){gIcons=T.map((f,i)=>guideIcon(i));
   $('gList').innerHTML=`<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>`+T.map((f,i)=>`<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>`+(i<MAX?`<img class="res" src="${gIcons[i+1]}" alt=""><span>${T[i+1][0]}</span>`:`<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`)+`</div>`).join('')}
  openPage('guide',from);listFade($('gList'))}
-// the store's Fruit section: each style as a row of five of its fruit. Each row's picture is drawn once, as soon as that
-// style's sheet is in, so the store never shows them arriving: every style's sheet is fetched in the background as the
-// game starts (the one in use first), and the rows are made then too
-const STY_SHOW=[0,4,5,6,10]; // blueberry, kiwi, apple, orange, watermelon
+// the store's Fruit section: each style as a card with its blueberry, like the jar and scene cards. Each card's picture
+// is drawn once, as soon as that style's sheet is in, so the store never shows them arriving: every style's sheet is
+// fetched in the background as the game starts (the one in use first), and the cards are made then too
 function stylePreview(id,c){const st=STYLES[id],g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
  const was=[style,SHAPE,sheet];style=st;SHAPE=shapesFor(st);sheet=st.ready||null;
- try{STY_SHOW.forEach((t,i)=>icon(g,t,50+i*100,50,90,90,'happy'))}finally{[style,SHAPE,sheet]=was}}
+ try{icon(g,BLUE,80,82,116,116,'happy')}finally{[style,SHAPE,sheet]=was}}
 function styleRows(){const L=$('fList');if(L.children.length)return L;
  for(const id of shownStyles()){const b=document.createElement('button'),c=document.createElement('canvas');
-  b.className='sty';b.setAttribute('role','radio');b.dataset.id=id;c.width=500;c.height=100;
-  b.append(c,Object.assign(document.createElement('b'),{textContent:STYLES[id].name}),document.createElement('em'));b.onclick=()=>pickStyle(id);L.append(b);
+  b.className='sk sty';b.setAttribute('role','radio');b.dataset.id=id;c.className='pv';c.width=c.height=160;
+  b.append(c,Object.assign(document.createElement('span'),{textContent:STYLES[id].name}),document.createElement('em'));b.onclick=()=>pickStyle(id);L.append(b);
   // drawn when its sheet is in (or, if it can't be had, as the drawn-in-code fruit)
   if(!STYLES[id].img)stylePreview(id,c);else loadSheet(STYLES[id]).then(()=>stylePreview(id,c))}
  return L}
