@@ -148,6 +148,12 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .opt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
 .ic.off{opacity:.55}
+/* the soundtrack picker: each song's cover, ringed when it's the one playing */
+.trks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.trk{position:relative;border:0;background:#f1f8fb;color:#5d6b8c;border-radius:16px;padding:5px 5px 6px;display:grid;gap:4px;box-shadow:0 0 0 2px #dcebf2;font-size:12px;font-weight:700;line-height:1.1}
+.trk img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:11px;object-fit:cover;background:#e6eef3}
+.trk[aria-checked=true]{background:#fff;color:var(--coral);box-shadow:0 0 0 3px var(--coral)}
+@media (max-height:700px){.trks{width:66%;margin:0 auto;gap:8px}.trk{padding:4px}.trk span{display:none}}
 .tip{margin:0!important;font-size:14px!important;color:#5d6b8c}.tip[hidden]{display:none}
 #meter{position:relative;height:18px;flex:none;pointer-events:none;z-index:2}
 .mt{position:absolute;left:0;right:12px;top:0;bottom:0;border-radius:9px;background:rgba(255,255,255,.55);border:2px solid #fff;overflow:hidden;box-shadow:0 0 0 2px rgba(29,43,79,.18);transition:box-shadow .2s}
@@ -283,6 +289,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
         <button class="sw" id="oSfx" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/><path class="x" d="M3 3l18 18"/></svg><span>Sounds on</span></button>
         <button class="sw" id="oFs" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
       </div>
+      <div class="trks" id="trks" role="radiogroup" aria-label="Soundtrack"></div>
       <p id="aStat" class="tip" hidden>Sound is asleep. Tap anywhere to wake it.</p>
       <p class="tip" id="iosTip" hidden>No sound? Check the silent switch on the side of your iPhone.</p>
       <div class="tiles"><button class="pgt" id="oGuide" data-page="guide"><img class="fi" alt=""><span>Fruit guide</span></button><button class="pgt" id="oPow" data-page="powers"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg><span>Power-ups</span></button><button class="pgt" id="oStore" data-page="store"><svg viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 8h15l-1.2 12.5H5.7z" fill="#4cc9f0" stroke="#1d2b4f" stroke-width="1.8"/><path d="M8.5 10V6.5a3.5 3.5 0 017 0V10" stroke="#1d2b4f" stroke-width="1.8"/><path d="M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#ffd93b"/></svg><span>Store</span></button></div>
@@ -593,7 +600,7 @@ function reset(){best0=best;bestStars0=bestStars;stars=0;wildFrom=null;balls=[];
 // ---------- audio ----------
 let ac=null;
 function audio(){
- if(!ac||ac.state==='closed'){try{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}ac=new (window.AudioContext||window.webkitAudioContext)();mus.out=null;mus.on=false;clearInterval(mus.timer);
+ if(!ac||ac.state==='closed'){try{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}ac=new (window.AudioContext||window.webkitAudioContext)();mus.out=null;mus.on=false;
    ac.onstatechange=()=>{audioStat();if(ac.state==='running')musicSync()}}catch(e){}}
  if(!ac)return;
  if(ac.state!=='running')ac.resume().then(audioStat,()=>{});
@@ -615,28 +622,29 @@ const sParty=()=>{[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.
 const sFanfare=()=>{[[523,0],[659,120],[784,240],[1046,360],[784,520],[1046,640]].forEach(([f,d])=>setTimeout(()=>tone(f,d>500?.35:.16,'triangle',.13,1.01),d+700))};
 const sWarn=()=>{tone(700,.16,'square',.05,.85);setTimeout(()=>tone(520,.3,'square',.05,.7),170)};
 const sGurgle=()=>{for(let i=0;i<9;i++)setTimeout(()=>tone(rnd(140,300)-i*8,.14,'sine',.16,.45),i*150+rnd(0,60))};
-// ---------- music: a sunny four-chord loop, scheduled ahead on the audio clock ----------
-const N=n=>440*Math.pow(2,(n-69)/12);
-const CH=[[60,64,67],[55,59,62],[57,60,64],[53,57,60]]; // C G Am F
-const MA=[72,0,76,79,76,0,74,72, 74,0,71,74,79,0,77,74, 76,0,72,76,81,79,76,0, 77,76,74,72,74,0,0,0];
-const MB=[79,0,79,76,84,0,79,0, 77,0,74,71,74,76,77,0, 76,0,81,0,79,76,72,74, 72,0,69,0,72,0,0,0];
-const mus={on:false,step:0,t:0,timer:0,out:null,noise:null};
-function mNote(f,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(mus.out);o.start(t);o.stop(t+d+.02)}
-function mKick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.32,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(mus.out);o.start(t);o.stop(t+.18)}
-function mHat(t,v){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=mus.noise;f.type='highpass';f.frequency.value=7000;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);s.connect(f).connect(g).connect(mus.out);s.start(t);s.stop(t+.06)}
-function playStep(s,t,sp){const i=s&7,ch=CH[(s>>3)&3],mel=(s&32?MB:MA)[s&31];
- if(i%2===0)mNote(N(ch[0]-(i%4?12:24)),t,sp*1.7,'triangle',.2);
- if(i===0||i===4)mKick(t);
- if(i%2)mNote(N(ch[(i>>1)%3]+12),t,sp*.9,'sine',.06);
- if(mel){mNote(N(mel),t,sp*1.5,'square',.035);mNote(N(mel+12),t,sp*.6,'sine',.025)}
- mHat(t,i%2?.035:.018)}
-function sched(){if(!ac)return;while(mus.t<ac.currentTime+.25){const sp=60/122/2*(dangerT>0||lastDrop?.82:1);playStep(mus.step,mus.t,sp);mus.step=(mus.step+1)%64;mus.t+=sp}}
+// ---------- music: three recorded soundtracks; the player picks one in the pause menu and it plays on a loop ----------
+// It runs through the same audio context as the sound effects (a media element source into mus.out), so it fades
+// in and out with play and pause, wakes with the rest of the sound after an interruption, and isn't cut by the
+// iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS), so switching keeps the volume.
+const TRACKS=[
+ {id:'sunday-orchard-combo',name:'Sunday Orchard Combo',kind:'Upbeat'},
+ {id:'pockets-of-sunlight',name:'Pockets of Sunlight',kind:'Chill lo-fi'},
+ {id:'citrus-cascade',name:'Citrus Cascade',kind:'Synth pop'}];
+const trackOf=()=>TRACKS.find(t=>t.id===store.get('fs_track',''))||TRACKS[0];
+const mus={on:false,out:null,el:null,ctx:null,id:'',stop:0};
 function musicSync(){const want=musicOn&&playing&&!paused&&!over;if(want)audio();if(!ac)return;
- if(!mus.out){mus.out=ac.createGain();mus.out.gain.value=0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2800;mus.out.connect(lp).connect(ac.destination);
-  mus.noise=ac.createBuffer(1,ac.sampleRate*.1,ac.sampleRate);const d=mus.noise.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1}
- if(want&&!mus.on){mus.on=true;mus.t=ac.currentTime+.06;sched();mus.timer=setInterval(sched,50)}
- if(!want&&mus.on){mus.on=false;clearInterval(mus.timer)}
- mus.out.gain.cancelScheduledValues(ac.currentTime);mus.out.gain.setTargetAtTime(want?.55:0,ac.currentTime,want?.25:.08)}
+ // a media element can only ever feed one context, so a new context gets a new element
+ if(!mus.out||mus.ctx!==ac){if(mus.el)mus.el.pause();mus.ctx=ac;mus.out=ac.createGain();mus.out.gain.value=0;mus.out.connect(ac.destination);
+  mus.el=new Audio();mus.el.loop=true;mus.el.preload='auto';mus.id='';try{ac.createMediaElementSource(mus.el).connect(mus.out)}catch(e){}}
+ const tr=trackOf();if(mus.id!==tr.id){mus.id=tr.id;mus.el.src='music/'+tr.id+'.mp3'}
+ clearTimeout(mus.stop);mus.on=want;
+ if(want&&mus.el.paused)mus.el.play().catch(()=>{});
+ // fade, then pause the file so it picks up where it left off
+ if(!want&&!mus.el.paused)mus.stop=setTimeout(()=>{if(!mus.on)mus.el.pause()},500);
+ mus.out.gain.cancelScheduledValues(ac.currentTime);mus.out.gain.setTargetAtTime(want?.5:0,ac.currentTime,want?.25:.08)}
+// the soundtrack picker: one cover a song; picking one also turns music on
+function trackList(){const on=trackOf().id;for(const b of document.querySelectorAll('.trk'))b.setAttribute('aria-checked',b.dataset.id===on)}
+function pickTrack(id){if(!TRACKS.some(t=>t.id===id))return;store.set('fs_track',id);if(!musicOn){musicOn=true;store.set('fs_music',true);optLabels()}trackList();musicSync()}
 
 // ---------- layout ----------
 // One grid for everything: five equal columns with 8 px gutters. Column 1 holds the menu, the fruit column (Next, the
@@ -1346,6 +1354,8 @@ $('oRestart').onclick=()=>rsAsk(true);$('oRestartNo').onclick=()=>{rsAsk(false);
 $('iosTip').hidden=!(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 $('oMus').onclick=()=>{musicOn=!musicOn;store.set('fs_music',musicOn);optLabels();musicSync()};
 $('oSfx').onclick=()=>{muted=!muted;store.set('fs_mute',muted);optLabels();audio()};
+$('trks').innerHTML=TRACKS.map(t=>`<button class="trk" role="radio" data-id="${t.id}" aria-label="${t.name} (${t.kind})" title="${t.name}"><img src="music/${t.id}.webp" alt="" width="240" height="240"><span>${t.kind}</span></button>`).join('');
+for(const b of document.querySelectorAll('.trk'))b.onclick=()=>{audio();pickTrack(b.dataset.id)};trackList();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
 optLabels();
 $('oFs').onclick=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}};
@@ -1546,7 +1556,7 @@ $('clipGif').onclick=()=>clipSave('gif');$('clipWebp').onclick=()=>clipSave('web
 clipUI();
 
 if(window.__FS_TEST__)window.__fs={
- get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
+ get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,track:trackOf().id,musAt:mus.el?mus.el.currentTime:0,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
  pickStyle,STYLES,GEO,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},

@@ -70,6 +70,43 @@ describe('audio', () => {
     await g.close();
   });
 
+  test('the pause menu offers three soundtracks; picking one plays it, turns music on and is remembered', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    assert.equal(await g.page.locator('.trk').count(), 3);
+    assert.equal(await g.page.getAttribute('.trk[data-id="sunday-orchard-combo"]', 'aria-checked'), 'true', 'the first is picked to begin with');
+    assert.ok(await g.page.evaluate(() => [...document.querySelectorAll('.trk img')].every(i => i.complete && i.naturalWidth > 0)), 'every cover shows');
+    await g.page.tap('.trk[data-id="citrus-cascade"]');
+    assert.equal(await g.page.getAttribute('.trk[data-id="citrus-cascade"]', 'aria-checked'), 'true');
+    assert.equal(await g.page.getAttribute('.trk[data-id="sunday-orchard-combo"]', 'aria-checked'), 'false');
+    assert.equal(await g.page.textContent('#oMus'), 'Music on');
+    await g.page.tap('#resume');
+    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
+    const s = await g.state();
+    assert.equal(s.track, 'citrus-cascade');
+    assert.ok(s.musAt > 0, 'the song is playing');
+    await g.reload();
+    await g.page.tap('#play');
+    await g.page.waitForFunction(() => window.__fs.s.playing);
+    assert.equal((await g.state()).track, 'citrus-cascade', 'remembered');
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('pausing stops the song where it was, and resuming carries on from there', async () => {
+    const g = await openGame({ music: true });
+    await g.page.waitForFunction(() => window.__fs.s.musAt > 1);
+    await g.page.tap('#pauseB');
+    await g.page.waitForTimeout(900);
+    const at = (await g.state()).musAt;
+    await g.page.waitForTimeout(500);
+    assert.equal((await g.state()).musAt, at, 'stopped while paused');
+    await g.page.tap('#resume');
+    await g.page.waitForFunction(at => window.__fs.s.musAt > at + .3, at);
+    assert.ok((await g.state()).musAt < at + 3, 'carried on rather than starting over');
+    await g.close();
+  });
+
   test('sound effects play when music is turned off', async () => {
     const g = await openGame({ music: true });
     await toggleInPauseMenu(g, ['#oMus']);

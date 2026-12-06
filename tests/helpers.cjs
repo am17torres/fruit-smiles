@@ -18,10 +18,10 @@ async function gameUrl() {
   if (!server) {
     server = http.createServer((req, res) => {
       const u = decodeURIComponent(req.url.split('?')[0]);
-      // the game, and the pictures for its fruit styles
+      // the game, the pictures for its fruit styles, and its soundtracks with their covers
       if (u === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(fs.readFileSync(FILE)); return; }
-      const m = /^\/styles\/[\w-]+\.webp$/.test(u) && path.join(path.dirname(FILE), u);
-      if (m && fs.existsSync(m)) { res.writeHead(200, { 'content-type': 'image/webp' }); res.end(fs.readFileSync(m)); return; }
+      const m = /^\/(styles|music)\/[\w-]+\.(webp|mp3)$/.test(u) && path.join(path.dirname(FILE), u);
+      if (m && fs.existsSync(m)) { res.writeHead(200, { 'content-type': m.endsWith('.mp3') ? 'audio/mpeg' : 'image/webp' }); res.end(fs.readFileSync(m)); return; }
       res.writeHead(404); res.end();
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
