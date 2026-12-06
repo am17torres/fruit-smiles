@@ -148,12 +148,13 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .opt:active{transform:translateY(3px);box-shadow:0 1px 0 #c9e3ee}
 .opt.off{background:#f1f1f4;color:#8a92a8;box-shadow:0 4px 0 #dcdce3}
 .ic.off{opacity:.55}
-/* the soundtrack picker: each song's cover, ringed when it's the one playing */
-.trks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}
-.trk{position:relative;border:0;background:#f1f8fb;color:#5d6b8c;border-radius:16px;padding:5px 5px 6px;display:grid;gap:4px;box-shadow:0 0 0 2px #dcebf2;font-size:12px;font-weight:700;line-height:1.1}
-.trk img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:11px;object-fit:cover;background:#e6eef3}
-.trk[aria-checked=true]{background:#fff;color:var(--coral);box-shadow:0 0 0 3px var(--coral)}
-@media (max-height:700px){.trks{grid-template-columns:repeat(6,1fr);gap:6px}.trk{padding:3px;border-radius:12px}.trk img{border-radius:9px}.trk span{display:none}}
+/* the volume slider: one level for the music and the sound effects */
+.vol{display:flex;align-items:center;gap:8px;background:#e9f6fb;color:var(--ink);border-radius:16px;box-shadow:0 4px 0 #c9e3ee;height:52px;padding:0 14px}
+.vol span{font-size:14px;font-weight:700;margin-right:4px}.vol svg{width:20px;height:20px;flex:none}
+.vol input{flex:1;min-width:0;height:32px;margin:0;accent-color:var(--coral)}
+/* music tiles: the song's cover, or a crossed-out note for none; the kind of music under its name */
+.sk img.pv{height:auto;object-fit:cover}.sk .pv.nomus{display:grid;place-items:center;background:#e6eef3;color:#8a92a8}.sk .pv.nomus svg{width:44%;height:44%}
+.sk small{font-size:11px;font-weight:600;color:#5d6b8c;margin-top:-3px}
 .tip{margin:0!important;font-size:14px!important;color:#5d6b8c}.tip[hidden]{display:none}
 #meter{position:relative;height:18px;flex:none;pointer-events:none;z-index:2}
 .mt{position:absolute;left:0;right:12px;top:0;bottom:0;border-radius:9px;background:rgba(255,255,255,.55);border:2px solid #fff;overflow:hidden;box-shadow:0 0 0 2px rgba(29,43,79,.18);transition:box-shadow .2s}
@@ -284,12 +285,11 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
     <p>The fruit are taking a nap. They’ll wait for you.</p>
     <div class="menu">
       <button class="go" id="resume">Resume</button>
+      <label class="vol" for="oVol"><span>Volume</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/></svg><input type="range" id="oVol" min="0" max="100" step="1" value="80"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg></label>
       <div class="tgl">
-        <button class="sw" id="oMus" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5l10-2v12.5"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/><path class="x" d="M3 3l18 18"/></svg><span>Music on</span></button>
         <button class="sw" id="oSfx" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/><path class="x" d="M3 3l18 18"/></svg><span>Sounds on</span></button>
         <button class="sw" id="oFs" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
       </div>
-      <div class="trks" id="trks" role="radiogroup" aria-label="Soundtrack"></div>
       <p id="aStat" class="tip" hidden>Sound is asleep. Tap anywhere to wake it.</p>
       <p class="tip" id="iosTip" hidden>No sound? Check the silent switch on the side of your iPhone.</p>
       <div class="tiles"><button class="pgt" id="oGuide" data-page="guide"><img class="fi" alt=""><span>Fruit guide</span></button><button class="pgt" id="oPow" data-page="powers"><svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg><span>Power-ups</span></button><button class="pgt" id="oStore" data-page="store"><svg viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 8h15l-1.2 12.5H5.7z" fill="#4cc9f0" stroke="#1d2b4f" stroke-width="1.8"/><path d="M8.5 10V6.5a3.5 3.5 0 017 0V10" stroke="#1d2b4f" stroke-width="1.8"/><path d="M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#ffd93b"/></svg><span>Store</span></button></div>
@@ -322,7 +322,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 <div class="ov" id="store" hidden>
   <div class="card gcard stc">
     <h1>Store</h1>
-    <p>Pick how your fruit look, dress up the jar and choose a place to play. Everything is free for now: tap one to use it.</p>
+    <p>Pick how your fruit look, dress up the jar, choose a place to play and something to listen to. Everything is free for now: tap one to use it.</p>
     <div class="glist" id="shopList"><h2 class="sh" id="fHead">Fruit</h2><div class="sg" id="fList" role="radiogroup" aria-labelledby="fHead"></div><div id="skList"></div></div>
     <button class="go" id="shopClose">Done</button>
   </div>
@@ -532,7 +532,7 @@ const cv=$('c'), ctx=cv.getContext('2d');
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 // ---------- skins ----------
-// Looks for the jar and the scene around it, picked in the Store beside the fruit styles (STYLES, below). Every look has a price, and owns() says whether the
+// Looks for the jar and the scene around it, and the music, picked in the Store beside the fruit styles (STYLES, below). Every look has a price, and owns() says whether the
 // player has it: for now everything is free and always owned, so any look can be picked. When there's a way to earn
 // them, owns() and price are the only things that change.
 const SKINS={
@@ -550,7 +550,16 @@ const SKINS={
   {id:'night',name:'Starry night',price:0,vars:{sky1:'#0a1838',sky2:'#2b3f78',star:'rgba(255,255,255,.55)',sun:'#f3efcf',ray:'transparent',sunface:'#8f8a6a',h1:'#1f4d40',h2:'#163a2f',h3:'#0f2c24',cloth:'#3b2b45',check:'rgba(220,60,100,.4)',cloud:'rgba(190,205,255,.18)'}},
   {id:'snow',name:'Snow day',price:0,vars:{sky1:'#8fbfe8',sky2:'#eaf5ff',star:'transparent',sun:'#fff6c2',ray:'#fff3a8',sunface:'#c9a740',h1:'#ffffff',h2:'#e2eef8',h3:'#c9dced',cloth:'#ffffff',check:'rgba(70,130,230,.35)',cloud:'#ffffff'}},
   {id:'beach',name:'Beach',price:0,vars:{sky1:'#22b8e6',sky2:'#c4f3ff',star:'transparent',sun:'#ffd93b',ray:'#ffd93b',sunface:'#d98a00',h1:'#2fc4c4',h2:'#f6dc9a',h3:'#e8c475',cloth:'#ffe9b8',check:'rgba(255,120,60,.4)',cloud:'#ffffff'}},
-  {id:'candy',name:'Candyland',price:0,vars:{sky1:'#ff9ed8',sky2:'#ffe3f3',star:'transparent',sun:'#fff1a8',ray:'#ffe066',sunface:'#e08aa0',h1:'#b9f0d8',h2:'#ffb5d0',h3:'#ff8fbb',cloth:'#ffffff',check:'rgba(167,123,255,.35)',cloud:'#ffffff'}}]};
+  {id:'candy',name:'Candyland',price:0,vars:{sky1:'#ff9ed8',sky2:'#ffe3f3',star:'transparent',sun:'#fff1a8',ray:'#ffe066',sunface:'#e08aa0',h1:'#b9f0d8',h2:'#ffb5d0',h3:'#ff8fbb',cloth:'#ffffff',check:'rgba(167,123,255,.35)',cloud:'#ffffff'}}],
+ // the soundtracks, each with its cover (music/<id>.webp); "No music" first, so music starts off
+ music:[
+  {id:'none',name:'No music',price:0},
+  {id:'sunday-orchard-combo',name:'Sunday Orchard Combo',kind:'Bubblegum pop',price:0},
+  {id:'pockets-of-sunlight',name:'Pockets of Sunlight',kind:'Chill lo-fi',price:0},
+  {id:'citrus-cascade',name:'Citrus Cascade',kind:'Synth pop',price:0},
+  {id:'where-gems-breathe',name:'Where Gems Breathe',kind:'Dreamy harp',price:0},
+  {id:'citrus-creases',name:'Citrus Creases',kind:'Bossa nova',price:0},
+  {id:'midday-market-rush',name:'Midday Market Rush',kind:'Steel drum',price:0}]};
 const SCENE_VARS=['sky1','sky2','star','sun','ray','sunface','h1','h2','h3','cloth','check','cloud'];
 const owns=(kind,id)=>true; // nothing to earn yet: every look (fruit style, jar or scene) is the player's
 const skinOf=kind=>{const want=store.get('fs_skin',{})||{},L=SKINS[kind];return L.find(x=>x.id===want[kind]&&owns(kind,x.id))||L[0]};
@@ -559,7 +568,10 @@ const THEME0=document.querySelector('meta[name=theme-color]').content;
 function applyScene(){const sc=skinOf('scene'),st=document.documentElement.style;
  for(const v of SCENE_VARS){if(sc.vars)st.setProperty('--'+v,sc.vars[v]);else st.removeProperty('--'+v)}
  document.documentElement.dataset.scene=sc.id;document.querySelector('meta[name=theme-color]').content=sc.vars?sc.vars.sky1:THEME0}
-function useSkin(kind,id){if(!owns(kind,id))return;const want={...(store.get('fs_skin',{})||{}),[kind]:id};store.set('fs_skin',want);if(kind==='scene')applyScene()}
+function useSkin(kind,id){if(!owns(kind,id))return;const want={...(store.get('fs_skin',{})||{}),[kind]:id};store.set('fs_skin',want);if(kind==='scene')applyScene();if(kind==='music')musicSync()}
+// music used to be a switch (fs_music): someone who had it on gets the first song
+{const want=store.get('fs_skin',{})||{};if(store.get('fs_music',false)&&!want.music)store.set('fs_skin',{...want,music:SKINS.music[1].id})}
+const musicOn=()=>skinOf('music').id!=='none';
 applyScene();
 
 const mix=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return 'rgb('+x.map((v,i)=>Math.round(v+(y[i]-v)*t)).join(',')+')'};
@@ -577,7 +589,7 @@ function readRecord(){let r={score:0,stars:0};const j=store.get('fs_record',null
  const old=+store.get('fs_best',0)||0;return beats(0,old,r.stars,r.score)?{score:old,stars:0}:r}
 ({score:best,stars:bestStars}=readRecord());let best0=best,bestStars0=bestStars;
 let held=0,next=0,aimX=JW/2,cool=0,over=false,playing=false,dangerT=0,time=0,mode='',shakeAmp=0,nextPower=500,powerFrom=0,recent=[],uid=0,pending={},seen=-1,legDirty=true,lastDrop=0,judgeT=0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
-let pw={}, snap=null, blend=null, party=null, shock=null, magnetT=0, muted=store.get('fs_mute',false), musicOn=store.get('fs_music',false), paused=false, lastBonk=0;
+let pw={}, snap=null, blend=null, party=null, shock=null, magnetT=0, muted=store.get('fs_mute',false), vol=Math.min(100,Math.max(0,+store.get('fs_vol',80)||0)), paused=false, lastBonk=0;
 let W=0,H=0,dpr=1,S=1,OX=0,OY=0;
 
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -598,9 +610,13 @@ $('tray').insertAdjacentHTML('beforeend',PW.map(([k,l,ic])=>`<button class="pw" 
 function reset(){best0=best;bestStars0=bestStars;stars=0;wildFrom=null;balls=[];parts=[];texts=[];stageFree=0;score=0;combo=0;topCombo=0;biggest=-1;seen=-1;legDirty=true;held=randTier();next=randTier();cool=0;over=false;dangerT=0;lastDrop=0;mode='';nextPower=500;powerFrom=0;recent=[];pending={};pw={pop:0,grow:0,swap:0,magnet:0,shake:0,wild:0,undo:0,blend:0,party:0};snap=null;blend=null;party=null;shock=null;magnetT=0;hud();drawNext();setMode('')}
 
 // ---------- audio ----------
-let ac=null;
+let ac=null,master=null; // master: everything the game plays goes through it, at the volume slider's level
+// the slider's 0-100 as a gain: squared, so it feels even to the ear; 80, where it starts, is the game's full level
+const volGain=()=>(vol/80)**2;
+function setVol(v){vol=Math.min(100,Math.max(0,Math.round(+v)||0));if(master)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02)}
 function audio(){
  if(!ac||ac.state==='closed'){try{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}ac=new (window.AudioContext||window.webkitAudioContext)();mus.out=null;mus.on=false;
+   master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination);
    ac.onstatechange=()=>{audioStat();if(ac.state==='running')musicSync()}}catch(e){}}
  if(!ac)return;
  if(ac.state!=='running')ac.resume().then(audioStat,()=>{});
@@ -608,7 +624,7 @@ function audio(){
 function audioStat(){const el=document.getElementById('aStat');if(el)el.hidden=!!ac&&ac.state==='running'}
 // iOS only lets sound start inside a finished tap, so every tap, click or key gives it another chance
 for(const ev of['pointerup','touchend','click','keydown'])addEventListener(ev,()=>audio(),{capture:true,passive:true});
-function tone(f,dur,type,vol,slide){if(muted||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*slide,t+dur*.6);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur)}
+function tone(f,dur,type,vol,slide){if(muted||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*slide,t+dur*.6);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(master);o.start(t);o.stop(t+dur)}
 const sPop=(t,c)=>{tone(880-t*55+c*60,.22,'sine',.25,1.7);tone(440-t*25,.12,'triangle',.12,.6)};
 const sDrop=()=>tone(300,.12,'sine',.12,.5);
 const sBoom=()=>{tone(160,.5,'sawtooth',.12,.3);tone(90,.6,'sine',.3,.4)};
@@ -616,38 +632,28 @@ const sYay=()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.2,'trian
 const sBonk=(v,t)=>{if(noMerge||time-lastBonk<.06)return;lastBonk=time;tone(240-t*12,.09,'sine',Math.min(.16,v/3000),.55)};
 
 function sWhirr(){if(muted||!ac)return;const t=ac.currentTime,f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.setValueAtTime(400,t);f.frequency.linearRampToValueAtTime(2200,t+3);
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.3);g.gain.setValueAtTime(.09,t+3);g.gain.exponentialRampToValueAtTime(.001,t+3.6);f.connect(g).connect(ac.destination);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.3);g.gain.setValueAtTime(.09,t+3);g.gain.exponentialRampToValueAtTime(.001,t+3.6);f.connect(g).connect(master);
  for(const d of[0,7]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(60+d,t);o.frequency.exponentialRampToValueAtTime(210+d,t+3.1);o.connect(f);o.start(t);o.stop(t+3.7)}}
 const sParty=()=>{[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.14,'square',.045,1.02),i*55));setTimeout(()=>tone(1568,.45,'triangle',.1,1.4),300)};
 const sFanfare=()=>{[[523,0],[659,120],[784,240],[1046,360],[784,520],[1046,640]].forEach(([f,d])=>setTimeout(()=>tone(f,d>500?.35:.16,'triangle',.13,1.01),d+700))};
 const sWarn=()=>{tone(700,.16,'square',.05,.85);setTimeout(()=>tone(520,.3,'square',.05,.7),170)};
 const sGurgle=()=>{for(let i=0;i<9;i++)setTimeout(()=>tone(rnd(140,300)-i*8,.14,'sine',.16,.45),i*150+rnd(0,60))};
-// ---------- music: six recorded soundtracks; the player picks one in the pause menu and it plays on a loop ----------
-// It runs through the same audio context as the sound effects (a media element source into mus.out), so it fades
-// in and out with play and pause, wakes with the rest of the sound after an interruption, and isn't cut by the
-// iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS), so switching keeps the volume.
-const TRACKS=[
- {id:'sunday-orchard-combo',name:'Sunday Orchard Combo',kind:'Bubblegum pop'},
- {id:'pockets-of-sunlight',name:'Pockets of Sunlight',kind:'Chill lo-fi'},
- {id:'citrus-cascade',name:'Citrus Cascade',kind:'Synth pop'},
- {id:'where-gems-breathe',name:'Where Gems Breathe',kind:'Dreamy harp'},
- {id:'citrus-creases',name:'Citrus Creases',kind:'Bossa nova'},
- {id:'midday-market-rush',name:'Midday Market Rush',kind:'Steel drum'}];
-const trackOf=()=>TRACKS.find(t=>t.id===store.get('fs_track',''))||TRACKS[0];
+// ---------- music: six recorded soundtracks, picked in the Store, each played on a loop ----------
+// It runs through the same audio context as the sound effects (a media element source into mus.out, then master), so it
+// fades in and out with play and pause, follows the volume slider, wakes with the rest of the sound after an
+// interruption, and isn't cut by the iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS).
+// It plays during a game, and in the Store so a song can be heard as it's picked.
 const mus={on:false,out:null,el:null,ctx:null,id:'',stop:0};
-function musicSync(){const want=musicOn&&playing&&!paused&&!over;if(want)audio();if(!ac)return;
+function musicSync(){const tr=skinOf('music'),want=tr.id!=='none'&&(page==='store'||playing&&!paused&&!over);if(want)audio();if(!ac)return;
  // a media element can only ever feed one context, so a new context gets a new element
- if(!mus.out||mus.ctx!==ac){if(mus.el)mus.el.pause();mus.ctx=ac;mus.out=ac.createGain();mus.out.gain.value=0;mus.out.connect(ac.destination);
+ if(!mus.out||mus.ctx!==ac){if(mus.el)mus.el.pause();mus.ctx=ac;mus.out=ac.createGain();mus.out.gain.value=0;mus.out.connect(master);
   mus.el=new Audio();mus.el.loop=true;mus.el.preload='auto';mus.id='';try{ac.createMediaElementSource(mus.el).connect(mus.out)}catch(e){}}
- const tr=trackOf();if(mus.id!==tr.id){mus.id=tr.id;mus.el.src='music/'+tr.id+'.mp3'}
+ if(tr.id!=='none'&&mus.id!==tr.id){mus.id=tr.id;mus.el.src='music/'+tr.id+'.mp3'}
  clearTimeout(mus.stop);mus.on=want;
  if(want&&mus.el.paused)mus.el.play().catch(()=>{});
  // fade, then pause the file so it picks up where it left off
  if(!want&&!mus.el.paused)mus.stop=setTimeout(()=>{if(!mus.on)mus.el.pause()},500);
  mus.out.gain.cancelScheduledValues(ac.currentTime);mus.out.gain.setTargetAtTime(want?.5:0,ac.currentTime,want?.25:.08)}
-// the soundtrack picker: one cover a song; picking one also turns music on
-function trackList(){const on=trackOf().id;for(const b of document.querySelectorAll('.trk'))b.setAttribute('aria-checked',b.dataset.id===on)}
-function pickTrack(id){if(!TRACKS.some(t=>t.id===id))return;store.set('fs_track',id);if(!musicOn){musicOn=true;store.set('fs_music',true);optLabels()}trackList();musicSync()}
 
 // ---------- layout ----------
 // One grid for everything: five equal columns with 8 px gutters. Column 1 holds the menu, the fruit column (Next, the
@@ -1285,12 +1291,14 @@ function openPowers(from){const ic=sel=>{const v=document.querySelector(sel);ret
 // card or the pause menu, and go back to it
 let page=null,pageFrom=null;
 function openPage(id,from){if(page)return;page=id;pageFrom=from;rsAsk(false);$(from).hidden=true;$(id).hidden=false;$(id).querySelector('.go').focus({preventScroll:true})}
-function closePage(){if(!page)return;const id=page;page=null;$(id).hidden=true;$(pageFrom).hidden=false;const b=$(pageFrom).querySelector(`[data-page=${id}]`);if(b)b.focus({preventScroll:true})}
+function closePage(){if(!page)return;const id=page;page=null;$(id).hidden=true;$(pageFrom).hidden=false;const b=$(pageFrom).querySelector(`[data-page=${id}]`);if(b)b.focus({preventScroll:true});if(id==='store')musicSync()}
 // the store: a tile for every look, with a picture of it; tap one to use it. "Using" marks the one in use in each section
-function openStore(from){const one=shownStyles().length<2;$('fHead').hidden=$('fList').hidden=one;if(!one)styleList();if(!$('skList').firstChild)storeList();storeMarks();openPage('store',from);listFade($('shopList'))}
+function openStore(from){const one=shownStyles().length<2;$('fHead').hidden=$('fList').hidden=one;if(!one)styleList();if(!$('skList').firstChild)storeList();storeMarks();openPage('store',from);listFade($('shopList'));musicSync()}
+const NOMUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5l10-2v12.5"/><circle cx="6.5" cy="17.5" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.5" fill="currentColor"/><path d="M3 3l18 18" stroke="#ff4d6d"/></svg>';
 function storeList(){const L=$('skList');
- L.innerHTML=[['jar','Jars'],['scene','Scenes']].map(([k,t])=>`<h2 class="sh">${t}</h2><div class="sg">`+SKINS[k].map(x=>
-  `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${k==='jar'?'<canvas class="pv" width="160" height="160"></canvas>':`<span class="pv" style="background:${scenePic(x)}"></span>`}<span>${x.name}</span><em></em></button>`).join('')+'</div>').join('');
+ const pic=(k,x)=>k==='jar'?'<canvas class="pv" width="160" height="160"></canvas>':k==='music'?(x.id==='none'?`<span class="pv nomus">${NOMUS}</span>`:`<img class="pv" src="music/${x.id}.webp" alt="" width="240" height="240">`):`<span class="pv" style="background:${scenePic(x)}"></span>`;
+ L.innerHTML=[['jar','Jars'],['scene','Scenes'],['music','Music']].map(([k,t])=>`<h2 class="sh">${t}</h2><div class="sg">`+SKINS[k].map(x=>
+  `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${pic(k,x)}<span>${x.name}</span>${x.kind?`<small>${x.kind}</small>`:''}<em></em></button>`).join('')+'</div>').join('');
  for(const b of L.querySelectorAll('.sk')){if(b.dataset.kind==='jar')jarPic(b.querySelector('canvas'),SKINS.jar.find(x=>x.id===b.dataset.id));
   b.onclick=()=>{audio();if(skinOf(b.dataset.kind).id===b.dataset.id)return;useSkin(b.dataset.kind,b.dataset.id);storeMarks();tone(620,.12,'triangle',.1,1.6);setTimeout(()=>tone(930,.14,'triangle',.08,1.2),80)}}}
 function storeMarks(){for(const b of $('skList').querySelectorAll('.sk')){const k=b.dataset.kind,x=SKINS[k].find(x=>x.id===b.dataset.id),on=skinOf(k).id===x.id;
@@ -1310,7 +1318,7 @@ function setMode(m){mode=m;$('hint').textContent=m==='grow'?'Tap a fruit to grow
 function setPause(p){if(page||(p&&(!playing||over||clip.open)))return;paused=p;pressing=false;$('pause').hidden=!p;rsAsk(false);if(p){setMode('');optLabels();audioStat()}musicSync()}
 // the switches say what they're set to, in words and by their look (a crossed-out icon when off)
 function optLabels(){const sw=(id,on,txt)=>{const b=$(id);b.querySelector('span').textContent=txt;b.classList.toggle('off',!on);b.setAttribute('aria-pressed',on)},d=document,full=!!(d.fullscreenElement||d.webkitFullscreenElement);
- sw('oMus',musicOn,'Music '+(musicOn?'on':'off'));sw('oSfx',!muted,'Sounds '+(muted?'off':'on'));
+ $('oVol').value=vol;sw('oSfx',!muted,'Sounds '+(muted?'off':'on'));
  const f=$('oFs');f.hidden=!fsOK;f.querySelector('span').textContent=full?'Exit full screen':'Full screen';f.setAttribute('aria-pressed',full)}
 function gameOver(){over=true;clip.overT=time;dangerT=0;lastDrop=0;sBoom();hud();musicSync();$('fScore').textContent=score.toLocaleString();$('fBest').textContent=best.toLocaleString();starRow($('fBestS'),bestStars);
  const fs=$('fStars');fs.hidden=!stars;fs.innerHTML=[0,1,2].map(i=>i<stars?STAR:STAR.replace('<svg','<svg class="no"')).join('');fs.setAttribute('aria-label',stars+' of 3 stars');$('fBig').textContent=biggest>=0?T[biggest][0]:'–';$('fCombo').textContent='×'+topCombo;const ou=$('oUndo');ou.hidden=!(snap&&pw.undo);ou.textContent='Undo last drop ('+pw.undo+' left)';
@@ -1355,10 +1363,8 @@ $('pauseB').onclick=()=>{audio();setPause(!paused)};
 $('resume').onclick=()=>setPause(false);
 $('oRestart').onclick=()=>rsAsk(true);$('oRestartNo').onclick=()=>{rsAsk(false);$('oRestart').focus({preventScroll:true})};$('oRestartYes').onclick=()=>{rsAsk(false);start()};
 $('iosTip').hidden=!(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
-$('oMus').onclick=()=>{musicOn=!musicOn;store.set('fs_music',musicOn);optLabels();musicSync()};
+$('oVol').oninput=e=>{audio();setVol(e.target.value)};$('oVol').onchange=e=>{setVol(e.target.value);store.set('fs_vol',vol);if(!muted)tone(620,.12,'triangle',.1,1.6)};
 $('oSfx').onclick=()=>{muted=!muted;store.set('fs_mute',muted);optLabels();audio()};
-$('trks').innerHTML=TRACKS.map(t=>`<button class="trk" role="radio" data-id="${t.id}" aria-label="${t.name} (${t.kind})" title="${t.name}"><img src="music/${t.id}.webp" alt="" width="240" height="240"><span>${t.kind}</span></button>`).join('');
-for(const b of document.querySelectorAll('.trk'))b.onclick=()=>{audio();pickTrack(b.dataset.id)};trackList();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
 optLabels();
 $('oFs').onclick=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}}catch(e){}};
@@ -1559,7 +1565,7 @@ $('clipGif').onclick=()=>clipSave('gif');$('clipWebp').onclick=()=>clipSave('web
 clipUI();
 
 if(window.__FS_TEST__)window.__fs={
- get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn,muted,musOn:mus.on,track:trackOf().id,musAt:mus.el?mus.el.currentTime:0,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
+ get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn:musicOn(),muted,vol,musOn:mus.on,track:skinOf('music').id,musAt:mus.el?mus.el.currentTime:0,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
  pickStyle,STYLES,GEO,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},

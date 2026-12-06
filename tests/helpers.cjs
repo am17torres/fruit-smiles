@@ -45,7 +45,7 @@ async function closeBrowser() {
 // downloads: 'ok', 'decline' or 'none' gives the page a stand-in for the platform's downloads capability;
 // (left out, the page is a plain web page of its own, as on GitHub Pages);
 // share: 'ok', 'cancel' or 'needsTap' gives the page a phone's share sheet (see shareSide);
-// music: true or false saves that music choice before the first load (left out, the game's own default: off);
+// music: true saves the old music switch as on before the first load, which the game turns into the first song (left out: no music);
 // style: a fruit style to open with (?style=, e.g. 'classic' for the drawn-in-code shapes the shape tests measure);
 // colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
 async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, music, colorScheme, noWebp, style } = {}) {
