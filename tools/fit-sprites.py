@@ -63,7 +63,9 @@ for k, i in enumerate(order):
     rgba = np.dstack([np.where(band[..., None], inner, c), a * 255]).clip(0, 255).astype(np.uint8)
     # the body
     R0 = np.sqrt(m.sum() / np.pi); r0 = int(round(.16 * R0)); mb = m.copy()
-    if k in LEAFY: mb &= ~(c[..., 1] >= c[..., 0] * (1.02 if k == 9 else .8))
+    # green: more green than red. The pumpkin's leaf is olive (and its body far from it); a pineapple's highlights are
+    # nearly as green as red, so its crown is told apart a little higher
+    if k in LEAFY: mb &= ~(c[..., 1] >= c[..., 0] * {9: 1.02, 11: .8}.get(k, 1.0))
     p = np.pad(mb, r0 + 2); b = nd.binary_opening(p, disk(r0))[r0 + 2:-r0 - 2, r0 + 2:-r0 - 2]
     l, nl = nd.label(b)
     if nl > 1: b = l == (np.argmax(nd.sum(b, l, range(1, nl + 1))) + 1)

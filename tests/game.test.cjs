@@ -1334,6 +1334,60 @@ describe('fruit', () => {
     await g.close();
   });
 
+  // The cartoon style's fruit are pictures; their collision circles are fitted to each picture by tools/fit-sprites.py.
+  // Read each picture's see-through-ness back from the page and check the circles against what is actually painted.
+  async function paintedVsOutline(g) {
+    return g.page.evaluate(async () => {
+      const st = window.__fs.style, im = new Image(); im.src = st.img; await im.decode();
+      return st.fruit.map(F => {
+        const [sx, sy, w, h] = F.src, c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d'); x.drawImage(im, sx, sy, w, h, 0, 0, w, h);
+        const A = x.getImageData(0, 0, w, h).data, painted = (px, py) => px >= 0 && py >= 0 && px < w && py < h && A[(py * w + px) * 4 + 3] > 128;
+        const [cx, cy] = F.at, r = F.px, inside = (px, py) => F.parts.some(([u, v, k]) => (px - cx - u * r) ** 2 + (py - cy - v * r) ** 2 <= (k * r) ** 2);
+        let n = 0, on = 0;
+        for (let py = 0; py < h; py += 2) for (let px = 0; px < w; px += 2) if (inside(px, py)) { n++; if (painted(px, py)) on++; }
+        // from the middle straight out, along the lower half (where nothing leafy grows): where the paint ends vs where the outline ends
+        let worst = 0;
+        for (let d = 20; d <= 160; d += 10) {
+          const ux = Math.cos(d * Math.PI / 180), uy = Math.sin(d * Math.PI / 180), end = f => { let s = 0; while (s < 3 * r && f(Math.round(cx + ux * s), Math.round(cy + uy * s))) s++; return s; };
+          worst = Math.max(worst, Math.abs(end(painted) - end(inside)) / r);
+        }
+        return { painted: on / n, edge: worst };
+      });
+    });
+  }
+
+  test('cartoon fruit collide where they are painted: the outline is all fruit and follows its edge', async () => {
+    const g = await openGame();
+    await g.page.waitForFunction(() => window.__fs.style.loaded);
+    const T = await g.page.evaluate(() => window.__fs.T), m = await paintedVsOutline(g);
+    m.forEach((x, i) => {
+      assert.ok(x.painted > 0.97, `${T[i][0]}: ${(100 * (1 - x.painted)).toFixed(1)}% of what collides is see-through`);
+      // a fruit's own edge, from the middle down and round its sides, is within 6% of its size of the outline: no visible gaps or overlaps
+      assert.ok(x.edge < 0.06, `${T[i][0]}: paint and outline part by ${(100 * x.edge).toFixed(1)}% of its size`);
+    });
+    await g.close();
+  });
+
+  test('the game opens in the cartoon style; ?style=classic draws the fruit in code; a missing picture falls back to that', async () => {
+    let g = await openGame({ start: false });
+    await g.page.waitForFunction(() => window.__fs.style.loaded);
+    assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'cartoon');
+    await g.close();
+    g = await openGame({ start: false, style: 'classic' });
+    assert.deepEqual(await g.page.evaluate(() => [window.__fs.style.id, window.__fs.style.img]), ['classic', null]);
+    await g.close();
+    g = await openGame({ start: false });
+    await g.context.route('**/styles/*.webp', r => r.fulfill({ status: 404 }));
+    await g.reload();
+    await g.page.waitForFunction(() => window.__fs.style.id === 'classic');
+    await g.page.tap('#play');
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.tier('Apple'), 190, 300, 0); });
+    await g.page.waitForTimeout(1500);
+    assert.equal((await g.page.evaluate(() => window.__fs.balls()))[0].parts.length, 2, 'classic apples, two lobes');
+    await g.close();
+  });
+
   test('two pumpkins make a mega splash', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
