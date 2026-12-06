@@ -375,12 +375,14 @@ describe('power-up rewards', () => {
   });
 
   test('on a narrow screen the words get shorter rather than cut off', async () => {
-    const g = await openGame({ viewport: { width: 844, height: 390 } });
-    await g.page.evaluate(() => window.__fs.setScore(250));
-    const r = await g.page.evaluate(() => { const t = document.getElementById('mText'); return { text: t.textContent, fits: t.scrollWidth <= t.clientWidth }; });
-    assert.equal(r.text, '250 to go');
-    assert.ok(r.fits);
-    await g.close();
+    for (const [viewport, text] of [[{ width: 280, height: 600 }, '250 to go'], [{ width: 844, height: 390 }, '250 points to the next power-up']]) {
+      const g = await openGame({ viewport });
+      await g.page.evaluate(() => window.__fs.setScore(250));
+      const r = await g.page.evaluate(() => { const t = document.getElementById('mText'); return { text: t.textContent, fits: t.scrollWidth <= t.clientWidth }; });
+      assert.equal(r.text, text, JSON.stringify(viewport));
+      assert.ok(r.fits, JSON.stringify(viewport));
+      await g.close();
+    }
   });
 });
 
@@ -1038,7 +1040,7 @@ describe('core play', () => {
 });
 
 describe('layout', () => {
-  test('turning the phone mid-game keeps the jar on screen, even when the new size arrives late', async () => {
+  test('turning the phone mid-game keeps the jar on screen and big, even when the new size arrives late', async () => {
     const g = await openGame();
     const jar = () => g.page.evaluate(() => { const f = window.__fs, a = f.toScreen(0, 0), b = f.toScreen(f.JW, f.JH); return { l: a.x, t: a.y, r: b.x, b: b.y, W: innerWidth, H: innerHeight, cw: document.getElementById('c').width }; });
     const onScreen = j => j.l >= 0 && j.r <= j.W && j.t >= 0 && j.b <= j.H && j.r - j.l > 100;
@@ -1052,6 +1054,7 @@ describe('layout', () => {
     let j = await jar();
     assert.equal(j.H, 390);
     assert.ok(onScreen(j), 'the jar is on screen on its side: ' + JSON.stringify(j));
+    assert.ok(j.b - j.t > 260, 'and takes most of the height, with the bars beside it: ' + JSON.stringify(j));
     assert.equal(j.cw, Math.round(844 * Math.min(2, await g.page.evaluate(() => devicePixelRatio))), 'and the canvas fills the new width');
     await g.page.setViewportSize({ width: 390, height: 664 });
     await g.page.waitForTimeout(300);
@@ -1095,7 +1098,8 @@ describe('layout', () => {
       for (const k of ['menu', 'score', 'cam', 'next']) near(r[k].h, pw.h, k + ' ' + at);
       for (const sl of r.slots) near(sl.h, pw.h, 'slot ' + at);
       assert.ok(r.nextFruit.t >= r.next.t && r.nextFruit.b <= r.next.b && r.nextFruit.w >= 30, 'the next fruit fits its box, under its label: ' + at);
-      assert.ok(r.next.t - r.menu.b >= 7.5, 'Next stays clear of the top bar: ' + at);
+      // on a phone on its side the top bar is beside the jar, to the right of Next, rather than above it
+      assert.ok(r.next.t - r.menu.b >= 7.5 || r.menu.l - r.next.r >= 7.5, 'Next stays clear of the top bar: ' + at);
       near(r.ladder.t - r.next.b, 8, 'Next sits just above the ladder: ' + at);
       near(r.ladder.t, r.fill, 'which starts level with the fill line: ' + at);
       await g.close();
@@ -1177,11 +1181,15 @@ describe('layout', () => {
     for (const vp of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) {
       const g = await openGame({ viewport: vp });
       const r = await g.page.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect();
-        return { sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, top: b('#top').top, tray: b('#tray').bottom, leg: b('#legend').top, topB: b('#top').bottom, jarTop: window.__fs.toScreen(0, -24).y }; });
+        const f = window.__fs;
+        return { sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, top: b('#top').top, tray: b('#tray').bottom, leg: b('#legend').top, topB: b('#top').bottom, topL: b('#top').left,
+          legR: b('#legend').right, jarTop: f.toScreen(0, -24).y, jarR: f.toScreen(f.JW + 14.5, 0).x, jarH: f.toScreen(0, f.JH).y - f.toScreen(0, 0).y }; });
       const at = JSON.stringify({ vp, r });
       assert.ok(r.sw <= vp.width && r.sh <= vp.height, at);
       assert.ok(r.tray <= vp.height && r.top >= 0, at);
-      assert.ok(r.leg >= r.topB && r.jarTop >= r.topB, 'nothing slides under the top bar: ' + at);
+      const beside = r.legR <= r.topL && r.jarR <= r.topL; // on its side, the top bar sits to the right of the jar
+      assert.ok(beside || (r.leg >= r.topB && r.jarTop >= r.topB), 'nothing slides under the top bar: ' + at);
+      if (vp.width > vp.height) assert.ok(beside && r.jarH > 260, 'on its side the jar takes the height, with the bars beside it: ' + at);
       await g.close();
     }
   });

@@ -177,7 +177,7 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 .fly{position:fixed;z-index:4;width:42px;height:42px;border-radius:14px;background:#fff;display:grid;place-items:center;color:var(--ink);pointer-events:none;box-shadow:0 0 0 3px #ffe14a,0 0 20px 4px rgba(255,225,74,.9)}
 .fly svg{width:26px;height:26px}
 .spark{position:fixed;z-index:4;border-radius:50%;pointer-events:none;background:#fff6b0;box-shadow:0 0 8px 2px rgba(255,225,74,.9)}
-#legend{position:fixed;left:var(--gx,-99px);top:var(--ct,0);height:var(--ch,0);width:var(--gc,34px);display:flex;flex-direction:column;align-items:stretch;gap:8px;z-index:2;pointer-events:none}
+#legend{position:fixed;left:var(--lx,-99px);top:var(--ct,0);height:var(--ch,0);width:var(--gc,34px);display:flex;flex-direction:column;align-items:stretch;gap:8px;z-index:2;pointer-events:none}
 .lt{position:relative;flex:1;min-height:0;border-radius:18px;background:rgba(255,255,255,.4);border:3px solid #fff;box-shadow:0 0 0 2px rgba(29,43,79,.22);overflow:hidden}
 #legC{position:absolute;inset:0;width:100%;height:100%}
 .gcard h1{font-size:34px}.gcard p{text-wrap:balance}
@@ -676,17 +676,26 @@ function fitCheck(){if(fitKey()!==laidFor)layout()}
 function layout(){const was=[W,H,dpr,S,OX,OY];laidFor=fitKey();dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
  const rs=document.documentElement.style,sh=H<600?54:62;rs.setProperty('--sh',sh+'px');  // the power-up height: every box's
  const sa=$('safe').getBoundingClientRect(),L0=sa.left+12,R0=sa.right-12;
- const tb=$('top').getBoundingClientRect().bottom+GU,bb=H-$('bar').getBoundingClientRect().top+GU,ah=H-tb-bb,need=HEAD+JH+FOOT;
- // as tall as the height allows: the aiming space and the jar, with room above the fill line for Next and its gutter
- const sH=Math.min(ah/need,(ah-sh-GU)/(JH+FOOT));
- const cw=(R0-L0-4*GU)/5,chh=(sH*(JW+2*RIM)-3*GU)/4,C=Math.max(44,Math.min(cw,chh)),gw=5*C+4*GU,gx=L0+(R0-L0-gw)/2;
- // the jar fills columns 2-5; only on a very short screen (a phone on its side) is it smaller, centred in them
- S=Math.min((4*C+3*GU)/(JW+2*RIM),sH);OX=gx+C+GU+(4*C+3*GU-(JW+2*RIM)*S)/2+RIM*S;OY=H-bb-(JH+FOOT)*S; // just above the reward track; spare height goes to the sky above
+ const tr=$('top').getBoundingClientRect(),br=$('bar').getBoundingClientRect(),need=HEAD+JH+FOOT;
+ let C,gw,gx,lx;
+ // A phone on its side (wider than tall, and short): the jar takes the whole height, with the fruit column on its left
+ // and the rest of the grid (the top bar above the reward track and power-ups) on its right, all centred together.
+ const side=W>H&&H<600;document.documentElement.classList.toggle('side',side);
+ if(side){const ah=br.bottom-tr.top;
+  S=Math.min(ah/need,(ah-sh-GU)/(JH+FOOT));C=Math.max(44,Math.min(sh,(R0-L0-6*GU-(JW+2*RIM)*S)/6));
+  S=Math.min(S,(R0-L0-6*C-6*GU)/(JW+2*RIM));const jw=(JW+2*RIM)*S,x0=L0+(R0-L0-(6*C+6*GU+jw))/2;
+  lx=x0;OX=x0+C+GU+RIM*S;gx=x0+C+GU+jw+GU;gw=5*C+4*GU;OY=br.bottom-(JH+FOOT)*S}
+ else{const tb=tr.bottom+GU,bb=H-br.top+GU,ah=H-tb-bb;
+  // as tall as the height allows: the aiming space and the jar, with room above the fill line for Next and its gutter
+  const sH=Math.min(ah/need,(ah-sh-GU)/(JH+FOOT));
+  const cw=(R0-L0-4*GU)/5,chh=(sH*(JW+2*RIM)-3*GU)/4;C=Math.max(44,Math.min(cw,chh));gw=5*C+4*GU;gx=lx=L0+(R0-L0-gw)/2;
+  // the jar fills columns 2-5; only on a very short screen is it smaller, centred in them
+  S=Math.min((4*C+3*GU)/(JW+2*RIM),sH);OX=gx+C+GU+(4*C+3*GU-(JW+2*RIM)*S)/2+RIM*S;OY=H-bb-(JH+FOOT)*S} // just above the reward track; spare height goes to the sky above
  if(!(W>0&&H>0&&S>0&&isFinite(OX)&&isFinite(OY))){[W,H,dpr,S,OX,OY]=was;laidFor='';return} // not settled yet: next frame tries again
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=W*dpr;cv.height=H*dpr}
  // the fruit ladder starts level with the jar's fill line; Next sits just above it, beside the fruit you're holding
  const ct=OY-GU-sh,ch=OY+(JH+RIM)*S-ct;
- for(const[k,v]of[['--gx',gx],['--gw',gw],['--gc',C],['--ct',ct],['--ch',ch],['--nf',Math.round(Math.min(C-12,sh-20))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
+ for(const[k,v]of[['--gx',gx],['--gw',gw],['--lx',lx],['--gc',C],['--ct',ct],['--ch',ch],['--nf',Math.round(Math.min(C-12,sh-20))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
  legDirty=true;drawNext();trayFit();hud()}
 // the tray shows what you hold, Blender first; empty slots keep its shape until five columns are filled
 function trayFit(){const tr=$('tray'),shown=[...tr.querySelectorAll('.pw')].filter(b=>!b.hidden).length;
