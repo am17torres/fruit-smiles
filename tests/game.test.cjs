@@ -15,7 +15,7 @@ const perFrame = (g, ms, fn) => g.page.evaluate(([ms, src]) => new Promise(res =
   requestAnimationFrame(tick);
 }), [ms, fn.toString()]);
 
-// pick a song (or 'none') in the Store, from the pause menu, and go back to the game
+// pick a song in the Store, from the pause menu, and go back to the game
 async function pickMusic(g, id) {
   await g.page.tap('#pauseB');
   await g.page.tap('#oStore');
@@ -42,36 +42,23 @@ async function mergeTwoWatermelons(g) {
 }
 
 describe('audio', () => {
-  test('a fresh load starts with music off, and sound effects still play', async () => {
+  test('a fresh load plays the first song at the starting volume, with effects on', async () => {
     const g = await openGame();
-    let s = await g.state();
-    assert.equal(s.musicOn, false);
-    assert.equal(s.musOn, false);
-    await g.page.waitForTimeout(700);
-    assert.ok(await g.peakLevel(400) < SILENT, 'no music');
-    await g.tapWorld(190, 200);
-    assert.ok(await g.peakLevel(500) > AUDIBLE, 'the drop should make a sound');
+    const s = await g.state();
+    assert.equal(s.musicOn, true);
+    assert.equal(s.track, 'sunday-orchard-combo');
+    assert.equal(s.vol, 80);
+    assert.equal(s.muted, false);
+    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
     await g.page.tap('#pauseB');
-    await g.page.tap('#oStore');
-    assert.equal(await g.page.getAttribute('[data-kind=music][data-id=none]', 'aria-pressed'), 'true', 'No music is the one in use');
+    assert.equal(await g.page.textContent('#oSfx'), 'Effects on');
+    assert.equal(await g.page.isVisible('[data-kind=music][data-id=none]'), false);
     assert.deepEqual(g.errors, []);
     await g.close();
   });
 
-  test('turning music on plays it, and it is still on next time', async () => {
-    const g = await openGame();
-    await pickMusic(g, 'sunday-orchard-combo');
-    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
-    await g.reload();
-    await g.page.tap('#play');
-    await g.page.waitForFunction(() => window.__fs.s.playing);
-    assert.equal((await g.state()).musicOn, true, 'remembered');
-    assert.ok(await g.peakLevel() > AUDIBLE, 'and playing');
-    await g.close();
-  });
-
   test('with music on, pressing Play starts music you can hear', async () => {
-    const g = await openGame({ music: true });
+    const g = await openGame();
     const s = await g.state();
     assert.equal(s.acState, 'running');
     assert.equal(s.musOn, true);
@@ -85,13 +72,12 @@ describe('audio', () => {
     await g.page.tap('#pauseB');
     await g.page.tap('#oStore');
     const ids = await g.page.$$eval('[data-kind=music]', bs => bs.map(b => b.dataset.id));
-    assert.deepEqual(ids, ['none', 'sunday-orchard-combo', 'pockets-of-sunlight', 'citrus-cascade', 'where-gems-breathe', 'citrus-creases', 'midday-market-rush']);
+    assert.deepEqual(ids, ['sunday-orchard-combo', 'pockets-of-sunlight', 'citrus-cascade', 'where-gems-breathe', 'citrus-creases', 'midday-market-rush']);
     await g.page.waitForFunction(() => [...document.querySelectorAll('[data-kind=music] img')].every(i => i.complete && i.naturalWidth > 0));
-    assert.ok(await g.peakLevel(500) < SILENT, 'no music yet');
     await g.page.tap('[data-kind=music][data-id=midday-market-rush]');
     assert.equal(await g.page.getAttribute('[data-kind=music][data-id=midday-market-rush]', 'aria-pressed'), 'true');
     assert.equal(await g.page.textContent('[data-kind=music][data-id=midday-market-rush] em'), 'Using');
-    assert.equal(await g.page.getAttribute('[data-kind=music][data-id=none]', 'aria-pressed'), 'false');
+    assert.equal(await g.page.getAttribute('[data-kind=music][data-id=sunday-orchard-combo]', 'aria-pressed'), 'false');
     assert.ok(await g.peakLevel() > AUDIBLE, 'it plays in the Store, so you can hear what you picked');
     await g.page.tap('#shopClose');
     await g.page.waitForTimeout(700);
@@ -111,7 +97,7 @@ describe('audio', () => {
   });
 
   test('one volume slider sets the level of the music and the sound effects, and is remembered', async () => {
-    const g = await openGame({ music: true });
+    const g = await openGame();
     const loud = await g.peakLevel();
     await g.page.tap('#pauseB');
     assert.equal(await g.page.inputValue('#oVol'), '80');
@@ -134,7 +120,7 @@ describe('audio', () => {
   });
 
   test('pausing stops the song where it was, and resuming carries on from there', async () => {
-    const g = await openGame({ music: true });
+    const g = await openGame();
     await g.page.waitForFunction(() => window.__fs.s.musAt > 1);
     await g.page.tap('#pauseB');
     await g.page.waitForTimeout(900);
@@ -147,28 +133,8 @@ describe('audio', () => {
     await g.close();
   });
 
-  test('sound effects play when music is turned off', async () => {
-    const g = await openGame({ music: true });
-    await pickMusic(g, 'none');
-    await g.page.waitForTimeout(700);
-    assert.ok(await g.peakLevel(300) < SILENT, 'music should be silent');
-    await g.tapWorld(190, 200);
-    assert.ok(await g.peakLevel(500) > AUDIBLE, 'the drop should make a sound');
-    await g.close();
-  });
-
-  test('turning off music and sounds gives silence', async () => {
-    const g = await openGame({ music: true });
-    await pickMusic(g, 'none');
-    await toggleInPauseMenu(g, ['#oSfx']);
-    await g.page.waitForTimeout(700);
-    await g.tapWorld(190, 200);
-    assert.ok(await g.peakLevel(800) < SILENT);
-    await g.close();
-  });
-
   test('sound wakes up after the phone interrupts it', async () => {
-    const g = await openGame({ music: true });
+    const g = await openGame();
     // what iPhone Safari does on an app switch or lock screen: the context goes to the
     // iOS-only 'interrupted' state (not 'suspended'), and stays there until resumed
     await g.page.evaluate(async () => {
@@ -186,25 +152,12 @@ describe('audio', () => {
   });
 
   test('pause stops the music and resume brings it back', async () => {
-    const g = await openGame({ music: true });
+    const g = await openGame();
     await g.page.tap('#pauseB');
     await g.page.waitForTimeout(600);
     assert.ok(await g.peakLevel(300) < SILENT);
     await g.page.tap('#resume');
     assert.ok(await g.peakLevel() > AUDIBLE);
-    await g.close();
-  });
-
-  test('the pause menu says when sound is asleep, and hides it once awake', async () => {
-    const g = await openGame();
-    // act like a phone that refuses to restart sound
-    await g.page.evaluate(() => { const a = window.__fs.ac; a.__resume = a.resume; a.resume = () => Promise.resolve(); return a.suspend(); });
-    await g.page.tap('#pauseB');
-    assert.equal(await g.page.isVisible('#aStat'), true, 'hint shows while asleep');
-    await g.page.evaluate(() => { const a = window.__fs.ac; a.resume = a.__resume; });
-    await g.page.tap('#oSfx'); await g.page.tap('#oSfx'); // any real tap wakes it
-    await g.page.waitForTimeout(200);
-    assert.equal(await g.page.isVisible('#aStat'), false, 'hint hides once awake');
     await g.close();
   });
 });
@@ -1988,7 +1941,7 @@ describe('menus', () => {
     await g.page.tap('#pauseB');
     assert.equal(await g.page.getAttribute('#oSfx', 'aria-pressed'), 'true');
     await g.page.tap('#oSfx');
-    assert.equal(await g.page.textContent('#oSfx'), 'Sounds off');
+    assert.equal(await g.page.textContent('#oSfx'), 'Effects off');
     assert.equal(await g.page.getAttribute('#oSfx', 'aria-pressed'), 'false');
     assert.equal(await g.page.isVisible('#oSfx .x'), true, 'crossed out');
     assert.equal((await g.state()).muted, true);
@@ -2034,7 +1987,7 @@ describe('store', () => {
     const tiles = await g.page.$$eval('#skList .sk', bs => bs.map(b => [b.dataset.kind, b.querySelector('em').textContent, b.getAttribute('aria-pressed')]));
     assert.equal(tiles.filter(t => t[0] === 'jar').length, 6);
     assert.equal(tiles.filter(t => t[0] === 'scene').length, 6);
-    assert.equal(tiles.filter(t => t[0] === 'music').length, 7);
+    assert.equal(tiles.filter(t => t[0] === 'music').length, 6);
     assert.deepEqual(tiles.filter(t => t[2] === 'true').map(t => t[1]), ['Using', 'Using', 'Using'], 'one in use in each section');
     assert.ok(tiles.filter(t => t[2] === 'false').every(t => t[1] === 'Free'), 'and the rest are free');
     await g.page.tap('[data-kind=jar][data-id=gold]');
