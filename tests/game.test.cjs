@@ -1365,7 +1365,7 @@ describe('fruit', () => {
     const g = await openGame({ start: false });
     const T = await g.page.evaluate(() => window.__fs.T);
     const ids = await g.page.evaluate(() => Object.keys(window.__fs.STYLES).filter(k => window.__fs.STYLES[k].img));
-    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel', 'gems']);
+    assert.deepEqual(ids, ['cartoon', 'photo', 'pixel', 'gems', 'watercolor']);
     for (const id of ids) { const pixelArt = await g.page.evaluate(id => !!window.__fs.STYLES[id].pixel, id); (await paintedVsOutline(g, id)).forEach((x, i) => {
       // one shape for every style sits a little outside the slimmest picture, so a sliver of it can be empty (at most
       // the dip at an apple's top or bottom: about 4%)
@@ -1405,10 +1405,10 @@ describe('fruit', () => {
     const g = await openGame();
     await g.page.tap('#pauseB');
     await g.page.tap('#oStore');
-    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.querySelector('span').textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['gems', 'Gems']]);
+    assert.deepEqual(await g.page.$$eval('.sty', b => b.map(x => [x.dataset.id, x.querySelector('span').textContent])), [['cartoon', 'Cartoon'], ['photo', 'Photo'], ['pixel', 'Pixel'], ['gems', 'Gems'], ['watercolor', 'Watercolor']]);
     assert.equal(await g.page.isVisible('#fHead'), true);
     await g.page.tap('#shopClose');
-    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'gems']) S[k].hidden = true; });
+    await g.page.evaluate(() => { const S = window.__fs.STYLES; for (const k of ['photo', 'pixel', 'gems', 'watercolor']) S[k].hidden = true; });
     await g.page.tap('#oStore');
     assert.equal(await g.page.isVisible('#fHead'), false);
     assert.equal(await g.page.isVisible('#fList'), false);
@@ -1458,7 +1458,7 @@ describe('fruit', () => {
     }));
     assert.equal(await g.page.isVisible('#store'), false);
     const before = await drawn();
-    assert.equal(before.length, 4, 'a card for each style, made ahead');
+    assert.equal(before.length, 5, 'a card for each style, made ahead');
     for (const f of before) assert.ok(f > .3, `a card's picture is drawn before the page opens (${(f * 100).toFixed(0)}% painted)`);
     // opening the page shows those same rows: nothing is made or drawn again
     await g.page.evaluate(() => { for (const c of document.querySelectorAll('.sty canvas')) c.dataset.was = '1'; });

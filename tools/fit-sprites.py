@@ -9,7 +9,8 @@
   npm run style -- --keep-geo                  the same, but keep the game's fruit shapes: only the pictures change
 
 SHEET: a picture of the 12 fruit in order (rows of 4, smallest first: blueberry, strawberry, lime, plum / kiwi, apple,
-orange, dragon fruit / coconut, pineapple, watermelon, pumpkin) on a flat black background.
+orange, dragon fruit / coconut, pineapple, watermelon, pumpkin) on a flat background: black, or one bright colour
+that no fruit is (magenta, say), which is keyed out first.
 The style is named after the file (gems.png or gems-sheet.jpg: style "gems", shown in the menu as "Gems") unless
 --style / --name say otherwise. Adding a sheet for a style that's there already replaces it (keeping its name and --pixel).
 
@@ -50,7 +51,7 @@ ap.add_argument('--style', dest='style_opt', default=None, help='the style id (d
 ap.add_argument('--name', default=None, help='the name shown in the menu (default: the id, capitalised)')
 ap.add_argument('--pixel', action='store_true', help='pixel art: drawn without smoothing, so it stays crisp')
 ap.add_argument('--remove', metavar='STYLE', help='take this style out of the game')
-ap.add_argument('--leafy', default='5,6,9,11', help='fruit (0-11) whose green parts are not body')
+ap.add_argument('--leafy', default='3,5,6,9,11', help='fruit (0-11) whose green parts are not body')
 ap.add_argument('--keep-geo', action='store_true', help="keep the game's fruit shapes as they are: only cut the pictures and place them on those shapes")
 ap.add_argument('--quorum', type=int, default=1, help='how many styles must cover a spot for it to be fruit (default 1: any)')
 ap.add_argument('--game', default=os.path.join(os.path.dirname(__file__), '..', 'index.html'))
@@ -97,10 +98,44 @@ for s in styles:
     if not s[1]: sys.exit(f'no sheet for the {s[0]} style in art/ (art/{s[0]}-sheet.png, say)')
 if not styles: sys.exit('no styles: give a sheet')
 
+# ---- a sheet on a coloured background (magenta, say) is first put on black, as if it had been painted there.
+# The background is the colour round the sheet's edge: the pixels near it that join the edge, and big pockets of it
+# inside a fruit (a tendril's loop), however small. Everything else is fruit and stays opaque, however close its colour comes to the
+# background's (a gem's pink facet). Only a rim twelve pixels deep (fur and fibres let the background through that far) next to the background is partly see-through: each rim
+# pixel is split into the solid fruit colour round it and the background, and keeps just its fruit part, which is what it
+# would have been against black. Solid fruit is kept off black (max channel 20 at least), so nothing in a fruit reads as
+# background below.
+def unkey(img):
+    edge = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3), img[:, -4:].reshape(-1, 3)])
+    bg = np.median(edge, 0); d = np.sqrt(((img - bg) ** 2).sum(2))
+    near = d < max(35, np.percentile(np.sqrt(((edge - bg) ** 2).sum(1)), 99.5) * 1.5)
+    lab, n = nd.label(near); sz = nd.sum(near, lab, range(1, n + 1))
+    keep = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    keep |= {i + 1 for i, s in enumerate(sz) if s > 4}  # a fruit is never this colour: any pocket of it is background
+    back = np.isin(lab, list(keep)); fruit = ~back
+    solid = nd.binary_erosion(fruit, iterations=12); rim = fruit & ~solid
+    # the fruit colour a rim pixel is split against: the solid fruit round it, smoothed (one pixel deep in a fibre can be
+    # tinged with the background itself), and where none is near, the nearest solid pixel's
+    w = nd.gaussian_filter(solid.astype(float), 10); F = np.dstack([nd.gaussian_filter(img[..., j] * solid, 10) for j in range(3)]) / np.maximum(w, 1e-6)[..., None]
+    _, (iy, ix) = nd.distance_transform_edt(~solid, return_indices=True); far = w < .02; F[far] = img[iy, ix][far]
+    FB = F - bg; a = np.clip(((img - bg) * FB).sum(2) / np.maximum((FB ** 2).sum(2), 1), 0, 1)
+    out = np.zeros_like(img)
+    out[solid] = img[solid]
+    out[rim] = np.clip(img[rim] - (1 - a[rim])[:, None] * bg, 0, 255)
+    # taking too much of the background away leaves its missing colour behind (green, for magenta): a rim pixel is never
+    # further that way, against its red, than the fruit round it
+    miss = int(np.argmin(bg)); o, f = out[rim], F[rim]
+    o[:, miss] = np.minimum(o[:, miss], o[:, 0] * np.maximum(f[:, miss], 1) / np.maximum(f[:, 0], 1) + 6) if miss else o[:, miss]
+    out[rim] = o
+    lift = solid & (out.max(2) < 20); out[lift] += (20 - out[lift].max(1))[:, None]
+    return out
+
 # ---- cut a sheet into its 12 fruit: each one's picture (RGBA), its body (a mask the same size), and the body's
 # middle and equal-area radius in that picture's pixels
 def cut(path):
     img = np.asarray(Image.open(path).convert('RGB')).astype(float); H, W = img.shape[:2]
+    rim = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3), img[:, -4:].reshape(-1, 3)])
+    if np.median(rim.max(1)) >= 18: img = unkey(img)  # not on black: key the background out first
     v = img.max(2); dark = v < 18
     lab, n = nd.label(dark); sz = nd.sum(dark, lab, range(1, n + 1))
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
