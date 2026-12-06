@@ -1386,6 +1386,31 @@ describe('fruit', () => {
     await g.close();
   });
 
+  test("each style's picture is asked for by an address that changes with it, and one of another size is never cut up", async () => {
+    // the browser may keep a style's picture for a while. Each fruit is cut out of it by position, so a new game paired
+    // with an older picture would draw pieces of the wrong fruit: the address carries a fingerprint of the picture
+    const fs = require('fs'), path = require('path'), crypto = require('crypto');
+    let g = await openGame({ start: false });
+    const S = await g.page.evaluate(() => Object.entries(window.__fs.STYLES).filter(([, s]) => s.img).map(([id, s]) => [id, s.img, s.size]));
+    assert.ok(S.length >= 6);
+    const root = path.resolve(__dirname, '..');
+    for (const [id, img, size] of S) {
+      const [file, v] = img.split('?v=');
+      assert.equal(file, `styles/${id}.webp`);
+      const buf = fs.readFileSync(path.join(root, file));
+      assert.equal(v, crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10), `${id}: the address names this picture (run the style tool again)`);
+      // a WebP's size is in its header: VP8X keeps width - 1 and height - 1 in 24 bits each
+      assert.equal(buf.toString('ascii', 12, 16), 'VP8X');
+      assert.deepEqual(size, [buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1], `${id}: the size written down is the picture's`);
+    }
+    // an older picture, of another size, where the cartoon one should be: the fruit are drawn in code instead
+    await g.context.route(/\/styles\/cartoon\.webp(\?|$)/, r => r.fulfill({ status: 200, contentType: 'image/webp', body: fs.readFileSync(path.join(root, 'styles/photo.webp')) }));
+    await g.reload();
+    await g.page.waitForFunction(() => window.__fs.style.id === 'classic');
+    assert.equal(await g.page.evaluate(() => window.__fs.style.loaded), false);
+    await g.close();
+  });
+
   test('the game opens in the cartoon style; ?style=classic draws the fruit in code; a missing picture falls back to that', async () => {
     let g = await openGame({ start: false });
     await g.page.waitForFunction(() => window.__fs.style.loaded);
@@ -1395,7 +1420,7 @@ describe('fruit', () => {
     assert.deepEqual(await g.page.evaluate(() => [window.__fs.style.id, window.__fs.style.img]), ['classic', null]);
     await g.close();
     g = await openGame({ start: false });
-    await g.context.route('**/styles/*.webp', r => r.fulfill({ status: 404 }));
+    await g.context.route(/\/styles\/[\w-]+\.webp(\?|$)/, r => r.fulfill({ status: 404 }));
     await g.reload();
     await g.page.waitForFunction(() => window.__fs.style.id === 'classic');
     await g.page.tap('#play');

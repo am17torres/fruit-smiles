@@ -40,7 +40,7 @@ For each fruit in a sheet it finds:
   - where its face goes: on the body's middle line, as big as fits inside the body.
 Needs numpy, scipy and Pillow.
 """
-import sys, json, re, argparse, os, shutil
+import sys, json, re, argparse, os, shutil, hashlib
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -331,10 +331,13 @@ for sid, sheet, name, pixel in styles:
             atlas[y:y + s.shape[0], x:x + s.shape[1]] = s; rows[gi * 4 + j]['src'] = [x, y, s.shape[1], s.shape[0]]; x += s.shape[1] + G
         y += max(s.shape[0] for s in g) + G
     os.makedirs(os.path.join(ROOT, 'styles'), exist_ok=True)
-    Image.fromarray(atlas).save(os.path.join(ROOT, 'styles', sid + '.webp'), quality=88, method=6)
+    out = os.path.join(ROOT, 'styles', sid + '.webp'); Image.fromarray(atlas).save(out, quality=88, method=6)
+    # the picture's address carries a fingerprint of it, so a browser that kept an older picture can't pair it with
+    # this data (each fruit is cut out of the picture by position); its size is written down too, for the game to check
+    ver = hashlib.sha1(open(out, 'rb').read()).hexdigest()[:10]
     data = ',\n  '.join(json.dumps({k: f[k] for k in ['src', 'at', 'px', 'face', 'vis']}, separators=(',', ':')) for f in rows)
     nm = name.replace('\\', '\\\\').replace("'", "\\'")
-    blocks.append(f" // style:{sid}\n {sid}:{{name:'{nm}',img:'styles/{sid}.webp'{',pixel:true' if pixel else ''},fruit:[\n  {data}]}},\n // end style:{sid}\n")
+    blocks.append(f" // style:{sid}\n {sid}:{{name:'{nm}',img:'styles/{sid}.webp?v={ver}',size:[{Wt},{Ht}]{',pixel:true' if pixel else ''},fruit:[\n  {data}]}},\n // end style:{sid}\n")
     tiles = []
     for k, f in enumerate(CUT[sid]):
         (cx, cy), r = PLACE[sid][k]; rgba = f['rgba']; h, w = rgba.shape[:2]; a = rgba[..., 3] > 128
