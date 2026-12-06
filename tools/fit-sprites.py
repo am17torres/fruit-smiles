@@ -9,8 +9,9 @@
   npm run style -- --keep-geo                  the same, but keep the game's fruit shapes: only the pictures change
 
 SHEET: a picture of the 12 fruit in order (rows of 4, smallest first: blueberry, strawberry, lime, plum / kiwi, apple,
-orange, dragon fruit / coconut, pineapple, watermelon, pumpkin) on a flat background: black, or one bright colour
-that no fruit is (magenta, say), which is keyed out first.
+orange, dragon fruit / coconut, pineapple, watermelon, pumpkin) on a see-through background (a PNG with transparency:
+best, as nothing has to be guessed), or on a flat one: black, or one bright colour that no fruit is (magenta, say),
+which is keyed out first.
 The style is named after the file (gems.png or gems-sheet.jpg: style "gems", shown in the menu as "Gems") unless
 --style / --name say otherwise. Adding a sheet for a style that's there already replaces it (keeping its name and --pixel).
 
@@ -137,10 +138,16 @@ def unkey(img):
 # ---- cut a sheet into its 12 fruit: each one's picture (RGBA), its body (a mask the same size), and the body's
 # middle and equal-area radius in that picture's pixels
 def cut(path, pixel=False):
-    img = np.asarray(Image.open(path).convert('RGB')).astype(float); H, W = img.shape[:2]
-    rim = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3), img[:, -4:].reshape(-1, 3)])
-    keyed = None
-    if np.median(rim.max(1)) >= 18: img, keyed = unkey(img)  # not on black: key the background out first
+    src = Image.open(path); keyed = None
+    if 'A' in src.getbands() and np.asarray(src.getchannel('A')).min() < 255:
+        # a sheet with its own see-through background (a PNG cut-out): its opacity is used as it is, nothing is guessed.
+        # The colour is put on black (each pixel times how much of it there is), as the rest of the cut expects
+        rgba = np.asarray(src.convert('RGBA')).astype(float); keyed = rgba[..., 3] / 255
+        img = rgba[..., :3] * keyed[..., None]; H, W = img.shape[:2]
+    else:
+        img = np.asarray(src.convert('RGB')).astype(float); H, W = img.shape[:2]
+        rim = np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3), img[:, :4].reshape(-1, 3), img[:, -4:].reshape(-1, 3)])
+        if np.median(rim.max(1)) >= 18: img, keyed = unkey(img)  # not on black: key the background out first
     v = img.max(2); dark = v < 18 if keyed is None else keyed < .02
     lab, n = nd.label(dark); sz = nd.sum(dark, lab, range(1, n + 1))
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
@@ -265,10 +272,17 @@ for k in range(12):
         for sid in pl:
             blk = STYLE_PAT(sid).search(GAME)
             rows = re.findall(r'"src":\[(\d+),(\d+),(\d+),(\d+)\],"at":\[([-\d.]+),([-\d.]+)\],"px":([-\d.]+)', blk[0]) if blk else []
-            if len(rows) == 12: pl[sid] = ([float(rows[k][4]), float(rows[k][5])], float(rows[k][6]))
-            # a picture with the same outline as the one in the game keeps exactly where it sits
+            # a picture with the same outline as the one in the game keeps exactly where it sits; one about the same size
+            # starts from where the game has it; a new picture (from a new sheet, or a sheet at another size) starts
+            # from its own body's middle and size
             x, y, w, h = (int(z) for z in rows[k][:4]) if len(rows) == 12 else (0, 0, 0, 0); f = CUT[sid][k]['rgba']
-            if f.shape[:2] == (h, w) and sid in OLD and ((OLD[sid][y:y + h, x:x + w, 3] > 128) != (f[..., 3] > 128)).mean() < .001: same.add(sid)
+            old = ([float(rows[k][4]), float(rows[k][5])], float(rows[k][6])) if len(rows) == 12 else None
+            if f.shape[:2] == (h, w) and sid in OLD and ((OLD[sid][y:y + h, x:x + w, 3] > 128) != (f[..., 3] > 128)).mean() < .001:
+                same.add(sid); pl[sid] = old
+            elif old and abs(f.shape[0] / max(h, 1) - 1) < .05 and abs(f.shape[1] / max(w, 1) - 1) < .05:
+                # both starts are tried, as where the game has it can be off by more than a small search recovers from
+                a, b = place(CUT[sid][k], KEPT[k]['parts'], *old), place(CUT[sid][k], KEPT[k]['parts'], *pl[sid])
+                pl[sid] = (a if a[2] >= b[2] else b)[:2]
         P = KEPT[k]['parts']; pl = {sid: pl[sid] if sid in same else place(CUT[sid][k], P, *pl[sid])[:2] for sid in pl}
     for rnd in range(0 if A.keep_geo else 3):
         # where the styles' bodies are: in at least --quorum of them (default 1: any). Where they disagree the shape
