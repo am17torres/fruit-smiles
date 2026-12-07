@@ -23,13 +23,22 @@ test" on the table.
 
 See `docs/testing.md`. In short:
 
-- `npm test` runs only the suites the changes affect, and says why. Use it while working.
+- `npm test` runs only the suites the changes affect, and says why (the unit tests always run). Use it while working.
+- `npm run test:unit`: the rules of play in Node, in under a second (`tests/unit/`).
+- `npm run lint` and `npm run format:check` (`npm run format` fixes the layout); CI runs both.
+- A change that should only move code: `node tools/parity.cjs --base <commit>` checks it behaves exactly the same.
 - `npm run test:full` (about 4.5 minutes) before merging into main. GitHub runs it on pull requests and on main as a
   check; Pages publishes main by itself, so run it before merging, not after.
 - Never skip or delete a test to get green. Changing a tolerance is fine when the user agrees.
 
 ## The game
 
-- Everything is in `index.html`. Fredoka ships in `fonts/`; don't load fonts or other assets from third parties, or
-  the layout can differ between players and between test machines.
+- The code is ES modules in `src/`, layered, with `src/main.js` as the composition root; styles in `css/game.css`;
+  `index.html` has the markup. Read `docs/architecture.md` before adding a feature: the layers, the Game and its
+  events, and recipes for a new power-up, event, special, page or setting.
+- No bundler and no packages in the game. Pages serves the files as they are.
+- After any change in `src/` or `css/`, run `npm run stamp`: it rewrites the versioned URLs in `index.html` so a new
+  page never runs with an old cached module. The meta test fails if you forget.
+- Fredoka ships in `fonts/`; don't load fonts or other assets from third parties, or the layout can differ between
+  players and between test machines.
 - `npm run og` remakes the share picture, `npm run icons` the icons, both from the game itself.

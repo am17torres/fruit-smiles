@@ -1,0 +1,286 @@
+# Architecture
+
+How the game's code is organised, the rules that keep it that way, and where a new feature goes. For the history of how
+it got here from one `index.html`, see `refactor/PLAN.md` and `refactor/LOG.md`.
+
+## In one paragraph
+
+Plain ES modules, no bundler: GitHub Pages serves the files as they are and the browser loads `src/main.js`. The code
+is layered, so the lower a module sits, the less it knows. At the bottom are data (`content/`) and small helpers
+(`core/`). Above them is the domain: the jar's physics (`physics/`) and the rules of play (`game/`). They run without a
+browser, which is how the unit tests run them in Node. Above the domain are the adapters to the page: drawing
+(`render/`), sound (`audio/`), the page around the jar (`ui/`) and the instant replay (`replay/`). `main.js` builds every
+object, hands each the objects it works with (constructor injection) and starts the frame loop. The `Game` never calls
+the page. It tells the page what happened through its events (Observer), and the HUD, the sound effects, the session
+and the replay listen.
+
+To run it, serve the folder with any static server (for example `python3 -m http.server`) and open it; modules don't
+load from `file://`.
+
+## Layers
+
+Lowest first. A module may import its own layer and the ones below it, never one above.
+
+| layer | folders | knows about | must not use |
+|---|---|---|---|
+| 0 | `content/`, `core/` | nothing but each other (`core/` imports only `core/`) | |
+| 1 | `physics/`, `game/` | layer 0 (`physics/` doesn't import `game/`) | the DOM, `window`, canvas, audio: language built-ins only |
+| 2 | `render/`, `audio/` | layers 0–1 | |
+| 3 | `ui/`, `replay/` | layers 0–2 | |
+| 4 | `testing/` | everything below | |
+| 5 | `main.js` | everything | nothing imports it |
+
+What enforces this:
+
+- `tests/unit/architecture.test.mjs` checks:
+  - every module is in a layer
+  - every import resolves, and none is a package
+  - no layer imports one above it
+  - nothing imports `main.js`
+  - physics doesn't import game; core imports only core
+  - there are no import cycles
+  - layers 0–1 load in Node
+- `eslint.config.mjs` gives the domain (`content/`, `physics/`, `game/`, and the pure parts of `core/`) only the
+  language's own globals. A `document` or `window` that creeps in is an error.
+
+Exception: `core/dom.js` (`$`) and `core/storage.js` (localStorage) touch the browser. They live in core because many
+layers use them. Only the layers above the domain import them. The `Game` gets its storage injected: `new Game({ shapes, store })`.
+
+## Module map
+
+`content/`: data only.
+
+- `fruits.js`: the fruit table `T` (name, size, colours) and its tier constants (`MAX`, `WM`, `PUMP`...).
+- `geometry.js`: the collision geometry for each style.
+- `styles.js`: the art styles.
+- `skins.js`: the Store's jars, scenes and songs.
+- `powerups.js`: the power-ups' keys, names, icons and descriptions (`PW`, `PNAME`, `PDESC`).
+
+`core/`: helpers with no game in them.
+
+- `clock.js`: game time, separate from the wall clock.
+- `math.js`: `clamp`, `rnd`, `ss`...
+- `color.js`: `mix`.
+- `dom.js`: `$`.
+- `storage.js`: localStorage that never throws.
+
+`physics/`: rigid bodies made of circles and ellipses. They know nothing of fruit.
+
+- `units.js`: the jar's size, `JW` × `JH`.
+- `parts.js`: the maths of overlap and support points for one part.
+- `body.js`: `Body`, with its pose, motion and parts.
+- `shapes.js`: `FruitShapes`, each tier's parts in the current style.
+- `world.js`: `PhysicsWorld`, the bodies and the contact solver. It has a contact listener: `touched` (which may merge
+  a pair), `impact`, `landed` and `beforeStep`.
+
+`game/`: the rules of play.
+
+- `game.js`: `Game`, the aggregate, with the full list of events in its header.
+- `fruit.js`: `Fruit extends Body`, adding tier, mood and squash.
+- `hand.js`: the fruit in hand and the next one.
+- `scores.js`: `Scoreboard` (score, combos, stars) and `RecordBook` (the best game, saved).
+- `rewards.js`: power-ups in hand, and the score thresholds that earn them.
+- `undo.js`: `UndoHistory`, the memento of the jar before the last drop.
+- `overflow.js`: `OverflowJudge`, which decides when a jar too full ends the game.
+- `effects.js`: particles, the announcer (words in the jar) and screen shake.
+- `demos.js`: the demo jars.
+- `specials/`: `Shockwave` (Mega splash), `FruitParty`, `Blender`, `Magnet`. Each is a small state object with its own
+  lifecycle.
+
+`render/`: canvas drawing.
+
+- `art-style.js`: the current art style, plus loading its sprite sheet.
+- `fruit-painter.js`: draws a fruit (drawn in code, or from a sprite) with its face, and makes the icons.
+- `jar-renderer.js`: draws a frame of the jar: the fruit, the specials, the words, the aim line.
+
+`audio/`:
+
+- `engine.js`: `AudioEngine`, which handles the context, volume and mute, and synthesises tones.
+- `sfx.js`: `Sfx`. Its `listen(events)` turns game events into sounds.
+- `music.js`: `MusicPlayer`.
+
+`ui/`: the page around the jar.
+
+- `layout.js`: `Viewport` (sizes and scale, plus `toWorld`) and `Layout` (fitting the canvas and HUD to the screen).
+- `hud.js`: `Hud`: the score box, the tray of power-ups, the meter, the next-fruit and legend pictures, stars flying.
+- `pages.js`: `Pages`, the menu pages; one is open at a time and Back returns to where it came from.
+- `guide.js`: the fruit guide and the power-ups page.
+- `store-page.js`: the Store (styles and skins).
+- `skins.js`: applies the chosen jar, scene and song.
+- `session.js`: `Session`: start, pause, restart, game over, Undo, demos, the music following the game's state.
+- `controls.js`: `Aim` (press, drag, cancel) and `Controls`, which wires every input to the objects above.
+- `frame-loop.js`: `FrameLoop`, one `requestAnimationFrame` per frame.
+
+`replay/`:
+
+- `instant-replay.js`: `InstantReplay`: records frames into a pool, then shows the replay dialog with badges for the
+  power-ups used, and saves the clip.
+- `gif.js`, `webp.js`: the encoders, chosen by format (Strategy).
+- `bytes.js`: `ByteWriter`.
+
+`testing/`:
+
+- `test-api.js`: `window.__fs`, a Facade over the objects for the browser suites. It is made only when
+  `window.__FS_TEST__` is set.
+
+## The Game and its events
+
+`Game` (`game/game.js`) owns everything the rules touch: the clock, the physics, the hand, scores and records, rewards,
+Undo, the overflow judge, the specials, and the particles, words and shake that are part of the game's state. Code
+outside changes the game only through its methods, such as `drop()`, `usePower(k)`, `tap(x, y)`, `undo()`,
+`startParty()`, `startBlend()`, `newGame()` and `step(dt)`. It reads the state (`game.physics.bodies`,
+`game.scores.score`, `game.rewards.pw`...) to draw it.
+
+The game tells the rest what happened through `game.events`, a `GameEvents` (`on(name, fn)` and `emit(name, ...args)`).
+Handlers run synchronously, at the moment the event is emitted, in the order they were added. That order matters:
+some sounds draw random numbers, and the parity probe checks the order of every `Math.random()` call. `main.js` adds
+`Sfx` first. The header of `game.js` lists every event and its arguments. Who listens:
+
+| listener | events |
+|---|---|
+| `Sfx.listen` (`audio/sfx.js`) | dropped, bonk, merged, cheer, boom, shockPop, partyWon, warning, powerUsed, powerReturned, partyStarted, partyHop, blendStarted, gurgle, kept, gameOver |
+| `Hud.listen` (`ui/hud.js`) | changed, handChanged, seen, starWon, rewarded, unlocked, mode, newGame, undone |
+| `InstantReplay.listen` (`replay/instant-replay.js`) | powerUsed, powerReturned (the badges) |
+| `Session.listen` (`ui/session.js`) | revived, gameOver |
+
+## One frame, one tap
+
+Each frame, `FrameLoop`:
+
+1. `layout.check()`: refits if the screen changed.
+2. Takes dt from the wall clock, capped at 34 ms. If paused, it draws and stops there.
+3. `game.step(dt)`:
+   - Advances the game clock.
+   - Runs the physics in substeps of at most 1/240 s, or runs the Blender instead.
+   - Updates the Fruit Party, the shockwave, the hand, the shake, the particles and the words.
+   - Asks the overflow judge.
+4. `hud.drawLegend()`, if it is out of date.
+5. `renderer.draw()`.
+6. `replay.grab()`: keeps the frame for the instant replay.
+
+A tap or drag goes through `Controls`:
+
+- A press on the jar goes to `game.tap(x, y)` first (Pop or Grow waiting for a fruit). Otherwise it starts an aim
+  (`Aim`), and the release calls `game.drop()`.
+- Tray buttons call `game.usePower(k)`, `startParty()`, `startBlend()` or `session.undo()`.
+- Keys, menus and the options are wired in the same place.
+
+## Patterns in use
+
+| pattern | where |
+|---|---|
+| Aggregate | `Game`: one entry point for every change to the game's state |
+| Observer | `GameEvents`, plus `listen(events)` on `Sfx`, `Hud`, `Session` and `InstantReplay`; the physics' contact listener |
+| State | the specials (`Shockwave`, `FruitParty`, `Blender`, `Magnet`). Each has its own fields and `update`, and the game ends it when `update` says it is done |
+| Memento | `UndoHistory` keeps the snapshot from before the last drop; `Rewards.snapshot()`/`restore()` |
+| Repository | `RecordBook` (the best game, read from and written to the store); `core/storage.js` |
+| Strategy | the replay's encoders (GIF, WebP); the fruit drawn in code or from a sprite sheet (`ArtStyle`) |
+| Flyweight | the fruit table `T` and `FruitShapes`: one description per tier, shared by every fruit of that tier |
+| Object Pool | the replay's frames |
+| Facade | `window.__fs` (`testing/test-api.js`) |
+| Composition root + constructor injection | `main.js`; every class takes its collaborators in its constructor and keeps them in private `#` fields |
+
+A note on callbacks: where a lower object has to reach an upper one, it is given a function instead of an import. For
+example, `Pages` gets `onOpen`/`onClose`, `ArtStyle` gets `artChanged`, `Skins` gets `musicSync`, and `InstantReplay`
+gets `pause`/`resume`. `main.js` closes the loop.
+
+## Randomness and determinism
+
+- The rules use `Math.random()` (through `rnd()` in `core/math.js`) and the game clock. Neither the physics nor the
+  rules read the wall clock.
+- A seeded `Math.random` and fixed steps give the same game every time. The unit tests rely on this (`withSeed` in
+  `tests/unit/support.mjs`), and so does the parity probe.
+- The order of random draws is behaviour. Adding a key to `PNAME` changes which power-ups a given seed rewards (`Rewards`
+  draws over `Object.keys(PNAME)`). So do a new random call, or an event listener that draws one. That's fine for a
+  feature, but expect a parity probe against an older commit to differ from that point on.
+
+## Recipes
+
+### A new power-up (one that acts at once, like Shake)
+
+1. `content/powerups.js`: add `[key, label, svg]` to `PW` (the tray's order), the name to `PNAME`, and the line for the
+   power-ups page to `PDESC`.
+2. `game/rewards.js`: add the key to the zero counts in `newGame()`. `#pick()` already draws over `PNAME`.
+3. `game/game.js`, `usePower(k)`: add its branch. Add its effect on the game's state, then the shared end
+   (`rewards.pw[k]--`, `changed`, `powerUsed`) runs for it. A power-up that waits for a tap goes with `pop`/`grow`,
+   through `setMode(k)` and `tap()`.
+4. `audio/sfx.js`, `power(k)`: its sound.
+5. Free, from `PW`: its tray button (`Hud.buildTray`, `#p_<key>`), its click (`Controls`), its row on the power-ups page
+   (`Guide`) and its replay badge (`InstantReplay`).
+6. CSS only if its icon needs it.
+7. Tests:
+   - A unit test in `tests/unit/game.test.mjs`. Give it one (`game.rewards.pw.key = 1`), call `game.usePower('key')`,
+     and check the state and `heard`.
+   - A browser test in `tests/powerups.test.cjs` if the tray or the page needs checking.
+8. `npm run stamp`, `npm test`.
+
+### A new event
+
+1. Emit it from `Game` (or a special) at the moment it happens: `this.events.emit('name', args)`.
+2. Add it to the list in the header of `game.js`.
+3. Listen in the `listen(events)` of the class that reacts (Sfx, Hud, Session, InstantReplay), or give a new class its
+   own `listen` and call it in `main.js`. Mind the order of listeners for the same event: it runs in the order
+   `main.js` adds them.
+
+### A new special (a timed effect on the whole jar)
+
+1. A class in `game/specials/`. It takes what it needs in its constructor, holds the special's state, and has
+   `update(dt)` returning `false` when it's over. `FruitParty` and `Blender` are the models.
+2. In `Game`:
+   - A field (`this.party`...).
+   - A `startX()` that checks it may start, uses the power-up, and emits.
+   - The `update` call in `step(dt)`.
+   - An `#endX()`.
+   - The guards in the other `start`s, in `usePower` and in the overflow check: specials don't overlap.
+3. Drawing: `JarRenderer` reads the special's fields (`game.blend.L`...). The game never draws.
+4. Sound and HUD: through events.
+5. Unit test the class alone (as `domain.test.mjs` does for `Magnet`), and the start and end through the `Game`.
+
+### A new menu page
+
+1. Markup in `index.html`: a hidden `<div class="ov">` with the page's id and a `.go` (Back) button, like `#guide`.
+   Give the tile that opens it, in the start card and the pause menu, `data-page="<id>"`. Its styles go in
+   `css/game.css`.
+2. `pages.open(id, from)` hides the menu it came from and shows the page, with focus on its Back button.
+   `pages.close()` goes back, with focus on the tile that opened it. `main.js` gives `Pages` its `onOpen`/`onClose`.
+   A page with content to build gets a small class like `Guide` (`{ pages, painter }`), made in `main.js`.
+3. `Controls#menus` wires it: its `data-page` key goes in the map of openers, and its Back button goes with the other
+   pages' close buttons.
+4. Test in `tests/menus.test.cjs`.
+
+### A new setting
+
+1. Read it with `store.get('fs_name', default)` and write it with `store.set('fs_name', value)`. Every key starts with
+   `fs_`, and old keys are kept, since players' saved data uses them.
+2. The switch: markup in the options, wiring in `Controls#options`, and its label in `Session.labelSwitches`.
+3. If the rules need it, inject it. Don't read the store from inside `game/`.
+
+## Workflow and checks
+
+| when | what | how long |
+|---|---|---|
+| after any change to `src/` or `css/` | `npm run stamp`: rewrites the import map and versions in `index.html` (`?v=` hashes, so a new page never runs with an old module from cache). The meta test fails if you forget | instant |
+| while working | `npm test` (picks suites from what changed; the unit tests always run), `npm run test:unit` | seconds to minutes |
+| before committing | `npm run lint`, `npm run format:check` (`npm run format` fixes); CI runs both | seconds |
+| a change that should not change behaviour | `node tools/parity.cjs --base <commit>`: plays scripted sessions on both and compares state, pixels, markup and sounds exactly | about 1 minute |
+| before merging into main | `npm run test:full` | about 4.5 minutes |
+
+## Known gaps (things a next step could take on)
+
+- **Power-ups as Commands.** `Game.usePower(k)` is still one method with a branch per key. The plan's Command objects
+  (`canUse()`/`use()` per power-up, in `game/powerups/`) were not done overnight. Doing them changes no behaviour,
+  but the branches share early returns and the end of the method in ways the parity probe would need to confirm. When
+  there are more power-ups, or ones with more logic, it is the next refactor to do.
+- **No injected random source.** The rules call `Math.random()` as the original did, so the parity probe could compare
+  bit for bit. An injected `Rng` (seedable in production, for shared daily jars or replays from a seed) is a small
+  change once parity against the original no longer matters.
+- **No silent sound object.** The unit tests don't need one, because the `Game` makes no sound. A Null Object `Sfx`
+  would matter only for running the page headless without audio.
+- **Big classes.** `game.js` (655 lines), `fruit-painter.js` (611), `jar-renderer.js` (499), `instant-replay.js`
+  (494) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
+  shockwave rules out of `Game`; the replay dialog out of `InstantReplay`; the tray out of `Hud`.
+- **No type checking.** Lint catches undefined names and unused code. JSDoc types with `tsc --checkJs`, or TypeScript
+  with a build step, would catch wrong property names in rarely run branches.
+- **First load is ~17% slower** on a cold cache (more files, each compressed alone, comments included). Gameplay is
+  unchanged. A bundled, minified deploy from a GitHub Action would win it back. The options are in
+  `refactor/LOG.md`, under Performance.

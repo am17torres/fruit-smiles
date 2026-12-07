@@ -1,6 +1,6 @@
 # Art pipeline: drawing styles to the shapes
 
-Each fruit has one collision shape (`const GEO` in `index.html`, between `// geometry` and `// end geometry`), shared by
+Each fruit has one collision shape (`GEO` in `src/content/geometry.js`, between `// geometry` and `// end geometry`), shared by
 every style. Today `tools/fit-sprites.py` fits that shape to the consensus of all the sheets, and no single shape can hug
 every artist's silhouette. This plan turns it round: **the shape is fixed, and new styles are drawn to it.** A template
 sheet shows the exact silhouettes; an image model (or a person) paints a style over them; a check accepts or rejects
@@ -128,7 +128,7 @@ extras; blue = colliding but not drawn: next to none), and `npm test`.
 
 `fit-sprites.py` currently re-fits GEO from all the sheets every run, so a template-drawn sheet still nudges the
 shapes, and the template drifts from what the game uses. For a draw-to-the-shape pipeline the shapes must be the
-source of truth: `fit-sprites.py` needs a mode (e.g. `--keep-geo`) that reads GEO from `index.html`, skips
+source of truth: `fit-sprites.py` needs a mode (e.g. `--keep-geo`) that reads GEO from `src/content/geometry.js`, skips
 `fit_circles`, and only places each style on it. Once all styles are drawn to the template, that becomes the default.
 
 ## 5. Authoring a shape
@@ -146,7 +146,7 @@ A shape is a list of circles `[u, v, k]` in size units (middle at 0,0; y down; 1
    some; worth smoothing to fewer circles).
 4. Regenerate that fruit in every style (section 2), check (section 3), `npm test`.
 
-A new fruit (a 13th) also needs an entry in the fruit table `T` in `index.html`, a 13th cell (the sheet layout and
+A new fruit (a 13th) also needs an entry in the fruit table `T` in `src/content/fruits.js`, a 13th cell (the sheet layout and
 `fit-sprites.py` assume 4x3 = 12; that's a separate change), and a row in the description table above.
 
 ## 6. Shape variants and skins per shape
