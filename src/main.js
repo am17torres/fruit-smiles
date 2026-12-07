@@ -6,7 +6,6 @@ import { PDESC, PNAME, PW } from './content/powerups.js';
 import { SKINS, owns } from './content/skins.js';
 import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
-import { clamp } from './core/math.js';
 import { store } from './core/storage.js';
 import { Game } from './game/game.js';
 import { FruitShapes } from './physics/shapes.js';
@@ -16,6 +15,7 @@ import { FruitPainter } from './render/fruit-painter.js';
 import { JarRenderer } from './render/jar-renderer.js';
 import { InstantReplay } from './replay/instant-replay.js';
 import { testApi } from './testing/test-api.js';
+import { Hud, STAR, reduceMotion } from './ui/hud.js';
 import { Skins } from './ui/skins.js';
 
 const input = {};
@@ -30,7 +30,7 @@ const { clock, scores, records, hand, rewards, undoHistory } = game;
 const art = new ArtStyle({ shapes, game, artChanged: () => artChanged() });
 const skins = new Skins({ store, musicSync: () => musicSync() });
 // how a fruit is painted, in the current style (see render/fruit-painter.js)
-const painter = new FruitPainter({ art, clock });
+const painter = new FruitPainter({ art, clock, shapes });
 // the sound: the engine everything plays through, the sound effects (they play the game's events themselves), and the
 // music
 const sound = new AudioEngine({
@@ -43,19 +43,19 @@ const sfx = new Sfx(sound, game).listen(game.events);
 const music = new MusicPlayer(sound);
 // what the game tells the screen (see the list of events in game/game.js; the sounds listen for themselves)
 game.events
-  .on('changed', () => hud())
-  .on('handChanged', () => drawNext())
+  .on('changed', () => hud.refresh())
+  .on('handChanged', () => hud.drawNext())
   .on('seen', () => {
     ui.legDirty = true;
   })
-  .on('starWon', (x, y) => flyStar(x, y))
-  .on('rewarded', ks => meterAward(ks))
+  .on('starWon', (x, y) => hud.flyStar(x, y))
+  .on('rewarded', ks => hud.award(ks))
   // the two special power-ups arrive with a flourish at the front of the tray
   .on('unlocked', k => {
     ui.specialAt = clock.time;
     const el = $(k === 'blend' ? 'blendB' : 'partyB');
     el.hidden = false;
-    trayFit();
+    hud.trayFit();
     $('tray').scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     el.classList.remove('new');
     void el.offsetWidth;
@@ -64,7 +64,7 @@ game.events
   .on('mode', m => {
     $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
     $('hint').style.display = m ? 'block' : 'none';
-    hud();
+    hud.refresh();
   })
   .on('newGame', () => {
     ui.legDirty = true;
@@ -80,20 +80,12 @@ game.events
   .on('gameOver', () => showGameOver())
   .on('powerUsed', k => replay.power(k))
   .on('powerReturned', k => replay.powerBack(k));
-// draws fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
-function icon(g, t, cx, cy, w, h, mood) {
-  const V = shapes.of(t).vis,
-    R = Math.min(w / (V[2] - V[0]), h / (V[3] - V[1]));
-  g.save();
-  g.translate(cx - (R * (V[0] + V[2])) / 2, cy - (R * (V[1] + V[3])) / 2);
-  painter.paint(g, t, R, mood || 'happy', false, 0, 0);
-  g.restore();
-  return R;
-}
 const cv = $('c'),
   ctx = cv.getContext('2d');
 // the jar, drawn each frame (see render/jar-renderer.js)
 const renderer = new JarRenderer({ canvas: cv, ctx, game, painter, shapes, view, input, jarSkin: () => skins.jar() });
+// what's shown around the jar (see ui/hud.js)
+const hud = new Hud({ ui, game, view, painter, shapes, sfx });
 const musicOn = () => sound.vol > 0;
 skins.applyScene();
 
@@ -260,33 +252,12 @@ function layout() {
   {
     const f = $('mFill');
     f.style.width = f.style.height = '';
-    meter();
+    hud.meter();
   } // the progress fill runs up instead of across on its side
   ui.legDirty = true;
-  drawNext();
-  trayFit();
-  hud();
-}
-// the tray shows what you hold, Blender first; empty slots keep its shape until five columns are filled
-function trayFit() {
-  const tr = $('tray'),
-    shown = [...tr.querySelectorAll('.pw')].filter(b => !b.hidden).length;
-  let slots = tr.querySelectorAll('.slot').length;
-  const want = Math.max(0, 5 - shown);
-  while (slots < want) {
-    tr.insertAdjacentHTML('beforeend', '<div class="slot" aria-hidden="true"></div>');
-    slots++;
-  }
-  while (slots > want) {
-    tr.querySelector('.slot').remove();
-    slots--;
-  }
-  tr.classList.toggle('tight', parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gc')) < 56);
-  tr.classList.toggle(
-    'more',
-    tr.scrollWidth > tr.clientWidth + 1 && tr.scrollLeft + tr.clientWidth < tr.scrollWidth - 4,
-  );
-  tr.classList.toggle('back', tr.scrollLeft > 4);
+  hud.drawNext();
+  hud.trayFit();
+  hud.refresh();
 }
 addEventListener('resize', layout);
 // after a turn, look again as things settle; fitCheck in every frame catches anything later still
@@ -295,54 +266,6 @@ for (const ev of ['resize', 'orientationchange'])
     for (const ms of [100, 300, 800]) setTimeout(fitCheck, ms);
   });
 if (window.visualViewport) visualViewport.addEventListener('resize', fitCheck);
-
-// a Mega splash's star flies from the splash up to its place beside the score, and pops in there with a chime
-const STAR =
-  '<svg viewBox="0 0 24 24"><path d="M12 2.4l2.95 6.2 6.75.8-5 4.6 1.35 6.7L12 17.3l-6.05 3.4 1.35-6.7-5-4.6 6.75-.8z" fill="#ffc83d" stroke="#c98200" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-function flyStar(wx, wy) {
-  const slot = $('curS').children[scores.stars - 1];
-  if (!slot) return;
-  slot.classList.add('arr');
-  const land = () => {
-    slot.classList.remove('arr', 'got');
-    void slot.getBoundingClientRect();
-    slot.classList.add('got');
-    sfx.star();
-  };
-  if (reduceMotion) {
-    land();
-    return;
-  }
-  const ax = view.OX + wx * view.S,
-    ay = view.OY + wy * view.S,
-    b = slot.getBoundingClientRect(),
-    dx = b.left + b.width / 2 - ax,
-    dy = b.top + b.height / 2 - ay,
-    el = document.createElement('div');
-  el.className = 'fstar';
-  el.innerHTML = STAR;
-  el.style.left = ax + 'px';
-  el.style.top = ay + 'px';
-  document.body.appendChild(el);
-  el.animate(
-    [
-      { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 },
-      {
-        transform: `translate(calc(-50% + ${dx * 0.12}px),calc(-50% + ${dy * 0.12 - 50}px)) scale(3.2) rotate(140deg)`,
-        opacity: 1,
-        offset: 0.32,
-      },
-      {
-        transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.6) rotate(360deg)`,
-        opacity: 1,
-      },
-    ],
-    { duration: 1150, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' },
-  ).onfinish = () => {
-    el.remove();
-    land();
-  };
-}
 
 // when a special power-up last arrived in the tray (see the game's `unlocked` event)
 ui.specialAt = -9;
@@ -369,7 +292,7 @@ function frame(now) {
     return;
   }
   game.step(dt);
-  if (ui.legDirty) drawLegend();
+  if (ui.legDirty) hud.drawLegend();
   renderer.draw();
   replay.grab();
   requestAnimationFrame(frame);
@@ -377,296 +300,26 @@ function frame(now) {
 
 // ---------- UI ----------
 ui.meterBusy = false;
-function meter() {
-  const left = Math.max(0, rewards.nextPower - scores.score),
-    n = left.toLocaleString();
-  $('mText').textContent =
-    $('meter').clientWidth < 270 ? n + ' to go' : n + (left === 1 ? ' point' : ' points') + ' to the next power-up';
-  if (ui.meterBusy) return;
-  const p = clamp((scores.score - rewards.powerFrom) / Math.max(1, rewards.nextPower - rewards.powerFrom), 0, 1);
-  $('mFill').style[mDim()] = p * 100 + '%';
-  $('meter').classList.toggle('near', p > 0.8);
-  $('meter').setAttribute('aria-valuenow', Math.round(p * 100));
-}
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mDim = () => (document.documentElement.classList.contains('side') ? 'height' : 'width');
-function meterAward(ks) {
-  const d = mDim();
-  ui.meterBusy = true;
-  const f = $('mFill'),
-    m = $('meter'),
-    bd = $('mBadge');
-  m.classList.remove('near');
-  for (const k of ks) ui.pending[k] = (ui.pending[k] || 0) + 1;
-  hud();
-  f.style.transition = d + ' .2s ease-out';
-  f.style[d] = '100%';
-  m.classList.add('full');
-  sfx.meterFull();
-  setTimeout(() => {
-    bd.classList.remove('got');
-    void bd.offsetWidth;
-    bd.classList.add('got');
-    ks.forEach((k, i) => setTimeout(() => fly(k), i * 120));
-    f.style.transition = d + ' .4s ease-in';
-    f.style[d] = '0';
-    m.classList.remove('full');
-  }, 220);
-  setTimeout(() => {
-    f.style.transition = '';
-    ui.meterBusy = false;
-    meter();
-  }, 700);
-  setTimeout(() => bd.classList.remove('got'), 850);
-}
-// the earned icon arcs from the gift box into its button: about half a second, never blocks play
-function fly(k) {
-  const btn = $(k === 'undo' ? 'pUndo' : 'p_' + k),
-    svg = btn.querySelector('svg');
-  ui.flights++;
-  const land = () => {
-    ui.pending[k] = Math.max(0, (ui.pending[k] || 0) - 1);
-    if (!--ui.flights && clock.time - ui.specialAt < 6)
-      $('tray').scrollTo({
-        left: 0,
-        behavior: reduceMotion ? 'auto' : 'smooth',
-      });
-    hud();
-    btn.classList.remove('got');
-    void btn.offsetWidth;
-    btn.classList.add('got');
-    sfx.landed();
-  };
-  if (reduceMotion) {
-    land();
-    return;
-  }
-  let shift = 0;
-  {
-    const tr = $('tray'),
-      tl = tr.getBoundingClientRect(),
-      bl = btn.getBoundingClientRect();
-    if (bl.left < tl.left + 10 || bl.right > tl.right - 26) {
-      const to = clamp(btn.offsetLeft - 10, 0, tr.scrollWidth - tr.clientWidth);
-      shift = to - tr.scrollLeft;
-      tr.scrollTo({ left: to, behavior: 'smooth' });
-    }
-  }
-  const a = $('mBadge').getBoundingClientRect(),
-    b = svg.getBoundingClientRect(),
-    x0 = a.left + a.width / 2,
-    y0 = a.top + a.height / 2,
-    dx = b.left + b.width / 2 - shift - x0,
-    dy = b.top + b.height / 2 - y0;
-  const kf = [
-    { transform: 'translate(-50%,-50%) scale(.5)', opacity: 0.7 },
-    {
-      transform: `translate(calc(-50% + ${dx * 0.3}px),calc(-50% + ${dy * 0.3 - 70}px)) scale(1.35)`,
-      opacity: 1,
-      offset: 0.35,
-    },
-    {
-      transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.75)`,
-      opacity: 1,
-    },
-  ];
-  const mk = c => {
-    const el = document.createElement('div');
-    el.className = c;
-    el.innerHTML = svg.outerHTML;
-    el.style.left = x0 + 'px';
-    el.style.top = y0 + 'px';
-    document.body.appendChild(el);
-    return el;
-  };
-  [10, 8, 6, 5, 4].forEach((sz, i) => {
-    const sp = document.createElement('div');
-    sp.className = 'spark';
-    sp.style.cssText = `left:${x0}px;top:${y0}px;width:${sz}px;height:${sz}px`;
-    document.body.appendChild(sp);
-    sp.animate(
-      kf.map(f => ({ ...f, opacity: 0.9 - i * 0.12 })),
-      {
-        duration: 480,
-        delay: 35 + i * 35,
-        easing: 'cubic-bezier(.45,0,.55,1)',
-        fill: 'both',
-      },
-    ).onfinish = () => sp.remove();
-  });
-  const el = mk('fly');
-  el.animate(kf, {
-    duration: 480,
-    easing: 'cubic-bezier(.45,0,.55,1)',
-    fill: 'both',
-  }).onfinish = () => {
-    el.remove();
-    land();
-  };
-}
-function hud() {
-  meter();
-  if (!game.demo && records.beatenBy(scores.stars, scores.score)) records.save(scores.stars, scores.score);
-  const st = scores.score.toLocaleString(),
-    L = st.length;
-  $('score').textContent = st;
-  $('best').textContent = records.score.toLocaleString();
-  starRow($('curS'), scores.stars);
-  starRow($('bestS'), records.stars);
-  // past the best you came in with, and still the record (another copy may have saved a better one): the crown says so, rather than a second copy of the same number
-  const nb = !game.demo && scores.score > 0 && records.isNewBest(scores.stars, scores.score);
-  $('tBest').classList.toggle('nb', nb);
-  $('bestL').textContent = nb ? 'New best!' : 'Best';
-  // each side steps down only as far as it must to fit: Best inside its 35% first, then the score in the rest
-  const sb = $('tScore'),
-    cur = sb.firstElementChild,
-    bs = $('tBest'),
-    spill = e => [e, ...e.children].some(c => c.scrollWidth > c.clientWidth + 0.5);
-  sb.classList.remove('tl', 'tr', 'sm', 'xs', 'bsm', 'bxs', 'bwrap', 'bgrow');
-  for (const c of ['tr', 'bsm', 'bxs', 'bwrap', 'bgrow']) if (spill(bs)) sb.classList.add(c);
-  for (const c of ['tl', 'sm', 'xs']) if (spill(cur)) sb.classList.add(c);
-  const show = (b, n, on) => {
-    const was = b.hidden;
-    b.hidden = !(n > 0 || on);
-    b.querySelector('b').textContent = Math.max(0, n - (ui.pending[b.dataset.k] || 0));
-    b.classList.toggle('incoming', n > 0 && n <= (ui.pending[b.dataset.k] || 0) && !on);
-    return was !== b.hidden;
-  };
-  // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
-  const tr = $('tray'),
-    at0 = tr.scrollLeft < 4;
-  let moved = false;
-  for (const [k] of PW) {
-    const b = $('p_' + k),
-      on = game.mode === k || (k === 'wild' && hand.wildFrom != null);
-    moved = show(b, rewards.pw[k], on) || moved;
-    b.disabled = !rewards.pw[k] && !on;
-    b.classList.toggle('on', on);
-  }
-  const u = $('pUndo');
-  moved = show(u, rewards.pw.undo, false) || moved;
-  u.disabled = !rewards.pw.undo || !undoHistory.ready;
-  const bb = $('blendB'),
-    had = !bb.hidden;
-  moved = show(bb, rewards.pw.blend, false) || moved;
-  bb.disabled = !rewards.pw.blend;
-  const pb = $('partyB'),
-    hadP = !pb.hidden;
-  moved = show(pb, rewards.pw.party, !!game.party) || moved;
-  pb.disabled = !rewards.pw.party && !game.party;
-  pb.classList.toggle('on', !!game.party);
-  pb.querySelector('b').style.visibility = rewards.pw.party ? '' : 'hidden';
-  if (moved) {
-    trayFit();
-    if (at0) {
-      tr.scrollLeft = 0;
-      trayFit();
-    }
-  }
-  if ((!had && !bb.hidden) || (!hadP && !pb.hidden))
-    tr.scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-}
-// the best is the highest score in this browser, whichever copy of the game made it: read what is stored before writing over it
-// stars beside a label: redrawn only when the count changes, so a star still arriving keeps its place
-function starRow(el, n) {
-  if (el.childElementCount === n) return;
-  el.innerHTML = STAR.repeat(n);
-  if (n) {
-    el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', n + (n > 1 ? ' stars' : ' star'));
-  } else {
-    el.removeAttribute('role');
-    el.removeAttribute('aria-label');
-  }
-}
 // another copy of the game saved a better record
 addEventListener('storage', e => {
   if (e.key !== 'fs_best' && e.key !== 'fs_record') return;
-  if (records.reload()) hud();
+  if (records.reload()) hud.refresh();
 });
-function drawNext() {
-  const c = $('nextC'),
-    g = c.getContext('2d');
-  g.setTransform(2, 0, 0, 2, 0, 0);
-  g.clearRect(0, 0, 64, 64);
-  icon(g, hand.next, 32, 33, 54, 54, 'normal');
-}
-function ladder(c) {
-  const w = c.clientWidth || 320,
-    h = c.clientHeight || 70,
-    r2 = window.devicePixelRatio || 1;
-  c.width = w * r2;
-  c.height = h * r2;
-  const g = c.getContext('2d');
-  g.scale(r2, r2);
-  const hw = i => T[i][1] * shapes.halfWidth(i),
-    tot = T.reduce((a, f, i) => a + hw(i) * 2, 0),
-    sc = Math.min(
-      ((w - 12) / tot) * 1.4,
-      (h - 16) / (T[MAX][1] * (shapes.of(MAX).vis[3] - shapes.of(MAX).vis[1]) * 1.12),
-    );
-  const rr = i => Math.max(5, T[i][1] * sc),
-    span = T.reduce((a, f, i) => a + rr(i) * shapes.halfWidth(i) * 2 * (i < MAX ? 0.74 : 1), 0);
-  let x = Math.max(6, (w - span) / 2);
-  T.forEach((f, i) => {
-    const r = rr(i);
-    g.save();
-    g.translate(x + r * shapes.halfWidth(i), h - r * shapes.below(i) - 4);
-    g.globalAlpha = game.over && i > scores.biggest ? 0.35 : 1;
-    painter.paint(g, i, r, 'happy', false, 0, 0);
-    g.restore();
-    x += r * shapes.halfWidth(i) * 2 * 0.74;
-  });
-}
-// the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
-function drawLegend() {
-  ui.legDirty = false;
-  const c = $('legC'),
-    w = c.clientWidth,
-    h = c.clientHeight;
-  if (!w || !h) return;
-  const r2 = Math.min(3, window.devicePixelRatio || 1);
-  c.width = w * r2;
-  c.height = h * r2;
-  const g = c.getContext('2d');
-  g.scale(r2, r2);
-  const n = T.length,
-    rel = i => 0.52 + (0.48 * i) / (n - 1),
-    gap = 4,
-    k = Math.min((h - gap * n) / T.reduce((a, f, i) => a + rel(i), 0), w - 6);
-  let y = gap / 2;
-  for (let i = 0; i < n; i++) {
-    const d = rel(i) * k;
-    if (i) {
-      g.fillStyle = 'rgba(29,43,79,.28)';
-      g.beginPath();
-      g.moveTo(w / 2 - 3, y - gap / 2 - 1.2);
-      g.lineTo(w / 2, y - gap / 2 + 1.2);
-      g.lineTo(w / 2 + 3, y - gap / 2 - 1.2);
-      g.fill();
-    }
-    g.save();
-    g.globalAlpha = i <= Math.max(2, scores.seen) ? 1 : 0.32;
-    icon(g, i, w / 2, y + d / 2, d * 1.06, d * 1.06);
-    g.restore();
-    y += d + gap;
-  }
-}
 ui.gIcons = null;
 function artChanged() {
   ui.gIcons = null;
   ui.legDirty = true;
   storeArt();
   if (typeof hand.next === 'number') {
-    drawNext();
-    ladder($('lad1'));
+    hud.drawNext();
+    hud.ladder($('lad1'));
   }
 }
 function guideIcon(t) {
   const c = document.createElement('canvas');
   c.width = c.height = 96;
   const g = c.getContext('2d');
-  icon(g, t, 48, 48, 86, 86);
+  painter.icon(g, t, 48, 48, 86, 86);
   return c.toDataURL();
 }
 // a list that scrolls fades out at the bottom while there is more below
@@ -704,7 +357,7 @@ function stylePreview(id, c) {
   shapes.use(st);
   art.sheet = st.ready || null;
   try {
-    icon(g, BLUE, 80, 82, 116, 116, 'happy');
+    painter.icon(g, BLUE, 80, 82, 116, 116, 'happy');
   } finally {
     [art.style, shapes.list, art.sheet] = was;
   }
@@ -947,11 +600,11 @@ function optLabels() {
 // the game is over: the final score, the best, and a moment later the game-over card
 function showGameOver() {
   replay.overT = clock.time;
-  hud();
+  hud.refresh();
   musicSync();
   $('fScore').textContent = scores.score.toLocaleString();
   $('fBest').textContent = records.score.toLocaleString();
-  starRow($('fBestS'), records.stars);
+  hud.starRow($('fBestS'), records.stars);
   const fs = $('fStars');
   fs.hidden = !scores.stars;
   fs.innerHTML = [0, 1, 2].map(i => (i < scores.stars ? STAR : STAR.replace('<svg', '<svg class="no"'))).join('');
@@ -963,7 +616,7 @@ function showGameOver() {
   ou.textContent = 'Undo last drop (' + rewards.pw.undo + ' left)';
   setTimeout(() => {
     $('over').hidden = false;
-    ladder($('lad2'));
+    hud.ladder($('lad2'));
   }, 900);
 }
 function start() {
@@ -1090,7 +743,7 @@ for (const b of document.querySelectorAll('.pgt'))
   };
 $('gClose').onclick = $('pClose').onclick = $('shopClose').onclick = closePage;
 const trayEl = $('tray');
-trayEl.addEventListener('scroll', trayFit, { passive: true });
+trayEl.addEventListener('scroll', () => hud.trayFit(), { passive: true });
 trayEl.addEventListener(
   'wheel',
   e => {
@@ -1235,8 +888,8 @@ if (window.__FS_TEST__)
     ui,
     view,
     input,
-    hud,
-    icon,
+    hud: () => hud.refresh(),
+    icon: (g, t, cx, cy, w, h, mood) => painter.icon(g, t, cx, cy, w, h, mood),
     pickStyle,
     skinOf: kind => skins.of(kind),
     jarSkin: () => skins.jar(),
@@ -1258,7 +911,7 @@ preloadStyles();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   layout();
   replay.bg = null;
-  ladder($('lad1'));
-  drawNext();
+  hud.ladder($('lad1'));
+  hud.drawNext();
 });
-setTimeout(() => ladder($('lad1')), 300);
+setTimeout(() => hud.ladder($('lad1')), 300);

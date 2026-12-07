@@ -116,3 +116,12 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   refitting the jar's fruit; `Skins` (`ui/skins.js`) is the jar, scene and song picked in the Store. The codemod's
   unbound-method warning caught three skin methods passed as values (to the renderer and the test API); they're
   wrapped. Parity identical.
+
+### 4.x — HUD becomes a class (`src/ui/hud.js`)
+
+- `Hud({ ui, game, view, painter, shapes, sfx })`: refresh() (was `hud()`), meter, award (was `meterAward`), flyStar,
+  starRow, drawNext, ladder, drawLegend, trayFit. The fruit icon moved onto `FruitPainter.icon` first (it was a free
+  function of main.js the HUD, the guide and the test API share).
+- The two places that passed a HUD function as a value (the test API's `hud`, the tray's scroll listener) now pass an
+  arrow, so the method keeps its `this`.
+- Parity: all sessions identical. main.js: 1264 → 917 lines.

@@ -166,10 +166,25 @@ function stem(g, x, y, x2, y2, w) {
 export class FruitPainter {
   #art;
   #clock;
+  #shapes;
 
-  constructor({ art, clock }) {
+  // art: the style in use (render/art-style.js); clock: the game's (faces blink, a Rainbow spins); shapes: each fruit's
+  // drawn bounds (for icon)
+  constructor({ art, clock, shapes }) {
     this.#art = art;
     this.#clock = clock;
+    this.#shapes = shapes;
+  }
+
+  // fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
+  icon(g, t, cx, cy, w, h, mood) {
+    const V = this.#shapes.of(t).vis,
+      R = Math.min(w / (V[2] - V[0]), h / (V[3] - V[1]));
+    g.save();
+    g.translate(cx - (R * (V[0] + V[2])) / 2, cy - (R * (V[1] + V[3])) / 2);
+    this.paint(g, t, R, mood || 'happy', false, 0, 0);
+    g.restore();
+    return R;
   }
 
   // fruit t (-1: a Rainbow) at the origin, radius r: mood is its face ('happy', 'worry'...), blink shuts its eyes,
