@@ -253,3 +253,29 @@ Checkpoint first: the full browser suite on Phase 4's final commit (346150f): **
   are the sections now). Two had been lost when code moved, both rationale worth keeping: why the Blender keeps your
   biggest fruit safe (so it never costs you a Mega splash), and what tapping Rainbow again does. Both restored.
 - The check is a one-off script (not a test: comments are free to change from here on).
+
+### Performance: the original (912521b) against the refactor
+
+Measured in headless Chromium; the harnesses are one-off scripts (described here, not committed).
+
+- **Gameplay, CPU per frame** (the same 15 s scripted game: a fruit every 250 ms, merges and all; Chrome's own
+  counters; 4 rounds, versions alternating): script **1.95 ms → 1.94 ms** per frame (medians; the rounds overlap:
+  1.77–1.96 against 1.81–1.99), same frame count (901), layout + style 492 → 475 ms, heap 4.2 → 4.3 MB. **No change.**
+- **First load, to the game ready** (HTTP/2 with gzip, as GitHub Pages serves; emulated networks; 4 rounds each):
+
+  | network                      | original | refactor | difference     |
+  |------------------------------|----------|----------|----------------|
+  | fast 4G (40 ms RTT, 20 Mbps) | 532 ms   | 628 ms   | +96 ms (+18%)  |
+  | slow 4G (150 ms RTT, 4 Mbps) | 2005 ms  | 2337 ms  | +332 ms (+17%) |
+
+  Why: 61 KB of gzipped code becomes 103 KB (each of 50 files compressed on its own, the fuller comments, the
+  formatting; without comments it would be 62.5 KB + 7.6 KB of CSS), and the modules arrive one round trip after the
+  page. Without modulepreload it would be one round trip per level of imports (5–6); with it, one. Repeat visits come
+  from the cache (the stamps make that safe).
+- **Decision for you (not taken overnight, as it changes how the site deploys):**
+  1. *Accept it* for now: ~0.1 s on a good phone network, ~0.3 s on a poor one, first visit only; gameplay unchanged.
+  2. *Deploy a bundle*: a GitHub Action bundles and minifies src/ (esbuild, one file) and publishes to Pages; the source
+     stays as it is. Expected: at or below the original's load time. Needs Pages' source switched from "Deploy from a
+     branch" to "GitHub Actions" (a repository setting), and the tests run against the built page too. A build step
+     would also open the door to TypeScript later.
+  Recommendation: 1 now, 2 when the next feature work touches deployment.
