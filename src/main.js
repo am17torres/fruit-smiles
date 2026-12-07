@@ -20,10 +20,12 @@ import { GEO } from './content/geometry.js';
 import { PDESC, PNAME, PW } from './content/powerups.js';
 import { SCENE_VARS, SKINS, owns } from './content/skins.js';
 import { STYLES } from './content/styles.js';
+import { Clock } from './core/clock.js';
 import { mix } from './core/color.js';
 import { $ } from './core/dom.js';
 import { clamp, rnd, ss } from './core/math.js';
 import { store } from './core/storage.js';
+import { Announcer, CONF, Particles, Shake } from './game/effects.js';
 import { Fruit } from './game/fruit.js';
 import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
@@ -42,14 +44,17 @@ const danger = {};
 const game = {};
 const hand = {};
 const scores = {};
-const fx = {};
 const contents = {};
 const art = {};
-const clock = {};
+const clock = new Clock();
 art.style = undefined;
 art.sheet = null;
 // each fruit's shape in the current style
 const shapes = new FruitShapes();
+// what the jar shows besides the fruit: particles, words, shake
+const particles = new Particles(),
+  announcer = new Announcer(clock),
+  shake = new Shake();
 // the jar's physics, and how the game takes part in it (see physics/world.js)
 const physics = new PhysicsWorld({
   shapeOf: b => shapes.of(b.t),
@@ -182,8 +187,6 @@ applyScene();
 const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));
 
 // ---------- state ----------
-fx.parts = [];
-fx.texts = [];
 scores.score = 0;
 scores.stars = 0;
 scores.best = 0;
@@ -221,9 +224,7 @@ hand.cool = 0;
 game.over = false;
 game.playing = false;
 danger.dangerT = 0;
-clock.time = 0;
 game.mode = '';
-fx.shakeAmp = 0;
 rewards.nextPower = 500;
 rewards.powerFrom = 0;
 rewards.recent = [];
@@ -274,9 +275,8 @@ function reset() {
   scores.stars = 0;
   hand.wildFrom = null;
   physics.bodies = [];
-  fx.parts = [];
-  fx.texts = [];
-  fx.stageFree = 0;
+  particles.clear();
+  announcer.clear();
   scores.score = 0;
   scores.combo = 0;
   scores.topCombo = 0;
@@ -755,31 +755,30 @@ function merge(a, b) {
     n.sqK = 0.12;
     n.sqA = -Math.PI / 2;
     scores.biggest = Math.max(scores.biggest, nt);
-    burst(x, y, T[t][2], 10 + t * 2);
-    ring(x, y, T[nt][1], T[nt][2]);
+    particles.burst(x, y, T[t][2], 10 + t * 2);
+    particles.ring(x, y, T[nt][1], T[nt][2]);
     sPop(t, scores.combo);
-    if (t >= 5) fx.shakeAmp = Math.max(fx.shakeAmp, (3 + t) / 2);
+    if (t >= 5) shake.atLeast((3 + t) / 2);
     if (SHOUT[nt]) {
       sYay();
-      say(x, y - 60, SHOUT[nt][0], 34, SHOUT[nt][1]);
+      announcer.say(x, y - 60, SHOUT[nt][0], 34, SHOUT[nt][1]);
     }
     // the secret: squishing two watermelons together unlocks the Blender
     if (t === WM) unlockBlender('Secret unlocked: Blender!');
   }
   scores.score += gain;
   if (specials.party) specials.party.bump = clock.time;
-  else say(x, y, '+' + gain.toLocaleString(), 18 + Math.min(14, t * 2), '#fff');
+  else announcer.say(x, y, '+' + gain.toLocaleString(), 18 + Math.min(14, t * 2), '#fff');
   if (scores.combo >= 2) {
-    fx.texts = fx.texts.filter(x => !x.combo);
-    say(
+    announcer.texts = announcer.texts.filter(x => !x.combo);
+    announcer.say(
       JW / 2,
       JH * 0.32,
       'Combo ×' + scores.combo + '!',
       26 + Math.min(22, scores.combo * 4),
       ['#ffd93b', '#ff4d6d', '#9be055', '#6a86ff'][scores.combo % 4],
       true,
-    );
-    fx.texts[fx.texts.length - 1].combo = 1;
+    ).combo = 1;
   }
   if (!specials.shock && !specials.party) checkPowers(); // during a Mega splash or a Fruit Party, the rewards wait for it to finish
   hud();
@@ -790,16 +789,16 @@ function merge(a, b) {
 const WAVE = 900; // how fast the shockwave spreads, in jar units a second
 specials.lastShockPop = 0;
 function megaSplash(x, y) {
-  burst(x, y, T[MAX][2], 60, true);
-  burst(x, y, '#ffd93b', 40);
-  fx.shakeAmp = 22;
+  particles.burst(x, y, T[MAX][2], 60, true);
+  particles.burst(x, y, '#ffd93b', 40);
+  shake.amp = 22;
   sBoom();
   sYay();
-  fx.parts.push(
+  particles.add(
     { ring: 1, x, y, r: 30, R: 760, c: '#ffd93b', life: 0.8, max: 0.8 },
     { ring: 1, x, y, r: 10, R: 620, c: '#fff', life: 0.65, max: 0.65 },
   );
-  announce('MEGA SPLASH!', 44, '#ffd93b', { hold: 2, now: true });
+  announcer.announce('MEGA SPLASH!', 44, '#ffd93b', { hold: 2, now: true });
   if (scores.stars < 3) {
     scores.stars++;
     hud();
@@ -875,8 +874,8 @@ function shockTick() {
     specials.shock.pts += v;
     scores.score += v;
     const c = o.t < 0 ? '#fff' : T[o.t][2];
-    burst(o.x, o.y, c, 10 + Math.max(0, o.t) * 2);
-    ring(o.x, o.y, o.r, '#fff');
+    particles.burst(o.x, o.y, c, 10 + Math.max(0, o.t) * 2);
+    particles.ring(o.x, o.y, o.r, '#fff');
     if (clock.time - specials.lastShockPop > 0.045) {
       specials.lastShockPop = clock.time;
       sPop(Math.max(0, o.t), 3);
@@ -889,7 +888,7 @@ function shockTick() {
   if (clock.time >= specials.shock.end) {
     const S = specials.shock;
     specials.shock = null;
-    if (S.pts) announce('Shockwave +' + S.pts.toLocaleString(), 28, '#fff');
+    if (S.pts) announcer.announce('Shockwave +' + S.pts.toLocaleString(), 28, '#fff');
     for (let i = 0; i < S.n; i++) unlockParty('You won a Fruit Party!');
     if (!specials.party) checkPowers();
     hud();
@@ -922,7 +921,7 @@ function unlock(k, msg, col, size) {
   void el.offsetWidth;
   el.classList.add('new');
   store.set(k === 'blend' ? 'fs_blender' : 'fs_party', true);
-  announce(msg, size, col, { after: 0.7, hold: 1.5 });
+  announcer.announce(msg, size, col, { after: 0.7, hold: 1.5 });
   hud();
 }
 const unlockBlender = msg => unlock('blend', msg, '#ff9ad0', 24),
@@ -972,9 +971,8 @@ function demoStill() {
 }
 function seedPile() {
   physics.bodies = [];
-  fx.parts = [];
-  fx.texts = [];
-  fx.stageFree = 0;
+  particles.clear();
+  announcer.clear();
   specials.shock = null;
   history.snap = null;
   danger.dangerT = 0;
@@ -1024,9 +1022,8 @@ function seedPartyDemo() {
 // MEGA SPLASH, and its shockwave bursts the small fruit
 function seedMegaDemo() {
   physics.bodies = [];
-  fx.parts = [];
-  fx.texts = [];
-  fx.stageFree = 0;
+  particles.clear();
+  announcer.clear();
   specials.shock = null;
   history.snap = null;
   danger.dangerT = 0;
@@ -1054,8 +1051,8 @@ function seedMegaDemo() {
   hand.wildFrom = null;
   scores.biggest = PUMP;
   drawNext();
-  say(JW / 2, JH * 0.1, 'Drop the watermelon!', 26, '#fff', true);
-  fx.texts[fx.texts.length - 1].life = fx.texts[fx.texts.length - 1].max = 3;
+  const t = announcer.say(JW / 2, JH * 0.1, 'Drop the watermelon!', 26, '#fff', true);
+  t.life = t.max = 3;
   hud();
 }
 // Rewards are random, but a power-up given recently is less likely to come straight back: the one just given is a fifth
@@ -1083,7 +1080,7 @@ function checkPowers() {
     const k = pickPower();
     rewards.recent = [...rewards.recent, k].slice(-RECENT.length);
     rewards.pw[k]++;
-    announce('Bonus: +1 ' + PNAME[k], 24, '#fff');
+    announcer.announce('Bonus: +1 ' + PNAME[k], 24, '#fff');
     got.push(k);
   }
   if (got.length) meterAward(got);
@@ -1093,7 +1090,6 @@ function checkPowers() {
 // already there...), and as they come less than a second apart the combo climbs with every one. It ends when nothing
 // in the jar matches. A party with no pairs to squish isn't used up.
 const PARTY_MAX = 10; // a party's combo tops out here, so it pays two or three Blenders' worth, not more than the Mega splash that won it
-const CONF = ['#ff4d6d', '#ffd93b', '#4fd067', '#4cc9f0', '#a77bff', '#ff9a3c'];
 function partyPair() {
   let best = null;
   for (const a of physics.bodies) {
@@ -1107,19 +1103,6 @@ function partyPair() {
   if (!best) return null;
   return best.a.y >= best.b.y ? [best.a, best.b] : [best.b, best.a];
 } // the higher one hops down onto the lower one, which stays put
-function confetti(x, y, n, spread) {
-  for (let i = 0; i < n; i++)
-    fx.parts.push({
-      x: x + rnd(-spread, spread),
-      y,
-      vx: rnd(-160, 160),
-      vy: rnd(-420, -120),
-      r: rnd(2.5, 5.5),
-      c: CONF[i % CONF.length],
-      life: rnd(0.7, 1.3),
-      max: 1.3,
-    });
-}
 function startParty() {
   audio();
   if (
@@ -1133,7 +1116,7 @@ function startParty() {
   )
     return;
   if (!partyPair()) {
-    say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
+    announcer.say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
     return;
   }
   rewards.pw.party--;
@@ -1142,9 +1125,9 @@ function startParty() {
   setMode('');
   specials.magnetT = 0;
   specials.party = { n: 0, pts: scores.score, wait: 0.5, hop: null, bump: -9 };
-  announce('Fruit Party!', 40, '#ffd93b', { hold: 1.4 });
+  announcer.announce('Fruit Party!', 40, '#ffd93b', { hold: 1.4 });
   sParty();
-  confetti(JW / 2, 20, 50, JW / 2 - 20);
+  particles.confetti(JW / 2, 20, 50, JW / 2 - 20);
   for (const b of physics.bodies) {
     b.mood = 'happy';
     b.moodT = clock.time + 1.5;
@@ -1169,7 +1152,7 @@ function updateParty(dt) {
     m.y = H.y0 + (an.y - H.y0) * e - H.arc * Math.sin(Math.PI * u);
     m.a += dt * 8 * H.spin;
     if (Math.random() < dt * 45)
-      fx.parts.push({
+      particles.add({
         x: m.x,
         y: m.y,
         vx: rnd(-40, 40),
@@ -1187,7 +1170,7 @@ function updateParty(dt) {
       P.n++;
       P.hop = null;
       P.wait = Math.max(0.08, 0.28 - P.n * 0.012);
-      confetti(an.x, an.y, 10, an.r * 0.5);
+      particles.confetti(an.x, an.y, 10, an.r * 0.5);
     }
     return;
   }
@@ -1227,7 +1210,7 @@ function endParty() {
   }
   const got = scores.score - P.pts;
   if (got)
-    announce('Party over! +' + got.toLocaleString(), 30, '#ffd93b', {
+    announcer.announce('Party over! +' + got.toLocaleString(), 30, '#ffd93b', {
       hold: 1.6,
     });
   if (!specials.shock) checkPowers();
@@ -1258,7 +1241,7 @@ function startBlend() {
       .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),
     go = physics.bodies.filter(b => b !== keep);
   if (!go.length) {
-    say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
+    announcer.say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
     return;
   }
   physics.bodies = go;
@@ -1356,7 +1339,7 @@ function updateBlend(dt) {
   if (t < SW) {
     B.L = B.maxL * ss(0.04, 0.55, e);
     B.vd = Math.min(B.L * 0.6, ss(0.2, 1, e) * 150);
-    fx.shakeAmp = Math.max(fx.shakeAmp, 1 + e * 5);
+    shake.atLeast(1 + e * 5);
     // first the fruit are flung up and out into a wide spinning column, then they spiral down the funnel
     const shrink = 1 - ss(0.62, 1, e),
       bottom = JH - 50,
@@ -1378,7 +1361,7 @@ function updateBlend(dt) {
       b.y = clamp(b.py + b.depth * b.pr * 0.18, -80, JH - b.r);
       if (b.depth > 0 && Math.random() < dt * 14) {
         const v = B.w * b.pr * 0.5;
-        fx.parts.push({
+        particles.add({
           x: b.x,
           y: b.y,
           vx: -Math.sin(b.pa) * v + rnd(-40, 40),
@@ -1398,7 +1381,7 @@ function updateBlend(dt) {
     hud();
     sYay();
     const K = B.keep;
-    say(
+    announcer.say(
       JW / 2,
       K ? Math.max(JH - B.maxL - 50, K.ky + K.rk * shapes.reach(K.b.t) + 40) : JH - B.maxL - 50,
       'Smoothie! +' + B.pts.toLocaleString(),
@@ -1407,7 +1390,7 @@ function updateBlend(dt) {
       true,
     );
     for (let k = 0; k < 34; k++)
-      fx.parts.push({
+      particles.add({
         x: CX + rnd(-60, 60),
         y: JH - B.maxL + B.vd * 0.6,
         vx: rnd(-160, 160),
@@ -1419,7 +1402,7 @@ function updateBlend(dt) {
       });
   } else if (t < HOLD) {
     B.vd = Math.min(B.L * 0.7, 120 + Math.sin(t * 9) * 10);
-    fx.shakeAmp = Math.max(fx.shakeAmp, 2);
+    shake.atLeast(2);
   } else if (t < DRAIN) {
     const k = (t - HOLD) / (DRAIN - HOLD);
     if (!B.gurgled) {
@@ -1444,13 +1427,13 @@ function updateBlend(dt) {
       b.moodT = clock.time + 1.2;
       prep(b);
       physics.bodies.push(b);
-      ring(b.x, b.y, K.rk * 1.5, '#fff');
-      burst(b.x, b.y, '#fff', 14);
+      particles.ring(b.x, b.y, K.rk * 1.5, '#fff');
+      particles.burst(b.x, b.y, '#fff', 14);
       tone(1250, 0.14, 'sine', 0.12, 0.6);
     }
     if (game.demo) endDemo();
     else
-      say(
+      announcer.say(
         JW / 2,
         JH * 0.55,
         K ? 'Your ' + T[K.b.t][0].toLowerCase() + ' is safe!' : 'Squeaky clean!',
@@ -1463,7 +1446,7 @@ function updateBlend(dt) {
 function endDemo() {
   game.demo = false;
   reset();
-  say(JW / 2, JH * 0.5, 'Demo over. Now it counts!', 26, '#fff', true);
+  announcer.say(JW / 2, JH * 0.5, 'Demo over. Now it counts!', 26, '#fff', true);
 }
 // the fruit the Blender keeps, in its bubble
 function drawKeep(K) {
@@ -1634,16 +1617,15 @@ function undo() {
   rewards.pw = { ...sn.pw, undo: u };
   ui.pending = {};
   scores.combo = 0;
-  fx.parts = [];
-  fx.texts = [];
-  fx.stageFree = 0;
+  particles.clear();
+  announcer.clear();
   specials.shock = null;
   danger.dangerT = 0;
   danger.lastDrop = 0;
   hand.cool = 0.25;
   specials.magnetT = 0;
   clipPower('undo');
-  say(JW / 2, JH * 0.4, 'Undo!', 36, '#ffe14a', true);
+  announcer.say(JW / 2, JH * 0.4, 'Undo!', 36, '#ffe14a', true);
   tone(900, 0.35, 'sine', 0.15, 0.35);
   tone(1300, 0.25, 'triangle', 0.06, 0.4);
   if (game.over) {
@@ -1654,78 +1636,6 @@ function undo() {
   setMode('');
   drawNext();
   hud();
-}
-
-// ---------- effects ----------
-function burst(x, y, col, n, big) {
-  for (let i = 0; i < n; i++) {
-    const a = rnd(0, 7),
-      s = rnd(80, big ? 700 : 340);
-    fx.parts.push({
-      x,
-      y,
-      vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s - 120,
-      r: rnd(2, big ? 9 : 5),
-      c: Math.random() < 0.3 ? '#fff' : col,
-      life: rnd(0.5, 1),
-      max: 1,
-    });
-  }
-}
-function ring(x, y, r, c) {
-  fx.parts.push({
-    ring: 1,
-    x,
-    y,
-    r: r * 0.6,
-    R: r * 1.5,
-    c,
-    life: 0.35,
-    max: 0.35,
-  });
-}
-// Big announcements take turns in the middle of the jar, so they never land on top of one another: each waits for the
-// one before it to have its moment. hold: how long it shows; after: the least it waits (to let something else show first);
-// now: it can't wait (a Mega splash), so it takes the stage at once and everything still waiting moves back behind it.
-fx.stageFree = 0;
-function announce(txt, size, col, { hold = 1.3, after = 0, now = false } = {}) {
-  if (now) {
-    const d = hold * 0.8;
-    for (const t of fx.texts) if (t.wait > 0) t.wait += d;
-    fx.stageFree = Math.max(fx.stageFree, clock.time) + d;
-  }
-  const w = now ? 0 : Math.max(after, fx.stageFree - clock.time);
-  if (!now) fx.stageFree = clock.time + w + hold * 0.8;
-  fx.texts.push({
-    x: JW / 2,
-    y: JH * 0.5,
-    txt,
-    size,
-    col,
-    life: hold,
-    max: hold,
-    center: true,
-    wait: w,
-    stage: 1,
-  });
-  if (!w) onStage(fx.texts[fx.texts.length - 1]);
-}
-function onStage(t) {
-  fx.texts = fx.texts.filter(o => o === t || !o.center || o.wait > 0 || Math.abs(o.y - t.y) > 45);
-}
-function say(x, y, txt, size, col, center) {
-  if (center) fx.texts = fx.texts.filter(t => !t.center || t.wait > 0 || Math.abs(t.y - y) > 45);
-  fx.texts.push({
-    x,
-    y,
-    txt,
-    size,
-    col,
-    life: center ? 1.3 : 0.9,
-    max: center ? 1.3 : 0.9,
-    center,
-  });
 }
 
 // ---------- drawing ----------
@@ -2434,8 +2344,8 @@ function squash(b) {
   return age < 0.45 && b.sqK > 0 ? b.sqK * Math.cos(age * 24) * Math.exp(-age * 13) : 0;
 }
 function draw() {
-  const sx = fx.shakeAmp ? rnd(-fx.shakeAmp, fx.shakeAmp) : 0,
-    sy = fx.shakeAmp ? rnd(-fx.shakeAmp, fx.shakeAmp) : 0;
+  const sx = shake.amp ? rnd(-shake.amp, shake.amp) : 0,
+    sy = shake.amp ? rnd(-shake.amp, shake.amp) : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.setTransform(view.dpr * view.S, 0, 0, view.dpr * view.S, view.dpr * (view.OX + sx), view.dpr * (view.OY + sy));
@@ -2503,7 +2413,7 @@ function draw() {
       }
     ctx.setLineDash([]);
   }
-  for (const p of fx.parts) {
+  for (const p of particles.list) {
     const k = p.life / p.max;
     ctx.globalAlpha = Math.max(0, k);
     if (p.ring) {
@@ -2523,7 +2433,7 @@ function draw() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  for (const t of fx.texts) {
+  for (const t of announcer.texts) {
     if (t.wait > 0) continue;
     const k = t.life / t.max,
       s = t.center ? (k > 0.85 ? 1 + (k - 0.85) * 4 : 1) : 1;
@@ -2586,7 +2496,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  clock.time += dt;
+  clock.advance(dt);
   if (game.playing) {
     if (specials.blend) updateBlend(dt);
     else {
@@ -2597,33 +2507,9 @@ function frame(now) {
     }
   }
   hand.cool = Math.max(0, hand.cool - dt);
-  fx.shakeAmp *= 0.86;
-  if (fx.shakeAmp < 0.3) fx.shakeAmp = 0;
-  for (const p of fx.parts) {
-    p.life -= dt;
-    if (!p.ring) {
-      p.vy += 900 * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= 0.98;
-    }
-  }
-  fx.parts = fx.parts.filter(p => p.life > 0);
-  const woke = [];
-  for (const t of fx.texts) {
-    if (t.wait > 0) {
-      t.wait -= dt;
-      if (t.wait <= 0) {
-        t.wait = 0;
-        woke.push(t);
-      }
-      continue;
-    }
-    t.life -= dt;
-    t.y -= (t.center ? 20 : 50) * dt;
-  }
-  woke.forEach(onStage);
-  fx.texts = fx.texts.filter(t => t.life > 0);
+  shake.update();
+  particles.update(dt);
+  announcer.update(dt);
   if (ui.legDirty) drawLegend();
   // Too full? No countdown: the player gets one last drop. Once that drop (and any merges it sets off) settles,
   // the jar is judged: still over the line ends the game, back under it and play goes on.
@@ -2636,7 +2522,7 @@ function frame(now) {
         else {
           danger.lastDrop = 0;
           danger.dangerT = 0;
-          say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
+          announcer.say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
         }
       }
     } else if (danger.lastDrop === 1) {
@@ -3313,8 +3199,8 @@ cv.addEventListener('pointerdown', e => {
     if (b) {
       b.dead = true;
       physics.bodies = physics.bodies.filter(x => !x.dead);
-      burst(b.x, b.y, b.t < 0 ? '#fff' : T[b.t][2], 24);
-      ring(b.x, b.y, b.r, '#fff');
+      particles.burst(b.x, b.y, b.t < 0 ? '#fff' : T[b.t][2], 24);
+      particles.ring(b.x, b.y, b.r, '#fff');
       sPop(2, 1);
       rewards.pw.pop--;
       setMode('');
@@ -3326,7 +3212,7 @@ cv.addEventListener('pointerdown', e => {
     const b = physics.bodies.find(b => b.contains(p.x, p.y, 6));
     if (b) {
       if (b.t < 0 || b.t >= MAX) {
-        say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
+        announcer.say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
       } else {
         setTier(b, b.t + 1);
         if (b.t > scores.seen) {
@@ -3339,8 +3225,8 @@ cv.addEventListener('pointerdown', e => {
         b.sqK = 0.25;
         b.sqA = -Math.PI / 2;
         scores.biggest = Math.max(scores.biggest, b.t);
-        ring(b.x, b.y, b.R, T[b.t][2]);
-        burst(b.x, b.y, T[b.t][2], 18);
+        particles.ring(b.x, b.y, b.R, T[b.t][2]);
+        particles.burst(b.x, b.y, T[b.t][2], 18);
         tone(500, 0.3, 'triangle', 0.14, 2);
         rewards.pw.grow--;
         setMode('');
@@ -3440,7 +3326,7 @@ function usePower(k) {
       b.mood = 'worry';
       b.moodT = clock.time + 0.8;
     }
-    fx.shakeAmp = 12;
+    shake.amp = 12;
     tone(200, 0.4, 'square', 0.06, 2);
   }
   if (k === 'wild') {
@@ -3465,7 +3351,7 @@ function usePower(k) {
       b.moodT = clock.time + 3;
     }
     tone(260, 0.7, 'sine', 0.14, 3);
-    say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
+    announcer.say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
   }
   rewards.pw[k]--;
   setMode('');
@@ -4092,7 +3978,7 @@ if (window.__FS_TEST__)
         mode: game.mode,
         last: danger.lastDrop,
         cancelling: input.pressing && input.cancelAim,
-        shake: fx.shakeAmp,
+        shake: shake.amp,
       };
     },
     get ac() {
@@ -4206,7 +4092,7 @@ if (window.__FS_TEST__)
       return K ? { t: K.b.t, x: K.b.x, y: K.b.y, r: K.b.r, R: K.b.R } : null;
     },
     get texts() {
-      return fx.texts.map(t => ({
+      return announcer.texts.map(t => ({
         txt: t.txt,
         wait: t.wait || 0,
         on: !(t.wait > 0),
