@@ -31,6 +31,9 @@ const PILE = [
   ['Watermelon', 105, 470], ['Pineapple', 285, 470], ['Coconut', 300, 330], ['Dragon fruit', 120, 320],
   ['Orange', 215, 300], ['Apple', 60, 210], ['Kiwi', 330, 210], ['Plum', 160, 200], ['Lime', 250, 190],
   ['Strawberry', 95, 120], ['Blueberry', 300, 120], ['Strawberry', 210, 100], ['Blueberry', 150, 80],
+  // a second layer, so the jar is full up to near its rim
+  ['Kiwi', 90, 30], ['Apple', 290, 10], ['Plum', 190, -10], ['Lime', 320, -70],
+  ['Strawberry', 140, -60], ['Strawberry', 250, -70], ['Blueberry', 200, -100],
 ];
 
 (async () => {
@@ -50,7 +53,7 @@ const PILE = [
       const f = window.__fs; f.noMerge = true; f.clear();
       for (const [name, x, y] of pile) f.spawn(f.tier(name), x, y, 0);
     }, PILE);
-    await page.waitForTimeout(3500); // let the pile settle
+    await page.waitForTimeout(4500); // let the pile settle
     await page.evaluate(() => {
       const card = document.querySelector('#start .card'), [rules, from] = card.querySelectorAll('p');
       rules.className = 'tag'; rules.textContent = 'The squishy fruit-merging game';
