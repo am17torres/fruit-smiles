@@ -1,26 +1,42 @@
+const input = {};
+const ui = {};
+const world = {};
+const view = {};
+const snd = {};
+const specials = {};
+const history = {};
+const rewards = {};
+const danger = {};
+const game = {};
+const hand = {};
+const scores = {};
+const fx = {};
+const contents = {};
+const art = {};
+const clock = {};
 // ---------- data ----------
 // name, size, colour, shade, then its shape: the width and height of an oval (1,1 is round),
 // or two overlapping round lobes side by side: [how far each lobe sits from the middle, lobe radius], in sizes.
 // Every fruit has its own colour; the shape you see is exactly the shape that collides.
 const T = [
-  ['Blueberry', 16.2, '#3d63e0', '#1f3a9e', 1, 1],
-  ['Strawberry', 23.8, '#ff4040', '#c41616', 0.952, 1.048],
-  ['Lime', 31.4, '#8ad13a', '#4b8a14', 1.06, 0.94],
-  ['Plum', 39, '#8a4fe0', '#4f22a0', [0.2, 0.88]],
-  ['Kiwi', 46.6, '#a08a3c', '#5f4f1c', 1.09, 0.922],
-  ['Apple', 55.1, '#b80f2a', '#6e0515', [0.25, 0.86]],
-  ['Orange', 63.7, '#ff8c1a', '#c85a00', 1, 1],
-  ['Dragon fruit', 72.2, '#ec2f8f', '#a3125c', 0.952, 1.048],
-  ['Coconut', 80.8, '#8b5a36', '#4e2e16', 1, 1],
-  ['Pineapple', 93.1, '#e9b52a', '#a8740a', 0.94, 1.06],
-  ['Watermelon', 106.4, '#2f9e44', '#17652a', 1.078, 0.928],
-  ['Pumpkin', 121.6, '#c9541c', '#86300a', 1.072, 0.94],
+  ["Blueberry", 16.2, "#3d63e0", "#1f3a9e", 1, 1],
+  ["Strawberry", 23.8, "#ff4040", "#c41616", 0.952, 1.048],
+  ["Lime", 31.4, "#8ad13a", "#4b8a14", 1.06, 0.94],
+  ["Plum", 39, "#8a4fe0", "#4f22a0", [0.2, 0.88]],
+  ["Kiwi", 46.6, "#a08a3c", "#5f4f1c", 1.09, 0.922],
+  ["Apple", 55.1, "#b80f2a", "#6e0515", [0.25, 0.86]],
+  ["Orange", 63.7, "#ff8c1a", "#c85a00", 1, 1],
+  ["Dragon fruit", 72.2, "#ec2f8f", "#a3125c", 0.952, 1.048],
+  ["Coconut", 80.8, "#8b5a36", "#4e2e16", 1, 1],
+  ["Pineapple", 93.1, "#e9b52a", "#a8740a", 0.94, 1.06],
+  ["Watermelon", 106.4, "#2f9e44", "#17652a", 1.078, 0.928],
+  ["Pumpkin", 121.6, "#c9541c", "#86300a", 1.072, 0.94],
 ];
 // every fruit is played and drawn at 95% of the size listed above
 const FRUIT_SIZE = 0.95;
-T.forEach(f => (f[1] *= FRUIT_SIZE));
+T.forEach((f) => (f[1] *= FRUIT_SIZE));
 // two-lobed fruit: keep the lobes, and record the overall width and height the rest of the game sizes things by
-const LOBE = T.map(f => (Array.isArray(f[4]) ? f[4] : null));
+const LOBE = T.map((f) => (Array.isArray(f[4]) ? f[4] : null));
 T.forEach((f, i) => {
   const L = LOBE[i];
   if (L) {
@@ -29,14 +45,27 @@ T.forEach((f, i) => {
   }
 });
 // each fruit by name, so the art and the rules don't depend on where it sits in the list
-const [BLUE, STRAW, LIME, PLUM, KIWI, APPLE, ORANGE, DRAGON, COCO, PINE, WM, PUMP] = T.map((f, i) => i);
+const [
+  BLUE,
+  STRAW,
+  LIME,
+  PLUM,
+  KIWI,
+  APPLE,
+  ORANGE,
+  DRAGON,
+  COCO,
+  PINE,
+  WM,
+  PUMP,
+] = T.map((f, i) => i);
 const MAX = PUMP,
   JW = 380,
   JH = 560,
   HEAD = 130,
   G = 1500;
-const SX = t => (t < 0 ? 1 : T[t][4]),
-  SY = t => (t < 0 ? 1 : T[t][5]);
+const SX = (t) => (t < 0 ? 1 : T[t][4]),
+  SY = (t) => (t < 0 ? 1 : T[t][5]);
 // ---------- fruit styles ----------
 // A style is how the fruit look, and so also their shape: what you see is what collides. 'classic' is drawn in code.
 // A sprite style is one picture of all the fruit (an atlas) and, for each fruit: where its sprite is in the picture
@@ -129,7 +158,11 @@ const GEO = [
     box: [-0.915, -1.39, 0.898, 1.06],
     rho2: 0.543,
   },
-  { parts: [[0.0, 0.0, 0.999]], box: [-0.998, -0.998, 0.981, 0.981], rho2: 0.5 },
+  {
+    parts: [[0.0, 0.0, 0.999]],
+    box: [-0.998, -0.998, 0.981, 0.981],
+    rho2: 0.5,
+  },
   {
     parts: [
       [-0.00125, -0.0303, 0.936],
@@ -165,11 +198,11 @@ const GEO = [
 // end geometry
 const STYLES = {
   // drawn in code: not offered in the menu, but kept for when a style's picture can't be loaded (and as ?style=classic)
-  classic: { name: 'Classic', hidden: true },
+  classic: { name: "Classic", hidden: true },
   // style:cartoon
   cartoon: {
-    name: 'Cartoon',
-    img: 'styles/cartoon.webp?v=ade370a07e',
+    name: "Cartoon",
+    img: "styles/cartoon.webp?v=ade370a07e",
     size: [758, 780],
     fruit: [
       {
@@ -261,8 +294,8 @@ const STYLES = {
   // end style:cartoon
   // style:photo
   photo: {
-    name: 'Photo',
-    img: 'styles/photo.webp?v=04236eb21c',
+    name: "Photo",
+    img: "styles/photo.webp?v=04236eb21c",
     size: [809, 789],
     fruit: [
       {
@@ -354,8 +387,8 @@ const STYLES = {
   // end style:photo
   // style:pixel
   pixel: {
-    name: 'Pixel',
-    img: 'styles/pixel.webp?v=264ebda123',
+    name: "Pixel",
+    img: "styles/pixel.webp?v=264ebda123",
     size: [772, 787],
     pixel: true,
     fruit: [
@@ -448,8 +481,8 @@ const STYLES = {
   // end style:pixel
   // style:gems
   gems: {
-    name: 'Gems',
-    img: 'styles/gems.webp?v=c3e537b9e5',
+    name: "Gems",
+    img: "styles/gems.webp?v=c3e537b9e5",
     size: [791, 776],
     fruit: [
       {
@@ -541,8 +574,8 @@ const STYLES = {
   // end style:gems
   // style:watercolor
   watercolor: {
-    name: 'Watercolor',
-    img: 'styles/watercolor.webp?v=2bcb4f9fb1',
+    name: "Watercolor",
+    img: "styles/watercolor.webp?v=2bcb4f9fb1",
     size: [789, 776],
     fruit: [
       {
@@ -634,8 +667,8 @@ const STYLES = {
   // end style:watercolor
   // style:origami
   origami: {
-    name: 'Origami',
-    img: 'styles/origami.webp?v=9ecb120428',
+    name: "Origami",
+    img: "styles/origami.webp?v=9ecb120428",
     size: [782, 779],
     fruit: [
       {
@@ -781,12 +814,17 @@ function spriteShape(F, i) {
     rho2: G.rho2,
   };
 }
-let style,
-  SHAPE = [],
-  sheet = null;
+art.style = undefined;
+art.SHAPE = [];
+art.sheet = null;
 function shapesFor(st) {
-  const S = T.map((f, i) => (st.fruit ? spriteShape(st.fruit[i], i) : classicShape(i)));
-  for (const H of S) H.e = Math.max(...H.parts.map(q => Math.hypot(q[0], q[1]) + Math.max(q[2], q[3])));
+  const S = T.map((f, i) =>
+    st.fruit ? spriteShape(st.fruit[i], i) : classicShape(i),
+  );
+  for (const H of S)
+    H.e = Math.max(
+      ...H.parts.map((q) => Math.hypot(q[0], q[1]) + Math.max(q[2], q[3])),
+    );
   return S;
 }
 // each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
@@ -796,10 +834,14 @@ const sheets = {};
 function loadSheet(st) {
   return (
     sheets[st.img] ||
-    (sheets[st.img] = new Promise(ok => {
+    (sheets[st.img] = new Promise((ok) => {
       const im = new Image();
       im.onload = () => {
-        if (st.size && (im.naturalWidth !== st.size[0] || im.naturalHeight !== st.size[1])) return ok(null);
+        if (
+          st.size &&
+          (im.naturalWidth !== st.size[0] || im.naturalHeight !== st.size[1])
+        )
+          return ok(null);
         st.ready = im;
         ok(im);
       };
@@ -809,18 +851,18 @@ function loadSheet(st) {
   );
 }
 function useStyle(id) {
-  style = STYLES[id] || STYLES.classic;
-  SHAPE = shapesFor(style);
-  sheet = style.ready || null;
-  if (style.img && !sheet) {
-    const want = style;
-    loadSheet(want).then(im => {
-      if (style !== want) return;
+  art.style = STYLES[id] || STYLES.classic;
+  art.SHAPE = shapesFor(art.style);
+  art.sheet = art.style.ready || null;
+  if (art.style.img && !art.sheet) {
+    const want = art.style;
+    loadSheet(want).then((im) => {
+      if (art.style !== want) return;
       if (im) {
-        sheet = im;
+        art.sheet = im;
         artChanged();
       } else {
-        useStyle('classic');
+        useStyle("classic");
         reshape();
       }
     });
@@ -828,18 +870,18 @@ function useStyle(id) {
 }
 // the jar's fruit take on the current style's shapes, where they are (a switch from the menu, mid-game)
 function reshape() {
-  for (const b of balls) prep(b);
+  for (const b of contents.balls) prep(b);
   artChanged();
 }
-const SH = t => (t < 0 ? WILD : SHAPE[t]);
+const SH = (t) => (t < 0 ? WILD : art.SHAPE[t]);
 // a fruit's reach from its middle, in size units: half its width, how far it hangs below, how far its body reaches up, and the most of any
-const HW = t => {
+const HW = (t) => {
     const B = SH(t).box;
     return Math.max(-B[0], B[2]);
   },
-  HB = t => SH(t).box[3],
-  HT = t => -SH(t).box[1],
-  BIG = t => {
+  HB = (t) => SH(t).box[3],
+  HT = (t) => -SH(t).box[1],
+  BIG = (t) => {
     const B = SH(t).box;
     return Math.max(-B[0], B[2], -B[1], B[3]);
   };
@@ -849,13 +891,13 @@ function icon(g, t, cx, cy, w, h, mood) {
     R = Math.min(w / (V[2] - V[0]), h / (V[3] - V[1]));
   g.save();
   g.translate(cx - (R * (V[0] + V[2])) / 2, cy - (R * (V[1] + V[3])) / 2);
-  fruit(g, t, R, mood || 'happy', false, 0, 0);
+  fruit(g, t, R, mood || "happy", false, 0, 0);
   g.restore();
   return R;
 }
-const $ = id => document.getElementById(id);
-const cv = $('c'),
-  ctx = cv.getContext('2d');
+const $ = (id) => document.getElementById(id);
+const cv = $("c"),
+  ctx = cv.getContext("2d");
 const store = {
   get(k, d) {
     try {
@@ -878,226 +920,287 @@ const store = {
 // them, owns() and price are the only things that change.
 const SKINS = {
   jar: [
-    { id: 'glass', name: 'Glass', price: 0, glass: 'rgba(255,255,255,.3)', rim: '#fff', lid: '#ff4d6d' },
     {
-      id: 'candy',
-      name: 'Candy stripe',
+      id: "glass",
+      name: "Glass",
       price: 0,
-      glass: 'rgba(255,210,226,.32)',
-      rim: '#fff',
-      lid: '#ff4d6d',
-      stripes: ['#ff4d6d', '#fff'],
+      glass: "rgba(255,255,255,.3)",
+      rim: "#fff",
+      lid: "#ff4d6d",
     },
     {
-      id: 'mint',
-      name: 'Mint',
+      id: "candy",
+      name: "Candy stripe",
       price: 0,
-      glass: 'rgba(190,255,230,.3)',
-      rim: '#b8f2dc',
-      lid: '#2fbf8f',
-      edge: 'rgba(20,90,70,.35)',
+      glass: "rgba(255,210,226,.32)",
+      rim: "#fff",
+      lid: "#ff4d6d",
+      stripes: ["#ff4d6d", "#fff"],
     },
     {
-      id: 'grape',
-      name: 'Grape',
+      id: "mint",
+      name: "Mint",
       price: 0,
-      glass: 'rgba(214,196,255,.32)',
-      rim: '#d7c2ff',
-      lid: '#8a4fe0',
-      edge: 'rgba(70,30,140,.35)',
+      glass: "rgba(190,255,230,.3)",
+      rim: "#b8f2dc",
+      lid: "#2fbf8f",
+      edge: "rgba(20,90,70,.35)",
     },
     {
-      id: 'gold',
-      name: 'Gold',
+      id: "grape",
+      name: "Grape",
       price: 0,
-      glass: 'rgba(255,236,150,.28)',
-      rim: '#ffd93b',
-      lid: '#ff9a26',
-      edge: 'rgba(150,90,0,.45)',
+      glass: "rgba(214,196,255,.32)",
+      rim: "#d7c2ff",
+      lid: "#8a4fe0",
+      edge: "rgba(70,30,140,.35)",
     },
     {
-      id: 'rainbow',
-      name: 'Rainbow',
+      id: "gold",
+      name: "Gold",
       price: 0,
-      glass: 'rgba(255,255,255,.3)',
-      rim: '#fff',
-      lid: '#a77bff',
-      stripes: ['#ff4d6d', '#ff9a26', '#ffd93b', '#4fd067', '#4cc9f0', '#a77bff'],
+      glass: "rgba(255,236,150,.28)",
+      rim: "#ffd93b",
+      lid: "#ff9a26",
+      edge: "rgba(150,90,0,.45)",
+    },
+    {
+      id: "rainbow",
+      name: "Rainbow",
+      price: 0,
+      glass: "rgba(255,255,255,.3)",
+      rim: "#fff",
+      lid: "#a77bff",
+      stripes: [
+        "#ff4d6d",
+        "#ff9a26",
+        "#ffd93b",
+        "#4fd067",
+        "#4cc9f0",
+        "#a77bff",
+      ],
       dash: 30,
     },
   ],
   // a scene sets the colours of the sky, sun, hills and cloth; Picnic sets none, so it follows the device's day or night
   scene: [
     {
-      id: 'picnic',
-      name: 'Picnic',
+      id: "picnic",
+      name: "Picnic",
       price: 0,
       show: {
-        sky1: '#3ec3f0',
-        sky2: '#bdf1ff',
-        sun: '#ffd93b',
-        h1: '#9fe070',
-        h2: '#5cc25a',
-        cloth: '#fff6ee',
-        check: 'rgba(255,77,109,.5)',
+        sky1: "#3ec3f0",
+        sky2: "#bdf1ff",
+        sun: "#ffd93b",
+        h1: "#9fe070",
+        h2: "#5cc25a",
+        cloth: "#fff6ee",
+        check: "rgba(255,77,109,.5)",
       },
     },
     {
-      id: 'sunset',
-      name: 'Sunset',
+      id: "sunset",
+      name: "Sunset",
       price: 0,
       vars: {
-        sky1: '#ff6f61',
-        sky2: '#ffd08a',
-        star: 'transparent',
-        sun: '#ffe08a',
-        ray: '#ffc46b',
-        sunface: '#d9661a',
-        h1: '#e7a35c',
-        h2: '#c4733a',
-        h3: '#9c5428',
-        cloth: '#fff4e6',
-        check: 'rgba(130,80,200,.4)',
-        cloud: '#ffe1cf',
+        sky1: "#ff6f61",
+        sky2: "#ffd08a",
+        star: "transparent",
+        sun: "#ffe08a",
+        ray: "#ffc46b",
+        sunface: "#d9661a",
+        h1: "#e7a35c",
+        h2: "#c4733a",
+        h3: "#9c5428",
+        cloth: "#fff4e6",
+        check: "rgba(130,80,200,.4)",
+        cloud: "#ffe1cf",
       },
     },
     {
-      id: 'night',
-      name: 'Starry night',
+      id: "night",
+      name: "Starry night",
       price: 0,
       vars: {
-        sky1: '#0a1838',
-        sky2: '#2b3f78',
-        star: 'rgba(255,255,255,.55)',
-        sun: '#f3efcf',
-        ray: 'transparent',
-        sunface: '#8f8a6a',
-        h1: '#1f4d40',
-        h2: '#163a2f',
-        h3: '#0f2c24',
-        cloth: '#3b2b45',
-        check: 'rgba(220,60,100,.4)',
-        cloud: 'rgba(190,205,255,.18)',
+        sky1: "#0a1838",
+        sky2: "#2b3f78",
+        star: "rgba(255,255,255,.55)",
+        sun: "#f3efcf",
+        ray: "transparent",
+        sunface: "#8f8a6a",
+        h1: "#1f4d40",
+        h2: "#163a2f",
+        h3: "#0f2c24",
+        cloth: "#3b2b45",
+        check: "rgba(220,60,100,.4)",
+        cloud: "rgba(190,205,255,.18)",
       },
     },
     {
-      id: 'snow',
-      name: 'Snow day',
+      id: "snow",
+      name: "Snow day",
       price: 0,
       vars: {
-        sky1: '#8fbfe8',
-        sky2: '#eaf5ff',
-        star: 'transparent',
-        sun: '#fff6c2',
-        ray: '#fff3a8',
-        sunface: '#c9a740',
-        h1: '#ffffff',
-        h2: '#e2eef8',
-        h3: '#c9dced',
-        cloth: '#ffffff',
-        check: 'rgba(70,130,230,.35)',
-        cloud: '#ffffff',
+        sky1: "#8fbfe8",
+        sky2: "#eaf5ff",
+        star: "transparent",
+        sun: "#fff6c2",
+        ray: "#fff3a8",
+        sunface: "#c9a740",
+        h1: "#ffffff",
+        h2: "#e2eef8",
+        h3: "#c9dced",
+        cloth: "#ffffff",
+        check: "rgba(70,130,230,.35)",
+        cloud: "#ffffff",
       },
     },
     {
-      id: 'beach',
-      name: 'Beach',
+      id: "beach",
+      name: "Beach",
       price: 0,
       vars: {
-        sky1: '#22b8e6',
-        sky2: '#c4f3ff',
-        star: 'transparent',
-        sun: '#ffd93b',
-        ray: '#ffd93b',
-        sunface: '#d98a00',
-        h1: '#2fc4c4',
-        h2: '#f6dc9a',
-        h3: '#e8c475',
-        cloth: '#ffe9b8',
-        check: 'rgba(255,120,60,.4)',
-        cloud: '#ffffff',
+        sky1: "#22b8e6",
+        sky2: "#c4f3ff",
+        star: "transparent",
+        sun: "#ffd93b",
+        ray: "#ffd93b",
+        sunface: "#d98a00",
+        h1: "#2fc4c4",
+        h2: "#f6dc9a",
+        h3: "#e8c475",
+        cloth: "#ffe9b8",
+        check: "rgba(255,120,60,.4)",
+        cloud: "#ffffff",
       },
     },
     {
-      id: 'candy',
-      name: 'Candyland',
+      id: "candy",
+      name: "Candyland",
       price: 0,
       vars: {
-        sky1: '#ff9ed8',
-        sky2: '#ffe3f3',
-        star: 'transparent',
-        sun: '#fff1a8',
-        ray: '#ffe066',
-        sunface: '#e08aa0',
-        h1: '#b9f0d8',
-        h2: '#ffb5d0',
-        h3: '#ff8fbb',
-        cloth: '#ffffff',
-        check: 'rgba(167,123,255,.35)',
-        cloud: '#ffffff',
+        sky1: "#ff9ed8",
+        sky2: "#ffe3f3",
+        star: "transparent",
+        sun: "#fff1a8",
+        ray: "#ffe066",
+        sunface: "#e08aa0",
+        h1: "#b9f0d8",
+        h2: "#ffb5d0",
+        h3: "#ff8fbb",
+        cloth: "#ffffff",
+        check: "rgba(167,123,255,.35)",
+        cloud: "#ffffff",
       },
     },
   ],
   // the soundtracks, each with its cover (music/<id>.webp); the volume slider turns them down or off
   music: [
-    { id: 'sunday-orchard-combo', name: 'Sunday Orchard Combo', kind: 'Bubblegum pop', price: 0 },
-    { id: 'pockets-of-sunlight', name: 'Pockets of Sunlight', kind: 'Chill lo-fi', price: 0 },
-    { id: 'citrus-cascade', name: 'Citrus Cascade', kind: 'Synth pop', price: 0 },
-    { id: 'where-gems-breathe', name: 'Where Gems Breathe', kind: 'Dreamy harp', price: 0 },
-    { id: 'citrus-creases', name: 'Citrus Creases', kind: 'Bossa nova', price: 0 },
-    { id: 'midday-market-rush', name: 'Midday Market Rush', kind: 'Steel drum', price: 0 },
+    {
+      id: "sunday-orchard-combo",
+      name: "Sunday Orchard Combo",
+      kind: "Bubblegum pop",
+      price: 0,
+    },
+    {
+      id: "pockets-of-sunlight",
+      name: "Pockets of Sunlight",
+      kind: "Chill lo-fi",
+      price: 0,
+    },
+    {
+      id: "citrus-cascade",
+      name: "Citrus Cascade",
+      kind: "Synth pop",
+      price: 0,
+    },
+    {
+      id: "where-gems-breathe",
+      name: "Where Gems Breathe",
+      kind: "Dreamy harp",
+      price: 0,
+    },
+    {
+      id: "citrus-creases",
+      name: "Citrus Creases",
+      kind: "Bossa nova",
+      price: 0,
+    },
+    {
+      id: "midday-market-rush",
+      name: "Midday Market Rush",
+      kind: "Steel drum",
+      price: 0,
+    },
   ],
 };
-const SCENE_VARS = ['sky1', 'sky2', 'star', 'sun', 'ray', 'sunface', 'h1', 'h2', 'h3', 'cloth', 'check', 'cloud'];
+const SCENE_VARS = [
+  "sky1",
+  "sky2",
+  "star",
+  "sun",
+  "ray",
+  "sunface",
+  "h1",
+  "h2",
+  "h3",
+  "cloth",
+  "check",
+  "cloud",
+];
 const owns = (kind, id) => true; // nothing to earn yet: every look (fruit style, jar or scene) is the player's
-const skinOf = kind => {
-  const want = store.get('fs_skin', {}) || {},
+const skinOf = (kind) => {
+  const want = store.get("fs_skin", {}) || {},
     L = SKINS[kind];
-  return L.find(x => x.id === want[kind] && owns(kind, x.id)) || L[0];
+  return L.find((x) => x.id === want[kind] && owns(kind, x.id)) || L[0];
 };
-const jarSkin = () => skinOf('jar');
-const THEME0 = document.querySelector('meta[name=theme-color]').content;
+const jarSkin = () => skinOf("jar");
+const THEME0 = document.querySelector("meta[name=theme-color]").content;
 function applyScene() {
-  const sc = skinOf('scene'),
+  const sc = skinOf("scene"),
     st = document.documentElement.style;
   for (const v of SCENE_VARS) {
-    if (sc.vars) st.setProperty('--' + v, sc.vars[v]);
-    else st.removeProperty('--' + v);
+    if (sc.vars) st.setProperty("--" + v, sc.vars[v]);
+    else st.removeProperty("--" + v);
   }
   document.documentElement.dataset.scene = sc.id;
-  document.querySelector('meta[name=theme-color]').content = sc.vars ? sc.vars.sky1 : THEME0;
+  document.querySelector("meta[name=theme-color]").content = sc.vars
+    ? sc.vars.sky1
+    : THEME0;
 }
 function useSkin(kind, id) {
   if (!owns(kind, id)) return;
-  const want = { ...(store.get('fs_skin', {}) || {}), [kind]: id };
-  store.set('fs_skin', want);
-  if (kind === 'scene') applyScene();
-  if (kind === 'music') musicSync();
+  const want = { ...(store.get("fs_skin", {}) || {}), [kind]: id };
+  store.set("fs_skin", want);
+  if (kind === "scene") applyScene();
+  if (kind === "music") musicSync();
 }
-const musicOn = () => vol > 0;
+const musicOn = () => snd.vol > 0;
 applyScene();
 
 const mix = (a, b, t) => {
-  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const x = p(a),
     y = p(b);
-  return 'rgb(' + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',') + ')';
+  return (
+    "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")"
+  );
 };
-const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));
+const LIGHT = T.map((f) => mix(f[2], "#ffffff", 0.5));
 
 // ---------- state ----------
-let balls = [],
-  parts = [],
-  texts = [],
-  score = 0,
-  stars = 0,
-  best = 0,
-  bestStars = 0,
-  combo = 0,
-  topCombo = 0,
-  lastMerge = -9,
-  biggest = -1;
-let wildFrom = null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
+contents.balls = [];
+fx.parts = [];
+fx.texts = [];
+scores.score = 0;
+scores.stars = 0;
+scores.best = 0;
+scores.bestStars = 0;
+scores.combo = 0;
+scores.topCombo = 0;
+scores.lastMerge = -9;
+scores.biggest = -1;
+hand.wildFrom = null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
 // The best game is the one with the most MEGA SPLASH stars; between games with as many stars, the most points.
 // It is saved as one record, so its stars and points always belong to the same game. A copy of the game from before
 // stars kept only its points (fs_best): those count as a game with no stars, and fs_best still holds the most points
@@ -1107,54 +1210,57 @@ function beats(s1, p1, s2, p2) {
 }
 function readRecord() {
   let r = { score: 0, stars: 0 };
-  const j = store.get('fs_record', null);
-  if (j && typeof j === 'object')
-    r = { score: Math.max(0, +j.score || 0), stars: Math.min(3, Math.max(0, +j.stars || 0)) };
-  const old = +store.get('fs_best', 0) || 0;
+  const j = store.get("fs_record", null);
+  if (j && typeof j === "object")
+    r = {
+      score: Math.max(0, +j.score || 0),
+      stars: Math.min(3, Math.max(0, +j.stars || 0)),
+    };
+  const old = +store.get("fs_best", 0) || 0;
   return beats(0, old, r.stars, r.score) ? { score: old, stars: 0 } : r;
 }
-({ score: best, stars: bestStars } = readRecord());
-let best0 = best,
-  bestStars0 = bestStars;
-let held = 0,
-  next = 0,
-  aimX = JW / 2,
-  cool = 0,
-  over = false,
-  playing = false,
-  dangerT = 0,
-  time = 0,
-  mode = '',
-  shakeAmp = 0,
-  nextPower = 500,
-  powerFrom = 0,
-  recent = [],
-  uid = 0,
-  pending = {},
-  seen = -1,
-  legDirty = true,
-  lastDrop = 0,
-  judgeT = 0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
-let pw = {},
-  snap = null,
-  blend = null,
-  party = null,
-  shock = null,
-  magnetT = 0,
-  muted = store.get('fs_mute', false),
-  vol = Math.min(100, Math.max(0, +store.get('fs_vol', 80) || 0)),
-  paused = false,
-  lastBonk = 0;
-let W = 0,
-  H = 0,
-  dpr = 1,
-  S = 1,
-  OX = 0,
-  OY = 0;
+({ score: scores.best, stars: scores.bestStars } = readRecord());
+scores.best0 = scores.best;
+scores.bestStars0 = scores.bestStars;
+hand.held = 0;
+hand.next = 0;
+hand.aimX = JW / 2;
+hand.cool = 0;
+game.over = false;
+game.playing = false;
+danger.dangerT = 0;
+clock.time = 0;
+game.mode = "";
+fx.shakeAmp = 0;
+rewards.nextPower = 500;
+rewards.powerFrom = 0;
+rewards.recent = [];
+contents.uid = 0;
+ui.pending = {};
+scores.seen = -1;
+ui.legDirty = true;
+danger.lastDrop = 0;
+danger.judgeT = 0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
+rewards.pw = {};
+history.snap = null;
+specials.blend = null;
+specials.party = null;
+specials.shock = null;
+specials.magnetT = 0;
+snd.muted = store.get("fs_mute", false);
+snd.vol = Math.min(100, Math.max(0, +store.get("fs_vol", 80) || 0));
+game.paused = false;
+snd.lastBonk = 0;
+view.W = 0;
+view.H = 0;
+view.dpr = 1;
+view.S = 1;
+view.OX = 0;
+view.OY = 0;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 function randTier() {
-  const top = Math.max(2, Math.min(4, biggest - 1));
+  const top = Math.max(2, Math.min(4, scores.biggest - 1));
   const w = [5, 5, 4, 3, 2].slice(0, top + 1);
   let s = w.reduce((a, b) => a + b),
     r = Math.random() * s;
@@ -1164,7 +1270,7 @@ function randTier() {
   }
   return 0;
 }
-const rad = t => T[t < 0 ? STRAW : t][1];
+const rad = (t) => T[t < 0 ? STRAW : t][1];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   ss = (a, b, x) => {
     const t = clamp((x - a) / (b - a), 0, 1);
@@ -1175,175 +1281,189 @@ const SV =
 const PW = [
   // key, label, icon
   [
-    'pop',
-    'Pop',
+    "pop",
+    "Pop",
     '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="14" r="7.5" fill="currentColor"/><path d="M15 8.5l2.5-2.5M19 2.5v2M22 6h-2M21 3l-1.3 1.3" stroke="#ff9a26" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="8" cy="11.5" r="2" fill="#fff" opacity=".6"/></svg>',
   ],
   [
-    'grow',
-    'Grow',
-    SV + '<circle cx="12" cy="13" r="8.5" fill="#9be055" stroke="none"/><path d="M12 17.5V8.5M8 12.5l4-4 4 4"/></svg>',
+    "grow",
+    "Grow",
+    SV +
+      '<circle cx="12" cy="13" r="8.5" fill="#9be055" stroke="none"/><path d="M12 17.5V8.5M8 12.5l4-4 4 4"/></svg>',
   ],
-  ['swap', 'Swap', SV + '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>'],
+  ["swap", "Swap", SV + '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>'],
   [
-    'magnet',
-    'Magnet',
+    "magnet",
+    "Magnet",
     '<svg viewBox="0 0 24 24" fill="none"><path d="M6.5 3v9a5.5 5.5 0 0011 0V3" stroke="#ff4d6d" stroke-width="4.2"/><path d="M6.5 2.5v3.5M17.5 2.5v3.5" stroke="#9aa3b8" stroke-width="4.2"/></svg>',
   ],
   [
-    'shake',
-    'Shake',
+    "shake",
+    "Shake",
     SV +
       '<path d="M3 7c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0M3 12c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0M3 17c2-2.5 4 2.5 6 0s4-2.5 6 0 4 2.5 6 0"/></svg>',
   ],
   [
-    'wild',
-    'Rainbow',
+    "wild",
+    "Rainbow",
     '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round"><path class="red" d="M2.5 19a9.5 9.5 0 0119 0" stroke="#ff4d6d"/><path d="M6 19a6 6 0 0112 0" stroke="#ffc93d"/><path d="M9.5 19a2.5 2.5 0 015 0" stroke="#43c95c"/></svg>',
   ],
 ];
 const PNAME = {
-  pop: 'Pop',
-  grow: 'Grow',
-  swap: 'Swap',
-  magnet: 'Magnet',
-  shake: 'Shake',
-  wild: 'Rainbow',
-  undo: 'Undo',
+  pop: "Pop",
+  grow: "Grow",
+  swap: "Swap",
+  magnet: "Magnet",
+  shake: "Shake",
+  wild: "Rainbow",
+  undo: "Undo",
 };
-$('tray').insertAdjacentHTML(
-  'beforeend',
+$("tray").insertAdjacentHTML(
+  "beforeend",
   PW.map(
     ([k, l, ic]) =>
       `<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`,
-  ).join(''),
+  ).join(""),
 );
 
 function reset() {
-  best0 = best;
-  bestStars0 = bestStars;
-  stars = 0;
-  wildFrom = null;
-  balls = [];
-  parts = [];
-  texts = [];
-  stageFree = 0;
-  score = 0;
-  combo = 0;
-  topCombo = 0;
-  biggest = -1;
-  seen = -1;
-  legDirty = true;
-  held = randTier();
-  next = randTier();
-  cool = 0;
-  over = false;
-  dangerT = 0;
-  lastDrop = 0;
-  mode = '';
-  nextPower = 500;
-  powerFrom = 0;
-  recent = [];
-  pending = {};
-  pw = { pop: 0, grow: 0, swap: 0, magnet: 0, shake: 0, wild: 0, undo: 0, blend: 0, party: 0 };
-  snap = null;
-  blend = null;
-  party = null;
-  shock = null;
-  magnetT = 0;
+  scores.best0 = scores.best;
+  scores.bestStars0 = scores.bestStars;
+  scores.stars = 0;
+  hand.wildFrom = null;
+  contents.balls = [];
+  fx.parts = [];
+  fx.texts = [];
+  fx.stageFree = 0;
+  scores.score = 0;
+  scores.combo = 0;
+  scores.topCombo = 0;
+  scores.biggest = -1;
+  scores.seen = -1;
+  ui.legDirty = true;
+  hand.held = randTier();
+  hand.next = randTier();
+  hand.cool = 0;
+  game.over = false;
+  danger.dangerT = 0;
+  danger.lastDrop = 0;
+  game.mode = "";
+  rewards.nextPower = 500;
+  rewards.powerFrom = 0;
+  rewards.recent = [];
+  ui.pending = {};
+  rewards.pw = {
+    pop: 0,
+    grow: 0,
+    swap: 0,
+    magnet: 0,
+    shake: 0,
+    wild: 0,
+    undo: 0,
+    blend: 0,
+    party: 0,
+  };
+  history.snap = null;
+  specials.blend = null;
+  specials.party = null;
+  specials.shock = null;
+  specials.magnetT = 0;
   hud();
   drawNext();
-  setMode('');
+  setMode("");
 }
 
 // ---------- audio ----------
-let ac = null,
-  master = null; // master: everything the game plays goes through it, at the volume slider's level
+snd.ac = null;
+snd.master = null; // master: everything the game plays goes through it, at the volume slider's level
 // the slider's 0-100 as a gain: squared, so it feels even to the ear; 80, where it starts, is the game's full level
-const volGain = () => (vol / 80) ** 2;
+const volGain = () => (snd.vol / 80) ** 2;
 function setVol(v) {
-  vol = Math.min(100, Math.max(0, Math.round(+v) || 0));
-  if (master) master.gain.setTargetAtTime(volGain(), ac.currentTime, 0.02);
+  snd.vol = Math.min(100, Math.max(0, Math.round(+v) || 0));
+  if (snd.master)
+    snd.master.gain.setTargetAtTime(volGain(), snd.ac.currentTime, 0.02);
 }
 function audio() {
-  if (!ac || ac.state === 'closed') {
+  if (!snd.ac || snd.ac.state === "closed") {
     try {
       try {
-        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        if (navigator.audioSession) navigator.audioSession.type = "playback";
       } catch (e) {}
-      ac = new (window.AudioContext || window.webkitAudioContext)();
+      snd.ac = new (window.AudioContext || window.webkitAudioContext)();
       mus.out = null;
       mus.on = false;
-      master = ac.createGain();
-      master.gain.value = volGain();
-      master.connect(ac.destination);
-      ac.onstatechange = () => {
-        if (ac.state === 'running') musicSync();
+      snd.master = snd.ac.createGain();
+      snd.master.gain.value = volGain();
+      snd.master.connect(snd.ac.destination);
+      snd.ac.onstatechange = () => {
+        if (snd.ac.state === "running") musicSync();
       };
     } catch (e) {}
   }
-  if (!ac) return;
-  if (ac.state !== 'running') ac.resume().catch(() => {});
-  if (!ac.__unlocked) {
-    ac.__unlocked = 1;
+  if (!snd.ac) return;
+  if (snd.ac.state !== "running") snd.ac.resume().catch(() => {});
+  if (!snd.ac.__unlocked) {
+    snd.ac.__unlocked = 1;
     try {
-      const s = ac.createBufferSource();
-      s.buffer = ac.createBuffer(1, 1, 22050);
-      s.connect(ac.destination);
+      const s = snd.ac.createBufferSource();
+      s.buffer = snd.ac.createBuffer(1, 1, 22050);
+      s.connect(snd.ac.destination);
       s.start(0);
     } catch (e) {}
   }
 }
 // iOS only lets sound start inside a finished tap, so every tap, click or key gives it another chance
-for (const ev of ['pointerup', 'touchend', 'click', 'keydown'])
+for (const ev of ["pointerup", "touchend", "click", "keydown"])
   addEventListener(ev, () => audio(), { capture: true, passive: true });
 function tone(f, dur, type, vol, slide) {
-  if (muted || !ac) return;
-  const t = ac.currentTime,
-    o = ac.createOscillator(),
-    g = ac.createGain();
+  if (snd.muted || !snd.ac) return;
+  const t = snd.ac.currentTime,
+    o = snd.ac.createOscillator(),
+    g = snd.ac.createGain();
   o.type = type;
   o.frequency.setValueAtTime(f, t);
   o.frequency.exponentialRampToValueAtTime(f * slide, t + dur * 0.6);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(snd.master);
   o.start(t);
   o.stop(t + dur);
 }
 const sPop = (t, c) => {
-  tone(880 - t * 55 + c * 60, 0.22, 'sine', 0.25, 1.7);
-  tone(440 - t * 25, 0.12, 'triangle', 0.12, 0.6);
+  tone(880 - t * 55 + c * 60, 0.22, "sine", 0.25, 1.7);
+  tone(440 - t * 25, 0.12, "triangle", 0.12, 0.6);
 };
-const sDrop = () => tone(300, 0.12, 'sine', 0.12, 0.5);
+const sDrop = () => tone(300, 0.12, "sine", 0.12, 0.5);
 const sBoom = () => {
-  tone(160, 0.5, 'sawtooth', 0.12, 0.3);
-  tone(90, 0.6, 'sine', 0.3, 0.4);
+  tone(160, 0.5, "sawtooth", 0.12, 0.3);
+  tone(90, 0.6, "sine", 0.3, 0.4);
 };
 const sYay = () =>
-  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle', 0.12, 1.01), i * 80));
+  [523, 659, 784, 1046].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.2, "triangle", 0.12, 1.01), i * 80),
+  );
 const sBonk = (v, t) => {
-  if (noMerge || time - lastBonk < 0.06) return;
-  lastBonk = time;
-  tone(240 - t * 12, 0.09, 'sine', Math.min(0.16, v / 3000), 0.55);
+  if (game.noMerge || clock.time - snd.lastBonk < 0.06) return;
+  snd.lastBonk = clock.time;
+  tone(240 - t * 12, 0.09, "sine", Math.min(0.16, v / 3000), 0.55);
 };
 
 function sWhirr() {
-  if (muted || !ac) return;
-  const t = ac.currentTime,
-    f = ac.createBiquadFilter(),
-    g = ac.createGain();
-  f.type = 'lowpass';
+  if (snd.muted || !snd.ac) return;
+  const t = snd.ac.currentTime,
+    f = snd.ac.createBiquadFilter(),
+    g = snd.ac.createGain();
+  f.type = "lowpass";
   f.frequency.setValueAtTime(400, t);
   f.frequency.linearRampToValueAtTime(2200, t + 3);
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(0.09, t + 0.3);
   g.gain.setValueAtTime(0.09, t + 3);
   g.gain.exponentialRampToValueAtTime(0.001, t + 3.6);
-  f.connect(g).connect(master);
+  f.connect(g).connect(snd.master);
   for (const d of [0, 7]) {
-    const o = ac.createOscillator();
-    o.type = 'sawtooth';
+    const o = snd.ac.createOscillator();
+    o.type = "sawtooth";
     o.frequency.setValueAtTime(60 + d, t);
     o.frequency.exponentialRampToValueAtTime(210 + d, t + 3.1);
     o.connect(f);
@@ -1352,8 +1472,10 @@ function sWhirr() {
   }
 }
 const sParty = () => {
-  [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'square', 0.045, 1.02), i * 55));
-  setTimeout(() => tone(1568, 0.45, 'triangle', 0.1, 1.4), 300);
+  [523, 659, 784, 1046, 1318].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.14, "square", 0.045, 1.02), i * 55),
+  );
+  setTimeout(() => tone(1568, 0.45, "triangle", 0.1, 1.4), 300);
 };
 const sFanfare = () => {
   [
@@ -1363,15 +1485,23 @@ const sFanfare = () => {
     [1046, 360],
     [784, 520],
     [1046, 640],
-  ].forEach(([f, d]) => setTimeout(() => tone(f, d > 500 ? 0.35 : 0.16, 'triangle', 0.13, 1.01), d + 700));
+  ].forEach(([f, d]) =>
+    setTimeout(
+      () => tone(f, d > 500 ? 0.35 : 0.16, "triangle", 0.13, 1.01),
+      d + 700,
+    ),
+  );
 };
 const sWarn = () => {
-  tone(700, 0.16, 'square', 0.05, 0.85);
-  setTimeout(() => tone(520, 0.3, 'square', 0.05, 0.7), 170);
+  tone(700, 0.16, "square", 0.05, 0.85);
+  setTimeout(() => tone(520, 0.3, "square", 0.05, 0.7), 170);
 };
 const sGurgle = () => {
   for (let i = 0; i < 9; i++)
-    setTimeout(() => tone(rnd(140, 300) - i * 8, 0.14, 'sine', 0.16, 0.45), i * 150 + rnd(0, 60));
+    setTimeout(
+      () => tone(rnd(140, 300) - i * 8, 0.14, "sine", 0.16, 0.45),
+      i * 150 + rnd(0, 60),
+    );
 };
 // ---------- music: six recorded soundtracks, picked in the Store, each played on a loop ----------
 // It runs through the same audio context as the sound effects (a media element source into mus.out, then master), so it
@@ -1379,30 +1509,33 @@ const sGurgle = () => {
 // interruption, and isn't cut by the iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS).
 // It plays during a game, paused too (so the volume slider can be heard as it moves), and in the Store so a song
 // can be heard as it's picked; it fades out on game over, while a clip plays and while the page is hidden.
-const mus = { on: false, out: null, el: null, ctx: null, id: '', stop: 0 };
+const mus = { on: false, out: null, el: null, ctx: null, id: "", stop: 0 };
 function musicSync() {
-  const tr = skinOf('music'),
-    want = vol > 0 && !document.hidden && (page === 'store' || (playing && !over && !clip.open));
+  const tr = skinOf("music"),
+    want =
+      snd.vol > 0 &&
+      !document.hidden &&
+      (ui.page === "store" || (game.playing && !game.over && !clip.open));
   if (want) audio();
-  if (!ac) return;
+  if (!snd.ac) return;
   // a media element can only ever feed one context, so a new context gets a new element
-  if (!mus.out || mus.ctx !== ac) {
+  if (!mus.out || mus.ctx !== snd.ac) {
     if (mus.el) mus.el.pause();
-    mus.ctx = ac;
-    mus.out = ac.createGain();
+    mus.ctx = snd.ac;
+    mus.out = snd.ac.createGain();
     mus.out.gain.value = 0;
-    mus.out.connect(master);
+    mus.out.connect(snd.master);
     mus.el = new Audio();
     mus.el.loop = true;
-    mus.el.preload = 'auto';
-    mus.id = '';
+    mus.el.preload = "auto";
+    mus.id = "";
     try {
-      ac.createMediaElementSource(mus.el).connect(mus.out);
+      snd.ac.createMediaElementSource(mus.el).connect(mus.out);
     } catch (e) {}
   }
   if (mus.id !== tr.id) {
     mus.id = tr.id;
-    mus.el.src = 'music/' + tr.id + '.mp3';
+    mus.el.src = "music/" + tr.id + ".mp3";
   }
   clearTimeout(mus.stop);
   mus.on = want;
@@ -1412,8 +1545,12 @@ function musicSync() {
     mus.stop = setTimeout(() => {
       if (!mus.on) mus.el.pause();
     }, 500);
-  mus.out.gain.cancelScheduledValues(ac.currentTime);
-  mus.out.gain.setTargetAtTime(want ? 0.5 : 0, ac.currentTime, want ? 0.25 : 0.08);
+  mus.out.gain.cancelScheduledValues(snd.ac.currentTime);
+  mus.out.gain.setTargetAtTime(
+    want ? 0.5 : 0,
+    snd.ac.currentTime,
+    want ? 0.25 : 0.08,
+  );
 }
 
 // ---------- layout ----------
@@ -1430,33 +1567,41 @@ const GU = 8,
 // A phone that turns can report its new size late, or in steps (iPhone Safari fires resize before the safe-area edges
 // and sometimes the height have settled), so the layout remembers what it was made for and is redone whenever that
 // changes (fitCheck, every frame); a layout that would leave no room for the jar keeps the last good one and tries again.
-let laidFor = '';
+view.laidFor = "";
 const fitKey = () => {
-  const sa = $('safe').getBoundingClientRect();
-  return [innerWidth, innerHeight, window.devicePixelRatio, sa.left, sa.right, sa.top, sa.bottom]
-    .map(v => Math.round(v * 10))
+  const sa = $("safe").getBoundingClientRect();
+  return [
+    innerWidth,
+    innerHeight,
+    window.devicePixelRatio,
+    sa.left,
+    sa.right,
+    sa.top,
+    sa.bottom,
+  ]
+    .map((v) => Math.round(v * 10))
     .join();
 };
 function fitCheck() {
-  if (fitKey() !== laidFor) layout();
+  if (fitKey() !== view.laidFor) layout();
 }
 function layout() {
-  const was = [W, H, dpr, S, OX, OY];
-  laidFor = fitKey();
-  dpr = Math.min(2, window.devicePixelRatio || 1);
-  W = innerWidth;
-  H = innerHeight;
+  const was = [view.W, view.H, view.dpr, view.S, view.OX, view.OY];
+  view.laidFor = fitKey();
+  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  view.W = innerWidth;
+  view.H = innerHeight;
   const rs = document.documentElement.style,
-    sh = H < 600 ? 54 : 62;
-  rs.setProperty('--sh', sh + 'px'); // the power-up height: every box's
-  const sa = $('safe').getBoundingClientRect(),
+    sh = view.H < 600 ? 54 : 62;
+  rs.setProperty("--sh", sh + "px"); // the power-up height: every box's
+  const sa = $("safe").getBoundingClientRect(),
     L0 = sa.left + 12,
     R0 = sa.right - 12;
   // A phone on its side (wider than tall, and short): the jar takes the whole height, between the two panels (see .side)
-  const side = W > H && H < 600;
-  document.documentElement.classList.toggle('side', side);
-  const tr = $('top').getBoundingClientRect(),
-    br = $('bar').getBoundingClientRect(),
+  const side = view.W > view.H && view.H < 600;
+  document.documentElement.classList.toggle("side", side);
+  const tr = $("top").getBoundingClientRect(),
+    br = $("bar").getBoundingClientRect(),
     need = HEAD + JH + FOOT;
   let C, gw, gx, lx;
   let sideVars = null;
@@ -1466,14 +1611,14 @@ function layout() {
       y0 = sa.top + 10,
       y1 = sa.bottom - 8,
       ah = y1 - y0;
-    S = Math.min(ah / need, (ah - sh - GU) / (JH + FOOT));
+    view.S = Math.min(ah / need, (ah - sh - GU) / (JH + FOOT));
     const fixed = 4 * pad + 2 * gap + 3 * GU; // panel padding, the gaps either side of the jar, the right panel's gutters
-    C = Math.min(sh, (R0 - L0 - fixed - (JW + 2 * RIM) * S) / 5);
+    C = Math.min(sh, (R0 - L0 - fixed - (JW + 2 * RIM) * view.S) / 5);
     if (C < 44) {
       C = 44;
-      S = Math.min(S, (R0 - L0 - fixed - 5 * C) / (JW + 2 * RIM));
+      view.S = Math.min(view.S, (R0 - L0 - fixed - 5 * C) / (JW + 2 * RIM));
     }
-    const jw = (JW + 2 * RIM) * S,
+    const jw = (JW + 2 * RIM) * view.S,
       total = fixed + 5 * C + jw,
       x0 = L0 + (R0 - L0 - total) / 2,
       r1 = y0 + pad,
@@ -1481,28 +1626,28 @@ function layout() {
       lh = y1 - pad - r2,
       rh = (lh - 4 * GU) / 5;
     lx = x0 + pad;
-    OX = x0 + 2 * pad + C + gap + RIM * S;
+    view.OX = x0 + 2 * pad + C + gap + RIM * view.S;
     gx = x0 + 2 * pad + C + gap + jw + gap + pad;
     gw = 4 * C + 3 * GU;
-    OY = y1 - (JH + FOOT) * S;
+    view.OY = y1 - (JH + FOOT) * view.S;
     sideVars = {
-      '--plx': x0,
-      '--plw': C + 2 * pad,
-      '--prx': gx - pad,
-      '--prw': gw + 2 * pad,
-      '--pt': y0,
-      '--ph': ah,
-      '--rx': gx,
-      '--rw': gw,
-      '--r1': r1,
-      '--r2': r2,
-      '--lh': lh,
-      '--rh': rh,
+      "--plx": x0,
+      "--plw": C + 2 * pad,
+      "--prx": gx - pad,
+      "--prw": gw + 2 * pad,
+      "--pt": y0,
+      "--ph": ah,
+      "--rx": gx,
+      "--rw": gw,
+      "--r1": r1,
+      "--r2": r2,
+      "--lh": lh,
+      "--rh": rh,
     };
   } else {
     const tb = tr.bottom + GU,
-      bb = H - br.top + GU,
-      ah = H - tb - bb;
+      bb = view.H - br.top + GU,
+      ah = view.H - tb - bb;
     // as tall as the height allows: the aiming space and the jar, with room above the fill line for Next and its gutter
     const sH = Math.min(ah / need, (ah - sh - GU) / (JH + FOOT));
     const cw = (R0 - L0 - 4 * GU) / 5,
@@ -1511,78 +1656,101 @@ function layout() {
     gw = 5 * C + 4 * GU;
     gx = lx = L0 + (R0 - L0 - gw) / 2;
     // the jar fills columns 2-5; only on a very short screen is it smaller, centred in them
-    S = Math.min((4 * C + 3 * GU) / (JW + 2 * RIM), sH);
-    OX = gx + C + GU + (4 * C + 3 * GU - (JW + 2 * RIM) * S) / 2 + RIM * S;
-    OY = H - bb - (JH + FOOT) * S;
+    view.S = Math.min((4 * C + 3 * GU) / (JW + 2 * RIM), sH);
+    view.OX =
+      gx +
+      C +
+      GU +
+      (4 * C + 3 * GU - (JW + 2 * RIM) * view.S) / 2 +
+      RIM * view.S;
+    view.OY = view.H - bb - (JH + FOOT) * view.S;
   } // just above the reward track; spare height goes to the sky above
-  if (!(W > 0 && H > 0 && S > 0 && isFinite(OX) && isFinite(OY))) {
-    [W, H, dpr, S, OX, OY] = was;
-    laidFor = '';
+  if (!(
+    view.W > 0 &&
+    view.H > 0 &&
+    view.S > 0 &&
+    isFinite(view.OX) &&
+    isFinite(view.OY)
+  )) {
+    [view.W, view.H, view.dpr, view.S, view.OX, view.OY] = was;
+    view.laidFor = "";
     return;
   } // not settled yet: next frame tries again
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
-    cv.width = W * dpr;
-    cv.height = H * dpr;
+  if (
+    cv.width !== Math.round(view.W * view.dpr) ||
+    cv.height !== Math.round(view.H * view.dpr)
+  ) {
+    cv.width = view.W * view.dpr;
+    cv.height = view.H * view.dpr;
   }
   // the fruit ladder starts level with the jar's fill line; Next sits just above it, beside the fruit you're holding
-  let ct = OY - GU - sh,
-    ch = OY + (JH + RIM) * S - ct,
+  let ct = view.OY - GU - sh,
+    ch = view.OY + (JH + RIM) * view.S - ct,
     nh = sh;
   if (sideVars) {
-    ct = sideVars['--r2'];
-    ch = sideVars['--lh'];
-    nh = sideVars['--rh'];
-    for (const k in sideVars) rs.setProperty(k, sideVars[k] + 'px');
+    ct = sideVars["--r2"];
+    ch = sideVars["--lh"];
+    nh = sideVars["--rh"];
+    for (const k in sideVars) rs.setProperty(k, sideVars[k] + "px");
   }
   for (const [k, v] of [
-    ['--gx', gx],
-    ['--gw', gw],
-    ['--lx', lx],
-    ['--gc', C],
-    ['--ct', ct],
-    ['--ch', ch],
-    ['--nf', Math.round(Math.min(C - 12, nh - 20))],
-    ['--fy', OY + (JH + 8) * S],
+    ["--gx", gx],
+    ["--gw", gw],
+    ["--lx", lx],
+    ["--gc", C],
+    ["--ct", ct],
+    ["--ch", ch],
+    ["--nf", Math.round(Math.min(C - 12, nh - 20))],
+    ["--fy", view.OY + (JH + 8) * view.S],
   ])
-    rs.setProperty(k, v + 'px');
+    rs.setProperty(k, v + "px");
   {
-    const f = $('mFill');
-    f.style.width = f.style.height = '';
+    const f = $("mFill");
+    f.style.width = f.style.height = "";
     meter();
   } // the progress fill runs up instead of across on its side
-  legDirty = true;
+  ui.legDirty = true;
   drawNext();
   trayFit();
   hud();
 }
 // the tray shows what you hold, Blender first; empty slots keep its shape until five columns are filled
 function trayFit() {
-  const tr = $('tray'),
-    shown = [...tr.querySelectorAll('.pw')].filter(b => !b.hidden).length;
-  let slots = tr.querySelectorAll('.slot').length;
+  const tr = $("tray"),
+    shown = [...tr.querySelectorAll(".pw")].filter((b) => !b.hidden).length;
+  let slots = tr.querySelectorAll(".slot").length;
   const want = Math.max(0, 5 - shown);
   while (slots < want) {
-    tr.insertAdjacentHTML('beforeend', '<div class="slot" aria-hidden="true"></div>');
+    tr.insertAdjacentHTML(
+      "beforeend",
+      '<div class="slot" aria-hidden="true"></div>',
+    );
     slots++;
   }
   while (slots > want) {
-    tr.querySelector('.slot').remove();
+    tr.querySelector(".slot").remove();
     slots--;
   }
-  tr.classList.toggle('tight', parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gc')) < 56);
   tr.classList.toggle(
-    'more',
-    tr.scrollWidth > tr.clientWidth + 1 && tr.scrollLeft + tr.clientWidth < tr.scrollWidth - 4,
+    "tight",
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--gc"),
+    ) < 56,
   );
-  tr.classList.toggle('back', tr.scrollLeft > 4);
+  tr.classList.toggle(
+    "more",
+    tr.scrollWidth > tr.clientWidth + 1 &&
+      tr.scrollLeft + tr.clientWidth < tr.scrollWidth - 4,
+  );
+  tr.classList.toggle("back", tr.scrollLeft > 4);
 }
-addEventListener('resize', layout);
+addEventListener("resize", layout);
 // after a turn, look again as things settle; fitCheck in every frame catches anything later still
-for (const ev of ['resize', 'orientationchange'])
+for (const ev of ["resize", "orientationchange"])
   addEventListener(ev, () => {
     for (const ms of [100, 300, 800]) setTimeout(fitCheck, ms);
   });
-if (window.visualViewport) visualViewport.addEventListener('resize', fitCheck);
+if (window.visualViewport) visualViewport.addEventListener("resize", fitCheck);
 
 // ---------- physics: rigid ovals and two-lobed fruit ----------
 // Each fruit is a rigid body that can slide, roll and tip over, made of one or two parts: an oval fruit is one
@@ -1604,7 +1772,8 @@ function prep(b) {
     if (!b.P || b.P[0] !== b) b.P = [b];
   } else {
     b.multi = 1;
-    if (!b.P || b.P.o !== b || b.P.length !== Q.length) (b.P = Q.map((q, i) => ({ i }))).o = b;
+    if (!b.P || b.P.o !== b || b.P.length !== Q.length)
+      (b.P = Q.map((q, i) => ({ i }))).o = b;
     b.P.forEach((p, i) => {
       const q = Q[i];
       p.ox = q[0] * r;
@@ -1647,7 +1816,7 @@ function SP(b, nx, ny) {
     py = (b.hy * b.hy * v) / h;
   return [px * b.c - py * b.s, px * b.s + py * b.c];
 }
-const topOf = b => {
+const topOf = (b) => {
     let m = 1e9;
     for (const p of place(b)) m = Math.min(m, p.y - ext(p, 0, 1));
     return m;
@@ -1659,7 +1828,7 @@ const topOf = b => {
       v = dy * p.c - dx * p.s;
     return (u / (p.hx + pad)) ** 2 + (v / (p.hy + pad)) ** 2 < 1;
   },
-  inside = (b, x, y, pad) => place(b).some(p => inPart(p, x, y, pad));
+  inside = (b, x, y, pad) => place(b).some((p) => inPart(p, x, y, pad));
 // overlap of parts a and b (each one ellipse or circle): [nx,ny,depth] with the normal pointing from a to b, or null if apart
 function contact(a, b) {
   const dx = b.x - a.x,
@@ -1671,7 +1840,7 @@ function contact(a, b) {
     const d = Math.sqrt(d2) || 0.01;
     return [dx / d, dy / d, rs - d];
   }
-  const f = th => {
+  const f = (th) => {
     const c = Math.cos(th),
       s = Math.sin(th);
     return ext(a, c, s) + ext(b, c, s) - dx * c - dy * s;
@@ -1717,14 +1886,14 @@ function contact(a, b) {
   return v > 0 ? [Math.cos(th), Math.sin(th), v] : null;
 }
 const WALL = { im: 0, ii: 0, x: 0, y: 0, vx: 0, vy: 0, w: 0 };
-let ROLL = 0.98; // rolling resistance: fruit in contact stop rocking and rolling instead of see-sawing forever
+world.ROLL = 0.98; // rolling resistance: fruit in contact stop rocking and rolling instead of see-sawing forever
 // Contacts are gathered once per substep, pushed apart, then their impulses are solved together over a few passes
 // (accumulated and clamped), so a fruit wedged between others rests still instead of being spun by friction.
 // Each contact also starts from the impulse it needed last substep (warm start), so tall stacks converge and hold still.
 // Fruit-on-fruit overlap is pushed out gently (40% a substep): a hard shove there makes a squeezed small fruit creep
 // through its neighbours, and with two-lobed fruit about it would then drop into a dip.
-let CT = [],
-  WS = new Map();
+world.CT = [];
+world.WS = new Map();
 function addContact(A, B, nx, ny, pen, px, py, e, mu, corr, key) {
   const ims = A.im + B.im,
     k = (Math.max(0, pen - 0.02) * corr) / ims;
@@ -1741,7 +1910,9 @@ function addContact(A, B, nx, ny, pen, px, py, e, mu, corr, key) {
     rbn = rbx * ny - rby * nx,
     rat = rax * nx + ray * ny,
     rbt = rbx * nx + rby * ny;
-  const vn = (B.vx - B.w * rby - A.vx + A.w * ray) * nx + (B.vy + B.w * rbx - A.vy - A.w * rax) * ny;
+  const vn =
+    (B.vx - B.w * rby - A.vx + A.w * ray) * nx +
+    (B.vy + B.w * rbx - A.vy - A.w * rax) * ny;
   const c = {
     A,
     B,
@@ -1759,8 +1930,8 @@ function addContact(A, B, nx, ny, pen, px, py, e, mu, corr, key) {
     jt: 0,
     tgt: vn < -150 ? -e * vn : 0,
   };
-  CT.push(c);
-  const old = WS.get(key);
+  world.CT.push(c);
+  const old = world.WS.get(key);
   if (old && !c.tgt) {
     c.jn = old[0] * 0.95;
     c.jt = clamp(old[1] * 0.95, -mu * c.jn, mu * c.jn);
@@ -1779,7 +1950,7 @@ function push(c, jx, jy) {
 }
 function solveContacts(passes) {
   for (let it = 0; it < passes; it++)
-    for (const c of CT) {
+    for (const c of world.CT) {
       const { A, B, nx, ny } = c;
       let rx = B.vx - B.w * c.rby - A.vx + A.w * c.ray,
         ry = B.vy + B.w * c.rbx - A.vy - A.w * c.rax;
@@ -1789,7 +1960,11 @@ function solveContacts(passes) {
       if (dn) push(c, nx * dn, ny * dn);
       rx = B.vx - B.w * c.rby - A.vx + A.w * c.ray;
       ry = B.vy + B.w * c.rbx - A.vy - A.w * c.rax;
-      const jt = clamp(c.jt + (ny * rx - nx * ry) / c.kt, -c.mu * jn, c.mu * jn),
+      const jt = clamp(
+          c.jt + (ny * rx - nx * ry) / c.kt,
+          -c.mu * jn,
+          c.mu * jn,
+        ),
         dt = jt - c.jt;
       c.jt = jt;
       if (dt) push(c, -ny * dt, nx * dt);
@@ -1798,7 +1973,7 @@ function solveContacts(passes) {
 
 function spawn(t, x, y, vx, vy, r0, a) {
   const b = {
-    id: uid++,
+    id: contents.uid++,
     t,
     x,
     y,
@@ -1808,9 +1983,9 @@ function spawn(t, x, y, vx, vy, r0, a) {
     R: rad(t),
     r: r0 || rad(t),
     a: a == null ? rnd(-0.04, 0.04) : a,
-    born: time,
-    mood: 'happy',
-    moodT: time + 0.7,
+    born: clock.time,
+    mood: "happy",
+    moodT: clock.time + 0.7,
     blink: rnd(1, 4),
     hit: 0,
     sqT: -9,
@@ -1818,10 +1993,10 @@ function spawn(t, x, y, vx, vy, r0, a) {
     sqA: 0,
   };
   prep(b);
-  balls.push(b);
-  if (t > seen) {
-    seen = t;
-    legDirty = true;
+  contents.balls.push(b);
+  if (t > scores.seen) {
+    scores.seen = t;
+    ui.legDirty = true;
   }
   return b;
 }
@@ -1832,39 +2007,51 @@ function setTier(b, t) {
 }
 
 function drop() {
-  if (over || !playing || cool > 0 || mode || blend || party || lastDrop === 2) return;
-  const r = rad(held),
-    hx = r * HW(held);
-  aimX = clamp(aimX, hx, JW - hx);
-  snap = {
-    balls: balls.map(b => ({ ...b })),
-    score,
-    stars,
-    held,
-    next,
-    biggest,
-    topCombo,
-    nextPower,
-    powerFrom,
-    pw: { ...pw },
-    wildFrom,
-    recent: [...recent],
+  if (
+    game.over ||
+    !game.playing ||
+    hand.cool > 0 ||
+    game.mode ||
+    specials.blend ||
+    specials.party ||
+    danger.lastDrop === 2
+  )
+    return;
+  const r = rad(hand.held),
+    hx = r * HW(hand.held);
+  hand.aimX = clamp(hand.aimX, hx, JW - hx);
+  history.snap = {
+    balls: contents.balls.map((b) => ({ ...b })),
+    score: scores.score,
+    stars: scores.stars,
+    held: hand.held,
+    next: hand.next,
+    biggest: scores.biggest,
+    topCombo: scores.topCombo,
+    nextPower: rewards.nextPower,
+    powerFrom: rewards.powerFrom,
+    pw: { ...rewards.pw },
+    wildFrom: hand.wildFrom,
+    recent: [...rewards.recent],
   };
-  spawn(held, aimX, -r * HB(held) - 18, 0, 60);
-  held = next;
-  wildFrom = null;
-  next = randTier();
-  cool = 0.5;
+  spawn(hand.held, hand.aimX, -r * HB(hand.held) - 18, 0, 60);
+  hand.held = hand.next;
+  hand.wildFrom = null;
+  hand.next = randTier();
+  hand.cool = 0.5;
   sDrop();
   drawNext();
   hud();
-  if (lastDrop === 1) {
-    lastDrop = 2;
-    judgeT = time;
+  if (danger.lastDrop === 1) {
+    danger.lastDrop = 2;
+    danger.judgeT = clock.time;
   }
 }
 
-const SHOUT = { [WM]: ['WATERMELON!', '#4fd067'], [PUMP]: ['PUMPKIN!', '#ff9a3c'] };
+const SHOUT = {
+  [WM]: ["WATERMELON!", "#4fd067"],
+  [PUMP]: ["PUMPKIN!", "#ff9a3c"],
+};
 function merge(a, b) {
   a.dead = b.dead = true;
   const t = a.t < 0 ? b.t : a.t;
@@ -1872,14 +2059,14 @@ function merge(a, b) {
     wb = b.R * b.R,
     x = (a.x * wa + b.x * wb) / (wa + wb),
     y = (a.y * wa + b.y * wb) / (wa + wb);
-  combo = time - lastMerge < 1.1 ? combo + 1 : 1;
-  if (party) combo = Math.min(combo, PARTY_MAX);
-  lastMerge = time;
-  topCombo = Math.max(topCombo, combo);
+  scores.combo = clock.time - scores.lastMerge < 1.1 ? scores.combo + 1 : 1;
+  if (specials.party) scores.combo = Math.min(scores.combo, PARTY_MAX);
+  scores.lastMerge = clock.time;
+  scores.topCombo = Math.max(scores.topCombo, scores.combo);
   const base = (((t + 1) * (t + 2)) / 2) * 2;
-  let gain = base * combo;
+  let gain = base * scores.combo;
   if (t === MAX) {
-    gain = 3000 * combo;
+    gain = 3000 * scores.combo;
     megaSplash(x, y);
   } else {
     const nt = t + 1;
@@ -1888,118 +2075,130 @@ function merge(a, b) {
     if (SH(nt).orient) {
       const L = Math.atan2(b.y - a.y, b.x - a.x);
       ang = SH(nt).wide ? L : L - Math.PI / 2;
-      ang = ((((ang + Math.PI / 2) % Math.PI) + Math.PI) % Math.PI) - Math.PI / 2;
+      ang =
+        ((((ang + Math.PI / 2) % Math.PI) + Math.PI) % Math.PI) - Math.PI / 2;
     }
-    const n = spawn(nt, x, y, (a.vx + b.vx) * 0.25, Math.min(a.vy, b.vy) * 0.3 - 60, Math.max(a.r, b.r), ang);
+    const n = spawn(
+      nt,
+      x,
+      y,
+      (a.vx + b.vx) * 0.25,
+      Math.min(a.vy, b.vy) * 0.3 - 60,
+      Math.max(a.r, b.r),
+      ang,
+    );
     n.w = (a.w + b.w) * 0.3;
-    n.mood = 'happy';
-    n.moodT = time + 1;
-    n.sqT = time;
+    n.mood = "happy";
+    n.moodT = clock.time + 1;
+    n.sqT = clock.time;
     n.sqK = 0.12;
     n.sqA = -Math.PI / 2;
-    biggest = Math.max(biggest, nt);
+    scores.biggest = Math.max(scores.biggest, nt);
     burst(x, y, T[t][2], 10 + t * 2);
     ring(x, y, T[nt][1], T[nt][2]);
-    sPop(t, combo);
-    if (t >= 5) shakeAmp = Math.max(shakeAmp, (3 + t) / 2);
+    sPop(t, scores.combo);
+    if (t >= 5) fx.shakeAmp = Math.max(fx.shakeAmp, (3 + t) / 2);
     if (SHOUT[nt]) {
       sYay();
       say(x, y - 60, SHOUT[nt][0], 34, SHOUT[nt][1]);
     }
     // the secret: squishing two watermelons together unlocks the Blender
-    if (t === WM) unlockBlender('Secret unlocked: Blender!');
+    if (t === WM) unlockBlender("Secret unlocked: Blender!");
   }
-  score += gain;
-  if (party) party.bump = time;
-  else say(x, y, '+' + gain.toLocaleString(), 18 + Math.min(14, t * 2), '#fff');
-  if (combo >= 2) {
-    texts = texts.filter(x => !x.combo);
+  scores.score += gain;
+  if (specials.party) specials.party.bump = clock.time;
+  else say(x, y, "+" + gain.toLocaleString(), 18 + Math.min(14, t * 2), "#fff");
+  if (scores.combo >= 2) {
+    fx.texts = fx.texts.filter((x) => !x.combo);
     say(
       JW / 2,
       JH * 0.32,
-      'Combo ×' + combo + '!',
-      26 + Math.min(22, combo * 4),
-      ['#ffd93b', '#ff4d6d', '#9be055', '#6a86ff'][combo % 4],
+      "Combo ×" + scores.combo + "!",
+      26 + Math.min(22, scores.combo * 4),
+      ["#ffd93b", "#ff4d6d", "#9be055", "#6a86ff"][scores.combo % 4],
       true,
     );
-    texts[texts.length - 1].combo = 1;
+    fx.texts[fx.texts.length - 1].combo = 1;
   }
-  if (!shock && !party) checkPowers(); // during a Mega splash or a Fruit Party, the rewards wait for it to finish
+  if (!specials.shock && !specials.party) checkPowers(); // during a Mega splash or a Fruit Party, the rewards wait for it to finish
   hud();
 }
 
 // MEGA SPLASH: two pumpkins burst, and the shockwave bursts every other fruit in the jar as it passes them, each worth
 // what it would make in a smoothie. When it has passed, the prize: a Fruit Party.
 const WAVE = 900; // how fast the shockwave spreads, in jar units a second
-let lastShockPop = 0;
+specials.lastShockPop = 0;
 function megaSplash(x, y) {
   burst(x, y, T[MAX][2], 60, true);
-  burst(x, y, '#ffd93b', 40);
-  shakeAmp = 22;
+  burst(x, y, "#ffd93b", 40);
+  fx.shakeAmp = 22;
   sBoom();
   sYay();
-  parts.push(
-    { ring: 1, x, y, r: 30, R: 760, c: '#ffd93b', life: 0.8, max: 0.8 },
-    { ring: 1, x, y, r: 10, R: 620, c: '#fff', life: 0.65, max: 0.65 },
+  fx.parts.push(
+    { ring: 1, x, y, r: 30, R: 760, c: "#ffd93b", life: 0.8, max: 0.8 },
+    { ring: 1, x, y, r: 10, R: 620, c: "#fff", life: 0.65, max: 0.65 },
   );
-  announce('MEGA SPLASH!', 44, '#ffd93b', { hold: 2, now: true });
-  if (stars < 3) {
-    stars++;
+  announce("MEGA SPLASH!", 44, "#ffd93b", { hold: 2, now: true });
+  if (scores.stars < 3) {
+    scores.stars++;
     hud();
     flyStar(x, y);
   }
-  let end = time + 0.1;
-  for (const o of balls) {
+  let end = clock.time + 0.1;
+  for (const o of contents.balls) {
     if (o.dead || o.doom) continue;
-    o.doom = time + 0.12 + Math.hypot(o.x - x, o.y - y) / WAVE;
-    o.mood = 'worry';
+    o.doom = clock.time + 0.12 + Math.hypot(o.x - x, o.y - y) / WAVE;
+    o.mood = "worry";
     o.moodT = o.doom;
     end = Math.max(end, o.doom);
   }
-  shock = shock || { pts: 0, n: 0, end };
-  shock.n++;
-  shock.end = Math.max(shock.end, end);
+  specials.shock = specials.shock || { pts: 0, n: 0, end };
+  specials.shock.n++;
+  specials.shock.end = Math.max(specials.shock.end, end);
 }
 // the star flies from the splash up to its place beside the score, and pops in there with a chime
 const STAR =
   '<svg viewBox="0 0 24 24"><path d="M12 2.4l2.95 6.2 6.75.8-5 4.6 1.35 6.7L12 17.3l-6.05 3.4 1.35-6.7-5-4.6 6.75-.8z" fill="#ffc83d" stroke="#c98200" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 function flyStar(wx, wy) {
-  const slot = $('curS').children[stars - 1];
+  const slot = $("curS").children[scores.stars - 1];
   if (!slot) return;
-  slot.classList.add('arr');
+  slot.classList.add("arr");
   const land = () => {
-    slot.classList.remove('arr', 'got');
+    slot.classList.remove("arr", "got");
     void slot.getBoundingClientRect();
-    slot.classList.add('got');
-    tone(1568, 0.18, 'sine', 0.12, 1.3);
-    tone(2093, 0.3, 'triangle', 0.07, 1.2);
+    slot.classList.add("got");
+    tone(1568, 0.18, "sine", 0.12, 1.3);
+    tone(2093, 0.3, "triangle", 0.07, 1.2);
   };
   if (reduceMotion) {
     land();
     return;
   }
-  const ax = OX + wx * S,
-    ay = OY + wy * S,
+  const ax = view.OX + wx * view.S,
+    ay = view.OY + wy * view.S,
     b = slot.getBoundingClientRect(),
     dx = b.left + b.width / 2 - ax,
     dy = b.top + b.height / 2 - ay,
-    el = document.createElement('div');
-  el.className = 'fstar';
+    el = document.createElement("div");
+  el.className = "fstar";
   el.innerHTML = STAR;
-  el.style.left = ax + 'px';
-  el.style.top = ay + 'px';
+  el.style.left = ax + "px";
+  el.style.top = ay + "px";
   document.body.appendChild(el);
   el.animate(
     [
-      { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 },
+      { transform: "translate(-50%,-50%) scale(.4)", opacity: 0 },
       {
         transform: `translate(calc(-50% + ${dx * 0.12}px),calc(-50% + ${dy * 0.12 - 50}px)) scale(3.2) rotate(140deg)`,
         opacity: 1,
         offset: 0.32,
       },
-      { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.6) rotate(360deg)`, opacity: 1 },
+      {
+        transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.6) rotate(360deg)`,
+        opacity: 1,
+      },
     ],
-    { duration: 1150, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' },
+    { duration: 1150, easing: "cubic-bezier(.45,0,.55,1)", fill: "both" },
   ).onfinish = () => {
     el.remove();
     land();
@@ -2007,31 +2206,31 @@ function flyStar(wx, wy) {
 }
 function shockTick() {
   let popped = false;
-  for (const o of balls) {
-    if (!o.doom || o.dead || time < o.doom) continue;
+  for (const o of contents.balls) {
+    if (!o.doom || o.dead || clock.time < o.doom) continue;
     o.dead = true;
     popped = true;
     const v = o.t < 0 ? 10 : (o.t + 1) * (o.t + 2) * 3;
-    shock.pts += v;
-    score += v;
-    const c = o.t < 0 ? '#fff' : T[o.t][2];
+    specials.shock.pts += v;
+    scores.score += v;
+    const c = o.t < 0 ? "#fff" : T[o.t][2];
     burst(o.x, o.y, c, 10 + Math.max(0, o.t) * 2);
-    ring(o.x, o.y, o.r, '#fff');
-    if (time - lastShockPop > 0.045) {
-      lastShockPop = time;
+    ring(o.x, o.y, o.r, "#fff");
+    if (clock.time - specials.lastShockPop > 0.045) {
+      specials.lastShockPop = clock.time;
       sPop(Math.max(0, o.t), 3);
     }
   }
   if (popped) {
-    balls = balls.filter(b => !b.dead);
+    contents.balls = contents.balls.filter((b) => !b.dead);
     hud();
   }
-  if (time >= shock.end) {
-    const S = shock;
-    shock = null;
-    if (S.pts) announce('Shockwave +' + S.pts.toLocaleString(), 28, '#fff');
-    for (let i = 0; i < S.n; i++) unlockParty('You won a Fruit Party!');
-    if (!party) checkPowers();
+  if (clock.time >= specials.shock.end) {
+    const S = specials.shock;
+    specials.shock = null;
+    if (S.pts) announce("Shockwave +" + S.pts.toLocaleString(), 28, "#fff");
+    for (let i = 0; i < S.n; i++) unlockParty("You won a Fruit Party!");
+    if (!specials.party) checkPowers();
     hud();
   }
 }
@@ -2040,9 +2239,9 @@ function scrunch(q, o, vn, ang) {
   const m = (o.r / q.r) ** 1.2;
   if (m <= 0.35) return;
   const k2 = Math.min(0.14, (-vn / 4400) * Math.min(1.4, m));
-  q.hit = Math.max(q.hit, time + 0.22 + Math.min(0.25, -vn / 3000));
-  if (k2 > q.sqK * 0.6 || time - q.sqT > 0.25) {
-    q.sqT = time;
+  q.hit = Math.max(q.hit, clock.time + 0.22 + Math.min(0.25, -vn / 3000));
+  if (k2 > q.sqK * 0.6 || clock.time - q.sqT > 0.25) {
+    q.sqT = clock.time;
     q.sqK = k2;
     q.sqA = ang;
   }
@@ -2060,7 +2259,13 @@ function touchPair(a, b) {
       if (!c) continue;
       if (first) {
         first = false;
-        if (!over && !noMerge && !a.doom && !b.doom && ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)) {
+        if (
+          !game.over &&
+          !game.noMerge &&
+          !a.doom &&
+          !b.doom &&
+          ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)
+        ) {
           merge(a, b);
           return true;
         }
@@ -2070,7 +2275,19 @@ function touchPair(a, b) {
         sb = SP(pb, nx, ny),
         px = (pa.x + sa[0] + pb.x - sb[0]) / 2,
         py = (pa.y + sa[1] + pb.y - sb[1]) / 2;
-      const vn = addContact(a, b, nx, ny, pen, px, py, 0.06, 0.4, 0.4, key + pa.i * 8 + pb.i);
+      const vn = addContact(
+        a,
+        b,
+        nx,
+        ny,
+        pen,
+        px,
+        py,
+        0.06,
+        0.4,
+        0.4,
+        key + pa.i * 8 + pb.i,
+      );
       if (vn < -170) {
         const ang = Math.atan2(ny, nx);
         scrunch(a, b, vn, ang);
@@ -2081,12 +2298,12 @@ function touchPair(a, b) {
   return false;
 }
 function step(h) {
-  if (time < magnetT) {
-    for (const a of balls) {
+  if (clock.time < specials.magnetT) {
+    for (const a of contents.balls) {
       a.mag = null;
       if (a.t < 0) continue;
       let bd = 1e9;
-      for (const b of balls) {
+      for (const b of contents.balls) {
         if (b === a || b.t !== a.t) continue;
         const d = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
         if (d < bd) {
@@ -2102,7 +2319,7 @@ function step(h) {
     }
   }
   // gravity first, then contacts settle the velocities, then everything moves: resting fruit never sink, so nothing needs shoving back out
-  for (const b of balls) {
+  for (const b of contents.balls) {
     if (b.ghost) {
       prep(b);
       continue;
@@ -2110,18 +2327,18 @@ function step(h) {
     b.vy += G * h;
     b.vx *= 0.9995;
     b.vy *= 0.9995;
-    b.w = clamp(b.w * (b.touch ? ROLL : 0.999), -20, 20);
+    b.w = clamp(b.w * (b.touch ? world.ROLL : 0.999), -20, 20);
     b.touch = 0;
     b.r += (b.R - b.r) * Math.min(1, h * 14);
     prep(b);
   }
-  const n = balls.length;
-  CT = [];
+  const n = contents.balls.length;
+  world.CT = [];
   for (let i = 0; i < n; i++) {
-    const a = balls[i];
+    const a = contents.balls[i];
     if (a.dead || a.ghost) continue;
     for (let j = i + 1; j < n; j++) {
-      const b = balls[j];
+      const b = contents.balls[j];
       if (b.dead || b.ghost) continue;
       const dx = b.x - a.x,
         dy = b.y - a.y,
@@ -2131,7 +2348,7 @@ function step(h) {
     }
   }
   // jar walls and floor, part by part (a fruit can rest on more than one of its parts)
-  for (const b of balls) {
+  for (const b of contents.balls) {
     if (b.dead || b.ghost) continue;
     for (const p of b.P) {
       place(b);
@@ -2139,19 +2356,55 @@ function step(h) {
         hw = ext(p, 1, 0);
       if (p.x - hw < 0) {
         const q = SP(p, -1, 0);
-        addContact(b, WALL, -1, 0, hw - p.x, p.x + q[0], p.y + q[1], 0.12, 0.35, 1, k);
+        addContact(
+          b,
+          WALL,
+          -1,
+          0,
+          hw - p.x,
+          p.x + q[0],
+          p.y + q[1],
+          0.12,
+          0.35,
+          1,
+          k,
+        );
       }
       if (p.x + hw > JW) {
         const q = SP(p, 1, 0);
-        addContact(b, WALL, 1, 0, p.x + hw - JW, p.x + q[0], p.y + q[1], 0.12, 0.35, 1, k - 1);
+        addContact(
+          b,
+          WALL,
+          1,
+          0,
+          p.x + hw - JW,
+          p.x + q[0],
+          p.y + q[1],
+          0.12,
+          0.35,
+          1,
+          k - 1,
+        );
       }
       const hh = ext(p, 0, 1);
       if (p.y + hh > JH) {
         const q = SP(p, 0, 1),
-          vn = addContact(b, WALL, 0, 1, p.y + hh - JH, p.x + q[0], p.y + q[1], 0.08, 0.5, 1, k - 2);
+          vn = addContact(
+            b,
+            WALL,
+            0,
+            1,
+            p.y + hh - JH,
+            p.x + q[0],
+            p.y + q[1],
+            0.08,
+            0.5,
+            1,
+            k - 2,
+          );
         if (vn < -200) {
-          b.hit = time + 0.25 + Math.min(0.2, -vn / 3500);
-          b.sqT = time;
+          b.hit = clock.time + 0.25 + Math.min(0.2, -vn / 3500);
+          b.sqT = clock.time;
           b.sqK = Math.min(0.14, -vn / 4000);
           b.sqA = Math.PI / 2;
           sBonk(-vn, Math.max(0, b.t));
@@ -2160,11 +2413,12 @@ function step(h) {
     }
   }
   solveContacts(12);
-  WS = new Map();
-  for (const c of CT) WS.set(c.key, [c.jn, c.jt]);
-  CT = [];
-  if (balls.some(b => b.dead)) balls = balls.filter(b => !b.dead);
-  for (const b of balls) {
+  world.WS = new Map();
+  for (const c of world.CT) world.WS.set(c.key, [c.jn, c.jt]);
+  world.CT = [];
+  if (contents.balls.some((b) => b.dead))
+    contents.balls = contents.balls.filter((b) => !b.dead);
+  for (const b of contents.balls) {
     if (b.ghost) continue;
     b.x += b.vx * h;
     b.y += b.vy * h;
@@ -2173,46 +2427,48 @@ function step(h) {
 }
 
 // the two special power-ups arrive with a flourish at the front of the tray, and are remembered as found
-let specialAt = -9,
-  flights = 0;
+ui.specialAt = -9;
+ui.flights = 0;
 function unlock(k, msg, col, size) {
-  pw[k]++;
-  specialAt = time;
-  const el = $(k === 'blend' ? 'blendB' : 'partyB');
+  rewards.pw[k]++;
+  ui.specialAt = clock.time;
+  const el = $(k === "blend" ? "blendB" : "partyB");
   el.hidden = false;
   trayFit();
-  $('tray').scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-  el.classList.remove('new');
+  $("tray").scrollTo({ left: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  el.classList.remove("new");
   void el.offsetWidth;
-  el.classList.add('new');
-  store.set(k === 'blend' ? 'fs_blender' : 'fs_party', true);
+  el.classList.add("new");
+  store.set(k === "blend" ? "fs_blender" : "fs_party", true);
   announce(msg, size, col, { after: 0.7, hold: 1.5 });
   hud();
 }
-const unlockBlender = msg => unlock('blend', msg, '#ff9ad0', 24),
-  unlockParty = msg => {
-    unlock('party', msg, '#ffd93b', 28);
+const unlockBlender = (msg) => unlock("blend", msg, "#ff9ad0", 24),
+  unlockParty = (msg) => {
+    unlock("party", msg, "#ffd93b", 28);
     sFanfare();
   };
 // Blender demo: pack the jar nearly to the top (no two matching fruits touching, so nothing merges) and hand over a Blender
-let demo = false,
-  noMerge = false,
-  showShapes = false; // showShapes: outline what collides (tests and tuning only)
+game.demo = false;
+game.noMerge = false;
+game.showShapes = false; // showShapes: outline what collides (tests and tuning only)
 // building a demo jar: run the physics on its own for a while, and make sure no two matching fruits touch (or they'd
 // merge the moment play starts) by turning one of each such pair into a fruit none of its neighbours is
-const settle = sec => {
+const settle = (sec) => {
     for (let i = 0; i < sec * 240; i++) step(1 / 240);
   },
   closeTo = (a, b, pad) => Math.hypot(a.x - b.x, a.y - b.y) < a.e + b.e + pad;
 function unmatch(pad, sec, lo = STRAW, hi = COCO) {
   for (let pass = 0; pass < 8; pass++) {
     let fixed = 0;
-    for (const a of balls)
-      for (const b of balls) {
+    for (const a of contents.balls)
+      for (const b of contents.balls) {
         if (a === b || a.t !== b.t || a.t > hi || !closeTo(a, b, pad)) continue;
-        const near = balls.filter(o => o !== b && closeTo(o, b, 12)).map(o => o.t);
+        const near = contents.balls
+          .filter((o) => o !== b && closeTo(o, b, 12))
+          .map((o) => o.t);
         const alt = [b.t - 1, b.t + 1, b.t - 2, b.t + 2, b.t - 3, b.t + 3].find(
-          x => x >= lo && x <= hi && !near.includes(x),
+          (x) => x >= lo && x <= hi && !near.includes(x),
         );
         if (alt != null) {
           setTier(b, alt);
@@ -2226,26 +2482,26 @@ function unmatch(pad, sec, lo = STRAW, hi = COCO) {
   }
 }
 function demoStill() {
-  for (const b of balls) {
+  for (const b of contents.balls) {
     b.vx = b.vy = b.w = 0;
-    b.born = time - 5;
+    b.born = clock.time - 5;
     b.moodT = 0;
     b.hit = 0;
     b.sqT = -9;
   }
 }
 function seedPile() {
-  balls = [];
-  parts = [];
-  texts = [];
-  stageFree = 0;
-  shock = null;
-  snap = null;
-  dangerT = 0;
-  lastDrop = 0;
-  demo = true;
-  noMerge = true;
-  const top = () => Math.min(JH, ...balls.map(topOf));
+  contents.balls = [];
+  fx.parts = [];
+  fx.texts = [];
+  fx.stageFree = 0;
+  specials.shock = null;
+  history.snap = null;
+  danger.dangerT = 0;
+  danger.lastDrop = 0;
+  game.demo = true;
+  game.noMerge = true;
+  const top = () => Math.min(JH, ...contents.balls.map(topOf));
   for (let round = 0; round < 5; round++) {
     for (let k = 0; k < 40 && top() > 62; k++) {
       const t = STRAW + Math.floor(Math.random() * (top() < 200 ? 5 : COCO)),
@@ -2254,7 +2510,7 @@ function seedPile() {
       spawn(t, rnd(hx, JW - hx), -r * HB(t) - 10, 0, 0, 0, rnd(-0.3, 0.3));
       settle(0.6);
     }
-    balls = balls.filter(b => topOf(b) > 8);
+    contents.balls = contents.balls.filter((b) => topOf(b) > 8);
     unmatch(4, 0.5);
     if (top() < 90) break;
   }
@@ -2263,42 +2519,42 @@ function seedPile() {
   for (let k = 0; k < 6; k++) {
     unmatch(6, 0.4);
     if (top() >= 20) break;
-    balls = balls.filter(b => topOf(b) >= 20);
+    contents.balls = contents.balls.filter((b) => topOf(b) >= 20);
     settle(0.5);
   }
-  noMerge = false;
+  game.noMerge = false;
   demoStill();
-  biggest = COCO;
+  scores.biggest = COCO;
 }
 function seedBlenderDemo() {
   seedPile();
-  pw.blend = 0;
-  unlockBlender('Blender demo: tap the Blender!');
+  rewards.pw.blend = 0;
+  unlockBlender("Blender demo: tap the Blender!");
   hud();
 }
 // Fruit Party demo: the same packed jar, full of fruit that would match if only they could meet, and a Fruit Party
 function seedPartyDemo() {
   seedPile();
-  pw.party = 0;
-  unlockParty('Party demo: tap Fruit Party!');
+  rewards.pw.party = 0;
+  unlockParty("Party demo: tap Fruit Party!");
   hud();
 }
 // Mega Splash demo: a pumpkin with a watermelon resting on it, small fruit tucked down the sides, and a watermelon in
 // your hand. Drop it on the other one: they make a second pumpkin, which lands on the first, two pumpkins burst in a
 // MEGA SPLASH, and its shockwave bursts the small fruit
 function seedMegaDemo() {
-  balls = [];
-  parts = [];
-  texts = [];
-  stageFree = 0;
-  shock = null;
-  snap = null;
-  dangerT = 0;
-  lastDrop = 0;
-  demo = true;
-  noMerge = true;
-  const hb = t => T[t][1] * HB(t),
-    ht = t => T[t][1] * HT(t);
+  contents.balls = [];
+  fx.parts = [];
+  fx.texts = [];
+  fx.stageFree = 0;
+  specials.shock = null;
+  history.snap = null;
+  danger.dangerT = 0;
+  danger.lastDrop = 0;
+  game.demo = true;
+  game.noMerge = true;
+  const hb = (t) => T[t][1] * HB(t),
+    ht = (t) => T[t][1] * HT(t);
   spawn(PUMP, JW / 2, JH - hb(PUMP), 0, 0, 0, 0);
   settle(1);
   for (let k = 0; k < 8; k++) {
@@ -2311,15 +2567,15 @@ function seedMegaDemo() {
   spawn(WM, JW / 2, JH - hb(PUMP) - ht(PUMP) - hb(WM) - 2, 0, 0, 0, 0);
   settle(1.5);
   unmatch(6, 0.5, BLUE, PLUM);
-  noMerge = false;
+  game.noMerge = false;
   demoStill();
-  held = WM;
-  next = randTier();
-  wildFrom = null;
-  biggest = PUMP;
+  hand.held = WM;
+  hand.next = randTier();
+  hand.wildFrom = null;
+  scores.biggest = PUMP;
   drawNext();
-  say(JW / 2, JH * 0.1, 'Drop the watermelon!', 26, '#fff', true);
-  texts[texts.length - 1].life = texts[texts.length - 1].max = 3;
+  say(JW / 2, JH * 0.1, "Drop the watermelon!", 26, "#fff", true);
+  fx.texts[fx.texts.length - 1].life = fx.texts[fx.texts.length - 1].max = 3;
   hud();
 }
 // Rewards are random, but a power-up given recently is less likely to come straight back: the one just given is a fifth
@@ -2328,9 +2584,9 @@ function seedMegaDemo() {
 const RECENT = [0.2, 0.5, 0.8];
 function pickPower() {
   const ks = Object.keys(PNAME),
-    w = ks.map(k => {
-      const i = recent.lastIndexOf(k);
-      return i < 0 ? 1 : (RECENT[recent.length - 1 - i] ?? 1);
+    w = ks.map((k) => {
+      const i = rewards.recent.lastIndexOf(k);
+      return i < 0 ? 1 : (RECENT[rewards.recent.length - 1 - i] ?? 1);
     });
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ks.length; i++) {
@@ -2341,13 +2597,13 @@ function pickPower() {
 }
 function checkPowers() {
   const got = [];
-  while (score >= nextPower) {
-    powerFrom = nextPower;
-    nextPower += Math.round(nextPower * 0.45 + 350);
+  while (scores.score >= rewards.nextPower) {
+    rewards.powerFrom = rewards.nextPower;
+    rewards.nextPower += Math.round(rewards.nextPower * 0.45 + 350);
     const k = pickPower();
-    recent = [...recent, k].slice(-RECENT.length);
-    pw[k]++;
-    announce('Bonus: +1 ' + PNAME[k], 24, '#fff');
+    rewards.recent = [...rewards.recent, k].slice(-RECENT.length);
+    rewards.pw[k]++;
+    announce("Bonus: +1 " + PNAME[k], 24, "#fff");
     got.push(k);
   }
   if (got.length) meterAward(got);
@@ -2357,15 +2613,16 @@ function checkPowers() {
 // already there...), and as they come less than a second apart the combo climbs with every one. It ends when nothing
 // in the jar matches. A party with no pairs to squish isn't used up.
 const PARTY_MAX = 10; // a party's combo tops out here, so it pays two or three Blenders' worth, not more than the Mega splash that won it
-const CONF = ['#ff4d6d', '#ffd93b', '#4fd067', '#4cc9f0', '#a77bff', '#ff9a3c'];
+const CONF = ["#ff4d6d", "#ffd93b", "#4fd067", "#4cc9f0", "#a77bff", "#ff9a3c"];
 function partyPair() {
   let best = null;
-  for (const a of balls) {
+  for (const a of contents.balls) {
     if (a.t < 0 || a.dead || a.doom || a.ghost) continue;
-    for (const b of balls) {
+    for (const b of contents.balls) {
       if (b === a || b.t !== a.t || b.dead || b.doom || b.ghost) continue;
       const d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-      if (!best || a.t < best.t || (a.t === best.t && d < best.d)) best = { a, b, t: a.t, d };
+      if (!best || a.t < best.t || (a.t === best.t && d < best.d))
+        best = { a, b, t: a.t, d };
     }
   }
   if (!best) return null;
@@ -2373,7 +2630,7 @@ function partyPair() {
 } // the higher one hops down onto the lower one, which stays put
 function confetti(x, y, n, spread) {
   for (let i = 0; i < n; i++)
-    parts.push({
+    fx.parts.push({
       x: x + rnd(-spread, spread),
       y,
       vx: rnd(-160, 160),
@@ -2386,28 +2643,37 @@ function confetti(x, y, n, spread) {
 }
 function startParty() {
   audio();
-  if (!pw.party || party || blend || over || !playing || paused || shock) return;
+  if (
+    !rewards.pw.party ||
+    specials.party ||
+    specials.blend ||
+    game.over ||
+    !game.playing ||
+    game.paused ||
+    specials.shock
+  )
+    return;
   if (!partyPair()) {
-    say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
+    say(JW / 2, JH * 0.5, "No pairs yet: save it!", 24, "#fff", true);
     return;
   }
-  pw.party--;
-  clipPower('party');
-  snap = null;
-  setMode('');
-  magnetT = 0;
-  party = { n: 0, pts: score, wait: 0.5, hop: null, bump: -9 };
-  announce('Fruit Party!', 40, '#ffd93b', { hold: 1.4 });
+  rewards.pw.party--;
+  clipPower("party");
+  history.snap = null;
+  setMode("");
+  specials.magnetT = 0;
+  specials.party = { n: 0, pts: scores.score, wait: 0.5, hop: null, bump: -9 };
+  announce("Fruit Party!", 40, "#ffd93b", { hold: 1.4 });
   sParty();
   confetti(JW / 2, 20, 50, JW / 2 - 20);
-  for (const b of balls) {
-    b.mood = 'happy';
-    b.moodT = time + 1.5;
+  for (const b of contents.balls) {
+    b.mood = "happy";
+    b.moodT = clock.time + 1.5;
   }
   hud();
 }
 function updateParty(dt) {
-  const P = party;
+  const P = specials.party;
   if (P.hop) {
     const H = P.hop,
       m = H.m,
@@ -2424,7 +2690,7 @@ function updateParty(dt) {
     m.y = H.y0 + (an.y - H.y0) * e - H.arc * Math.sin(Math.PI * u);
     m.a += dt * 8 * H.spin;
     if (Math.random() < dt * 45)
-      parts.push({
+      fx.parts.push({
         x: m.x,
         y: m.y,
         vx: rnd(-40, 40),
@@ -2457,11 +2723,11 @@ function updateParty(dt) {
     d = Math.hypot(an.x - m.x, an.y - m.y);
   m.ghost = true;
   m.vx = m.vy = m.w = 0;
-  m.mood = an.mood = 'happy';
-  m.moodT = an.moodT = time + 1;
-  tone(620 + Math.min(12, P.n) * 40, 0.1, 'triangle', 0.08, 1.6);
-  balls = balls.filter(b => b !== m);
-  balls.push(m); // drawn on top while it hops
+  m.mood = an.mood = "happy";
+  m.moodT = an.moodT = clock.time + 1;
+  tone(620 + Math.min(12, P.n) * 40, 0.1, "triangle", 0.08, 1.6);
+  contents.balls = contents.balls.filter((b) => b !== m);
+  contents.balls.push(m); // drawn on top while it hops
   P.hop = {
     m,
     an,
@@ -2474,15 +2740,18 @@ function updateParty(dt) {
   };
 }
 function endParty() {
-  const P = party;
-  party = null;
-  if (demo) {
+  const P = specials.party;
+  specials.party = null;
+  if (game.demo) {
     endDemo();
     return;
   }
-  const got = score - P.pts;
-  if (got) announce('Party over! +' + got.toLocaleString(), 30, '#ffd93b', { hold: 1.6 });
-  if (!shock) checkPowers();
+  const got = scores.score - P.pts;
+  if (got)
+    announce("Party over! +" + got.toLocaleString(), 30, "#ffd93b", {
+      hold: 1.6,
+    });
+  if (!specials.shock) checkPowers();
   hud();
 }
 
@@ -2493,39 +2762,53 @@ const SW = 3.2,
   CX = JW / 2;
 function startBlend() {
   audio();
-  if (!pw.blend || blend || party || shock || over || !playing || paused) return;
+  if (
+    !rewards.pw.blend ||
+    specials.blend ||
+    specials.party ||
+    specials.shock ||
+    game.over ||
+    !game.playing ||
+    game.paused
+  )
+    return;
   // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
   // Blender never costs you the big fruit you're building towards a Mega splash
-  const keep = balls
-      .filter(b => b.t >= 0)
-      .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),
-    go = balls.filter(b => b !== keep);
+  const keep = contents.balls
+      .filter((b) => b.t >= 0)
+      .reduce(
+        (k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k),
+        null,
+      ),
+    go = contents.balls.filter((b) => b !== keep);
   if (!go.length) {
-    say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
+    say(JW / 2, JH * 0.5, "Nothing to blend yet!", 24, "#fff", true);
     return;
   }
-  balls = go;
-  pw.blend--;
-  clipPower('blend');
-  snap = null;
-  lastDrop = 0;
-  dangerT = 0;
-  setMode('');
+  contents.balls = go;
+  rewards.pw.blend--;
+  clipPower("blend");
+  history.snap = null;
+  danger.lastDrop = 0;
+  danger.dangerT = 0;
+  setMode("");
   let A = 0,
     rgb = [0, 0, 0],
     pts = 0;
   const cols = [];
-  balls.forEach((b, i) => {
+  contents.balls.forEach((b, i) => {
     b.order = i;
   });
-  for (const b of balls) {
+  for (const b of contents.balls) {
     const a = b.r * b.r,
-      c = b.t < 0 ? '#ff7ab0' : T[b.t][2];
+      c = b.t < 0 ? "#ff7ab0" : T[b.t][2];
     A += a;
-    [1, 3, 5].forEach((i, j) => (rgb[j] += parseInt(c.slice(i, i + 2), 16) * a));
+    [1, 3, 5].forEach(
+      (i, j) => (rgb[j] += parseInt(c.slice(i, i + 2), 16) * a),
+    );
     pts += b.t < 0 ? 10 : (b.t + 1) * (b.t + 2) * 3;
     if (b.t >= 0 && !cols.includes(LIGHT[b.t])) cols.push(LIGHT[b.t]);
-    b.pa = (b.order / balls.length) * Math.PI * 2 + rnd(-0.3, 0.3);
+    b.pa = (b.order / contents.balls.length) * Math.PI * 2 + rnd(-0.3, 0.3);
     b.lift = 0.25 + ((b.order * 0.618) % 1) * 0.7;
     b.pr = clamp(Math.abs(b.x - CX) + 20, 20, CX - b.r);
     b.py = b.y;
@@ -2533,17 +2816,22 @@ function startBlend() {
     b.depth = 0;
     b.dizzy = true;
   }
-  const [r_, g_, b_] = rgb.map(x => x / A / 255),
+  const [r_, g_, b_] = rgb.map((x) => x / A / 255),
     mx = Math.max(r_, g_, b_),
     mn = Math.min(r_, g_, b_),
     dd = mx - mn;
   let hue = 0;
   if (dd > 0) {
-    hue = mx === r_ ? ((g_ - b_) / dd + 6) % 6 : mx === g_ ? (b_ - r_) / dd + 2 : (r_ - g_) / dd + 4;
+    hue =
+      mx === r_
+        ? ((g_ - b_) / dd + 6) % 6
+        : mx === g_
+          ? (b_ - r_) / dd + 2
+          : (r_ - g_) / dd + 4;
     hue *= 60;
   }
   if (dd < 0.08) hue = 340;
-  blend = {
+  specials.blend = {
     t: 0,
     spin: 0,
     vd: 0,
@@ -2553,23 +2841,32 @@ function startBlend() {
     col: `hsl(${hue | 0} 92% 60%)`,
     lite: `hsl(${hue | 0} 100% 80%)`,
     deep: `hsl(${hue | 0} 75% 42%)`,
-    cols: cols.length ? cols : ['#fff'],
+    cols: cols.length ? cols : ["#fff"],
     maxL: clamp(((Math.PI * A) / JW) * 1.3, 240, JH * 0.72),
     w: 0,
   };
   if (keep) {
     const m = BIG(keep.t),
       rk = Math.min(keep.r, 54 / m);
-    keep.mood = 'happy';
-    keep.moodT = time + 99;
+    keep.mood = "happy";
+    keep.moodT = clock.time + 99;
     keep.sqT = -9;
-    blend.keep = { b: keep, x0: keep.x, y0: keep.y, r0: keep.r, a0: keep.a, rk, ky: rk * m + 20, al: 0 };
+    specials.blend.keep = {
+      b: keep,
+      x0: keep.x,
+      y0: keep.y,
+      r0: keep.r,
+      a0: keep.a,
+      rk,
+      ky: rk * m + 20,
+      al: 0,
+    };
   }
   sWhirr();
   hud();
 }
 function updateBlend(dt) {
-  const B = blend;
+  const B = specials.blend;
   B.t += dt;
   const t = B.t,
     e = Math.min(1, t / SW);
@@ -2585,24 +2882,26 @@ function updateBlend(dt) {
     b.a = K.a0 * (1 - u) + Math.sin(t * 1.7) * 0.12 * u;
   }
   // angular speed: spin-up, full whirl, coast while holding, then the drain spins hardest
-  B.w = t < SW ? 0.6 + e ** 1.6 * 15 : t < HOLD ? 9 : 9 + ss(HOLD, DRAIN, t) * 8;
+  B.w =
+    t < SW ? 0.6 + e ** 1.6 * 15 : t < HOLD ? 9 : 9 + ss(HOLD, DRAIN, t) * 8;
   B.spin += B.w * dt;
   if (t < SW) {
     B.L = B.maxL * ss(0.04, 0.55, e);
     B.vd = Math.min(B.L * 0.6, ss(0.2, 1, e) * 150);
-    shakeAmp = Math.max(shakeAmp, 1 + e * 5);
+    fx.shakeAmp = Math.max(fx.shakeAmp, 1 + e * 5);
     // first the fruit are flung up and out into a wide spinning column, then they spiral down the funnel
     const shrink = 1 - ss(0.62, 1, e),
       bottom = JH - 50,
       lift = e < 0.42;
-    for (const b of balls) {
+    for (const b of contents.balls) {
       b.pa += B.w * dt * (1 + 30 / (b.pr + 30));
       const ty = lift ? JH - b.lift * B.maxL * 1.05 : bottom;
       b.py += (ty - b.py) * Math.min(1, dt * (lift ? 3.2 : 0.8 + e * 3));
       const wide = CX - b.r0 * 0.55 - 6,
         fr = lift
           ? wide * (0.75 + b.lift * 0.3)
-          : clamp(20 + (JH - b.py) * 0.6, 20, wide) * (1 - ss(0.45, 1, e) * 0.55);
+          : clamp(20 + (JH - b.py) * 0.6, 20, wide) *
+            (1 - ss(0.45, 1, e) * 0.55);
       b.pr += (fr - b.pr) * Math.min(1, dt * (lift ? 3 : 2.2));
       b.depth = Math.sin(b.pa);
       const sc = 1 + b.depth * 0.22;
@@ -2612,13 +2911,13 @@ function updateBlend(dt) {
       b.y = clamp(b.py + b.depth * b.pr * 0.18, -80, JH - b.r);
       if (b.depth > 0 && Math.random() < dt * 14) {
         const v = B.w * b.pr * 0.5;
-        parts.push({
+        fx.parts.push({
           x: b.x,
           y: b.y,
           vx: -Math.sin(b.pa) * v + rnd(-40, 40),
           vy: rnd(-320, -120),
           r: rnd(2, 6) * (b.r0 / 40 + 0.5),
-          c: b.t < 0 ? '#fff' : T[b.t][2],
+          c: b.t < 0 ? "#fff" : T[b.t][2],
           life: rnd(0.35, 0.7),
           max: 0.7,
         });
@@ -2626,34 +2925,36 @@ function updateBlend(dt) {
     }
   } else if (!B.done) {
     B.done = true;
-    balls = [];
-    score += B.pts;
+    contents.balls = [];
+    scores.score += B.pts;
     checkPowers();
     hud();
     sYay();
     const K = B.keep;
     say(
       JW / 2,
-      K ? Math.max(JH - B.maxL - 50, K.ky + K.rk * BIG(K.b.t) + 40) : JH - B.maxL - 50,
-      'Smoothie! +' + B.pts.toLocaleString(),
+      K
+        ? Math.max(JH - B.maxL - 50, K.ky + K.rk * BIG(K.b.t) + 40)
+        : JH - B.maxL - 50,
+      "Smoothie! +" + B.pts.toLocaleString(),
       34,
-      '#fff',
+      "#fff",
       true,
     );
     for (let k = 0; k < 34; k++)
-      parts.push({
+      fx.parts.push({
         x: CX + rnd(-60, 60),
         y: JH - B.maxL + B.vd * 0.6,
         vx: rnd(-160, 160),
         vy: rnd(-480, -180),
         r: rnd(3, 8),
-        c: k % 3 ? B.lite : '#fff',
+        c: k % 3 ? B.lite : "#fff",
         life: rnd(0.6, 1.1),
         max: 1.1,
       });
   } else if (t < HOLD) {
     B.vd = Math.min(B.L * 0.7, 120 + Math.sin(t * 9) * 10);
-    shakeAmp = Math.max(shakeAmp, 2);
+    fx.shakeAmp = Math.max(fx.shakeAmp, 2);
   } else if (t < DRAIN) {
     const k = (t - HOLD) / (DRAIN - HOLD);
     if (!B.gurgled) {
@@ -2664,40 +2965,42 @@ function updateBlend(dt) {
     B.vd = Math.min(B.L * 0.85, 120 + k * 80);
   } else {
     const K = B.keep;
-    blend = null;
-    cool = 0;
-    dangerT = 0;
-    lastDrop = 0;
+    specials.blend = null;
+    hand.cool = 0;
+    danger.dangerT = 0;
+    danger.lastDrop = 0;
     // the bubble pops and the kept fruit drops back into the clean jar, growing back to its size on the way down
     if (K) {
       const b = K.b;
       b.vx = 0;
       b.vy = -40;
       b.w = 0;
-      b.born = time;
-      b.moodT = time + 1.2;
+      b.born = clock.time;
+      b.moodT = clock.time + 1.2;
       prep(b);
-      balls.push(b);
-      ring(b.x, b.y, K.rk * 1.5, '#fff');
-      burst(b.x, b.y, '#fff', 14);
-      tone(1250, 0.14, 'sine', 0.12, 0.6);
+      contents.balls.push(b);
+      ring(b.x, b.y, K.rk * 1.5, "#fff");
+      burst(b.x, b.y, "#fff", 14);
+      tone(1250, 0.14, "sine", 0.12, 0.6);
     }
-    if (demo) endDemo();
+    if (game.demo) endDemo();
     else
       say(
         JW / 2,
         JH * 0.55,
-        K ? 'Your ' + T[K.b.t][0].toLowerCase() + ' is safe!' : 'Squeaky clean!',
+        K
+          ? "Your " + T[K.b.t][0].toLowerCase() + " is safe!"
+          : "Squeaky clean!",
         26,
-        '#fff',
+        "#fff",
         true,
       );
   }
 }
 function endDemo() {
-  demo = false;
+  game.demo = false;
   reset();
-  say(JW / 2, JH * 0.5, 'Demo over. Now it counts!', 26, '#fff', true);
+  say(JW / 2, JH * 0.5, "Demo over. Now it counts!", 26, "#fff", true);
 }
 // the fruit the Blender keeps, in its bubble
 function drawKeep(K) {
@@ -2706,14 +3009,14 @@ function drawKeep(K) {
   drawBall(b);
   ctx.save();
   ctx.globalAlpha = K.al;
-  ctx.fillStyle = 'rgba(255,255,255,.14)';
-  ctx.strokeStyle = 'rgba(255,255,255,.9)';
+  ctx.fillStyle = "rgba(255,255,255,.14)";
+  ctx.strokeStyle = "rgba(255,255,255,.9)";
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(b.x, b.y, R, 0, 7);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.fillStyle = "rgba(255,255,255,.75)";
   ctx.beginPath();
   ctx.ellipse(b.x - R * 0.45, b.y - R * 0.52, R * 0.2, R * 0.09, -0.65, 0, 7);
   ctx.fill();
@@ -2726,11 +3029,11 @@ function surfY(x, B) {
     y0 +
     B.vd * Math.exp(-u * u) +
     Math.sin(x * 0.045 + B.spin * 0.7) * 4 * (1 - B.vd / 200) +
-    Math.sin(x * 0.025 - time * 5) * 3
+    Math.sin(x * 0.025 - clock.time * 5) * 3
   );
 }
 function drawSmoothie(g) {
-  const B = blend;
+  const B = specials.blend;
   if (!B) return;
   if (B.L > 0.5) {
     const y0 = JH - B.L;
@@ -2753,15 +3056,22 @@ function drawSmoothie(g) {
     g.clip();
     // shading: the liquid's rounded sides and the dark throat of the vortex
     const sg = g.createLinearGradient(0, 0, JW, 0);
-    sg.addColorStop(0, 'rgba(0,0,0,.1)');
-    sg.addColorStop(0.25, 'rgba(0,0,0,0)');
-    sg.addColorStop(0.75, 'rgba(0,0,0,0)');
-    sg.addColorStop(1, 'rgba(0,0,0,.1)');
+    sg.addColorStop(0, "rgba(0,0,0,.1)");
+    sg.addColorStop(0.25, "rgba(0,0,0,0)");
+    sg.addColorStop(0.75, "rgba(0,0,0,0)");
+    sg.addColorStop(1, "rgba(0,0,0,.1)");
     g.fillStyle = sg;
     g.fillRect(0, y0 - B.vd, JW, JH);
-    const th = g.createRadialGradient(CX, y0 + B.vd, 4, CX, y0 + B.vd, 40 + B.vd * 0.6);
+    const th = g.createRadialGradient(
+      CX,
+      y0 + B.vd,
+      4,
+      CX,
+      y0 + B.vd,
+      40 + B.vd * 0.6,
+    );
     th.addColorStop(0, B.deep);
-    th.addColorStop(1, 'rgba(0,0,0,0)');
+    th.addColorStop(1, "rgba(0,0,0,0)");
     g.globalAlpha = 0.55;
     g.fillStyle = th;
     g.fillRect(0, y0 - 20, JW, B.vd + 120);
@@ -2769,9 +3079,9 @@ function drawSmoothie(g) {
     // helical bands wrapping the rotating liquid: only the front half shows, brightest at the middle
     const N = 8,
       half = CX - 6;
-    g.lineCap = 'round';
+    g.lineCap = "round";
     for (let i = 0; i < N; i++) {
-      const col = i % 2 ? '#fff' : B.cols[(i >> 1) % B.cols.length];
+      const col = i % 2 ? "#fff" : B.cols[(i >> 1) % B.cols.length];
       g.strokeStyle = col;
       for (let y = y0 - 6; y < JH; y += 10) {
         const ph = B.spin + (i * Math.PI * 2) / N + (y - y0) * 0.02,
@@ -2790,7 +3100,7 @@ function drawSmoothie(g) {
     }
     // spiral arms on the surface, seen at an angle, sucked into the throat
     g.lineWidth = 4;
-    g.strokeStyle = '#fff';
+    g.strokeStyle = "#fff";
     for (let k = 0; k < 3; k++) {
       g.globalAlpha = 0.55;
       g.beginPath();
@@ -2803,10 +3113,14 @@ function drawSmoothie(g) {
       g.stroke();
     }
     g.globalAlpha = 1;
-    g.fillStyle = 'rgba(255,255,255,.5)';
+    g.fillStyle = "rgba(255,255,255,.5)";
     for (let k = 0; k < 18; k++) {
-      const by = JH - ((time * 80 + k * 53) % Math.max(1, B.L)),
-        bx = CX + Math.sin(B.spin * 0.8 + k * 2.3) * (half - 10) * (0.3 + (k % 5) * 0.15);
+      const by = JH - ((clock.time * 80 + k * 53) % Math.max(1, B.L)),
+        bx =
+          CX +
+          Math.sin(B.spin * 0.8 + k * 2.3) *
+            (half - 10) *
+            (0.3 + (k % 5) * 0.15);
       g.beginPath();
       g.arc(bx, by, 2 + (k % 4), 0, 7);
       g.fill();
@@ -2815,7 +3129,7 @@ function drawSmoothie(g) {
   }
   g.save();
   g.translate(CX, JH - 14);
-  g.fillStyle = 'rgba(154,163,184,.95)';
+  g.fillStyle = "rgba(154,163,184,.95)";
   for (let k = 0; k < 2; k++) {
     const a = B.spin * 2.6 + k * Math.PI,
       c = Math.cos(a);
@@ -2823,11 +3137,11 @@ function drawSmoothie(g) {
     g.ellipse(c * 28, Math.sin(a) * 4, Math.abs(c) * 28 + 3, 6, 0, 0, 7);
     g.fill();
   }
-  g.fillStyle = '#1d2b4f';
+  g.fillStyle = "#1d2b4f";
   g.beginPath();
   g.arc(0, 0, 9, 0, 7);
   g.fill();
-  g.fillStyle = '#ffd93b';
+  g.fillStyle = "#ffd93b";
   g.beginPath();
   g.arc(0, 0, 3.5, 0, 7);
   g.fill();
@@ -2837,46 +3151,62 @@ function drawSmoothie(g) {
 // ---------- undo ----------
 function undo() {
   audio();
-  if (!snap || !pw.undo || blend || party || !playing || paused) return;
-  const u = pw.undo - 1,
-    sn = snap;
-  snap = null;
-  balls = sn.balls.map(b => ({
+  if (
+    !history.snap ||
+    !rewards.pw.undo ||
+    specials.blend ||
+    specials.party ||
+    !game.playing ||
+    game.paused
+  )
+    return;
+  const u = rewards.pw.undo - 1,
+    sn = history.snap;
+  history.snap = null;
+  contents.balls = sn.balls.map((b) => ({
     ...b,
     P: null,
     hit: 0,
-    sqT: time,
+    sqT: clock.time,
     sqK: 0.12,
     sqA: -Math.PI / 2,
-    mood: 'happy',
-    moodT: time + 0.7,
+    mood: "happy",
+    moodT: clock.time + 0.7,
   }));
-  balls.forEach(prep);
-  ({ score, held, next, biggest, topCombo, nextPower, powerFrom } = sn);
-  stars = sn.stars || 0;
-  recent = [...(sn.recent || [])];
-  wildFrom = sn.wildFrom ?? null;
-  pw = { ...sn.pw, undo: u };
-  pending = {};
-  combo = 0;
-  parts = [];
-  texts = [];
-  stageFree = 0;
-  shock = null;
-  dangerT = 0;
-  lastDrop = 0;
-  cool = 0.25;
-  magnetT = 0;
-  clipPower('undo');
-  say(JW / 2, JH * 0.4, 'Undo!', 36, '#ffe14a', true);
-  tone(900, 0.35, 'sine', 0.15, 0.35);
-  tone(1300, 0.25, 'triangle', 0.06, 0.4);
-  if (over) {
-    over = false;
-    $('over').hidden = true;
+  contents.balls.forEach(prep);
+  ({
+    score: scores.score,
+    held: hand.held,
+    next: hand.next,
+    biggest: scores.biggest,
+    topCombo: scores.topCombo,
+    nextPower: rewards.nextPower,
+    powerFrom: rewards.powerFrom,
+  } = sn);
+  scores.stars = sn.stars || 0;
+  rewards.recent = [...(sn.recent || [])];
+  hand.wildFrom = sn.wildFrom ?? null;
+  rewards.pw = { ...sn.pw, undo: u };
+  ui.pending = {};
+  scores.combo = 0;
+  fx.parts = [];
+  fx.texts = [];
+  fx.stageFree = 0;
+  specials.shock = null;
+  danger.dangerT = 0;
+  danger.lastDrop = 0;
+  hand.cool = 0.25;
+  specials.magnetT = 0;
+  clipPower("undo");
+  say(JW / 2, JH * 0.4, "Undo!", 36, "#ffe14a", true);
+  tone(900, 0.35, "sine", 0.15, 0.35);
+  tone(1300, 0.25, "triangle", 0.06, 0.4);
+  if (game.over) {
+    game.over = false;
+    $("over").hidden = true;
     musicSync();
   }
-  setMode('');
+  setMode("");
   drawNext();
   hud();
 }
@@ -2886,42 +3216,76 @@ function burst(x, y, col, n, big) {
   for (let i = 0; i < n; i++) {
     const a = rnd(0, 7),
       s = rnd(80, big ? 700 : 340);
-    parts.push({
+    fx.parts.push({
       x,
       y,
       vx: Math.cos(a) * s,
       vy: Math.sin(a) * s - 120,
       r: rnd(2, big ? 9 : 5),
-      c: Math.random() < 0.3 ? '#fff' : col,
+      c: Math.random() < 0.3 ? "#fff" : col,
       life: rnd(0.5, 1),
       max: 1,
     });
   }
 }
 function ring(x, y, r, c) {
-  parts.push({ ring: 1, x, y, r: r * 0.6, R: r * 1.5, c, life: 0.35, max: 0.35 });
+  fx.parts.push({
+    ring: 1,
+    x,
+    y,
+    r: r * 0.6,
+    R: r * 1.5,
+    c,
+    life: 0.35,
+    max: 0.35,
+  });
 }
 // Big announcements take turns in the middle of the jar, so they never land on top of one another: each waits for the
 // one before it to have its moment. hold: how long it shows; after: the least it waits (to let something else show first);
 // now: it can't wait (a Mega splash), so it takes the stage at once and everything still waiting moves back behind it.
-let stageFree = 0;
+fx.stageFree = 0;
 function announce(txt, size, col, { hold = 1.3, after = 0, now = false } = {}) {
   if (now) {
     const d = hold * 0.8;
-    for (const t of texts) if (t.wait > 0) t.wait += d;
-    stageFree = Math.max(stageFree, time) + d;
+    for (const t of fx.texts) if (t.wait > 0) t.wait += d;
+    fx.stageFree = Math.max(fx.stageFree, clock.time) + d;
   }
-  const w = now ? 0 : Math.max(after, stageFree - time);
-  if (!now) stageFree = time + w + hold * 0.8;
-  texts.push({ x: JW / 2, y: JH * 0.5, txt, size, col, life: hold, max: hold, center: true, wait: w, stage: 1 });
-  if (!w) onStage(texts[texts.length - 1]);
+  const w = now ? 0 : Math.max(after, fx.stageFree - clock.time);
+  if (!now) fx.stageFree = clock.time + w + hold * 0.8;
+  fx.texts.push({
+    x: JW / 2,
+    y: JH * 0.5,
+    txt,
+    size,
+    col,
+    life: hold,
+    max: hold,
+    center: true,
+    wait: w,
+    stage: 1,
+  });
+  if (!w) onStage(fx.texts[fx.texts.length - 1]);
 }
 function onStage(t) {
-  texts = texts.filter(o => o === t || !o.center || o.wait > 0 || Math.abs(o.y - t.y) > 45);
+  fx.texts = fx.texts.filter(
+    (o) => o === t || !o.center || o.wait > 0 || Math.abs(o.y - t.y) > 45,
+  );
 }
 function say(x, y, txt, size, col, center) {
-  if (center) texts = texts.filter(t => !t.center || t.wait > 0 || Math.abs(t.y - y) > 45);
-  texts.push({ x, y, txt, size, col, life: center ? 1.3 : 0.9, max: center ? 1.3 : 0.9, center });
+  if (center)
+    fx.texts = fx.texts.filter(
+      (t) => !t.center || t.wait > 0 || Math.abs(t.y - y) > 45,
+    );
+  fx.texts.push({
+    x,
+    y,
+    txt,
+    size,
+    col,
+    life: center ? 1.3 : 0.9,
+    max: center ? 1.3 : 0.9,
+    center,
+  });
 }
 
 // ---------- drawing ----------
@@ -2941,9 +3305,23 @@ function bodyPath(g, t, r) {
   }
   if (t === STRAW) {
     g.moveTo(0, -r * 0.88);
-    g.bezierCurveTo(r * 0.55, -r * 1.04, r * 1.04, -r * 0.7, r * 0.99, -r * 0.08);
+    g.bezierCurveTo(
+      r * 0.55,
+      -r * 1.04,
+      r * 1.04,
+      -r * 0.7,
+      r * 0.99,
+      -r * 0.08,
+    );
     g.bezierCurveTo(r * 0.94, r * 0.46, r * 0.42, r * 0.97, 0, r);
-    g.bezierCurveTo(-r * 0.42, r * 0.97, -r * 0.94, r * 0.46, -r * 0.99, -r * 0.08);
+    g.bezierCurveTo(
+      -r * 0.42,
+      r * 0.97,
+      -r * 0.94,
+      r * 0.46,
+      -r * 0.99,
+      -r * 0.08,
+    );
     g.bezierCurveTo(-r * 1.04, -r * 0.7, -r * 0.55, -r * 1.04, 0, -r * 0.88);
     g.closePath();
     return;
@@ -2990,10 +3368,10 @@ const BRACTS = [
   .sort((p, q) => p[1] + p[3] - (q[1] + q[3])); // drawn top to bottom: like real scales, each lower one overlaps the ones above it
 function dragonBracts(g, r) {
   const gr = g.createLinearGradient(0, 0.35, 0, -0.65);
-  gr.addColorStop(0, '#e3308a');
-  gr.addColorStop(0.55, '#f45ea8');
-  gr.addColorStop(0.8, '#d6e56a');
-  gr.addColorStop(1, '#74ba3e');
+  gr.addColorStop(0, "#e3308a");
+  gr.addColorStop(0.55, "#f45ea8");
+  gr.addColorStop(0.8, "#d6e56a");
+  gr.addColorStop(1, "#74ba3e");
   for (const [bx, by, tx, ty, w, c] of BRACTS) {
     const dx = (tx - bx) * r,
       dy = (ty - by) * r,
@@ -3006,21 +3384,25 @@ function dragonBracts(g, r) {
     bractPath(g);
     g.fill();
     bractPath(g, true);
-    g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(105,0,48,.3)';
+    g.lineJoin = "round";
+    g.strokeStyle = "rgba(105,0,48,.3)";
     g.lineWidth = 0.09;
     g.stroke();
-    g.strokeStyle = 'rgba(255,226,238,.9)';
+    g.strokeStyle = "rgba(255,226,238,.9)";
     g.lineWidth = 0.035;
     g.stroke();
     g.restore();
   }
 }
-const INK = T.map((f, i) => ([BLUE, PLUM, KIWI, APPLE, DRAGON, COCO, WM, PUMP].includes(i) ? '#14080e' : '#3a1d2b'));
+const INK = T.map((f, i) =>
+  [BLUE, PLUM, KIWI, APPLE, DRAGON, COCO, WM, PUMP].includes(i)
+    ? "#14080e"
+    : "#3a1d2b",
+);
 // A leaf from its base at (x,y), pointing along angle rot; bend curls the tip toward the leaf's own right side.
 // Pointed at the tip, shaded light to dark across, with a midrib and side veins. tone: [light, dark] greens.
-const LEAF = ['#72d562', '#2a8f3c'],
-  LEAF2 = ['#3f9e48', '#1c6a2d'];
+const LEAF = ["#72d562", "#2a8f3c"],
+  LEAF2 = ["#3f9e48", "#1c6a2d"];
 function leaf(g, x, y, len, wid, rot, bend, tone) {
   tone = tone || LEAF;
   const b = (bend || 0) * len;
@@ -3033,11 +3415,25 @@ function leaf(g, x, y, len, wid, rot, bend, tone) {
   g.fillStyle = gr;
   g.beginPath();
   g.moveTo(0, 0);
-  g.bezierCurveTo(len * 0.28, -wid * 1.3, len * 0.72, b * 0.5 - wid * 1.05, len, b);
-  g.bezierCurveTo(len * 0.72, b * 0.5 + wid * 1.05, len * 0.28, wid * 1.3, 0, 0);
+  g.bezierCurveTo(
+    len * 0.28,
+    -wid * 1.3,
+    len * 0.72,
+    b * 0.5 - wid * 1.05,
+    len,
+    b,
+  );
+  g.bezierCurveTo(
+    len * 0.72,
+    b * 0.5 + wid * 1.05,
+    len * 0.28,
+    wid * 1.3,
+    0,
+    0,
+  );
   g.fill();
-  g.strokeStyle = 'rgba(15,75,30,.5)';
-  g.lineCap = 'round';
+  g.strokeStyle = "rgba(15,75,30,.5)";
+  g.lineCap = "round";
   g.lineWidth = Math.max(0.6, wid * 0.15);
   g.beginPath();
   g.moveTo(len * 0.04, 0);
@@ -3058,9 +3454,9 @@ function leaf(g, x, y, len, wid, rot, bend, tone) {
 }
 // a short woody stem from (x,y) curving up to (x2,y2)
 function stem(g, x, y, x2, y2, w) {
-  g.strokeStyle = '#6b4a2a';
+  g.strokeStyle = "#6b4a2a";
   g.lineWidth = w;
-  g.lineCap = 'round';
+  g.lineCap = "round";
   g.beginPath();
   g.moveTo(x, y);
   g.quadraticCurveTo(x, y2, x2, y2);
@@ -3069,31 +3465,49 @@ function stem(g, x, y, x2, y2, w) {
 function fruit(g, t, r, mood, blink, lx, ly) {
   g.lineWidth = Math.max(1.5, r * 0.07);
   if (t < 0) {
-    const cg = g.createConicGradient ? g.createConicGradient(time * 2, 0, 0) : null;
+    const cg = g.createConicGradient
+      ? g.createConicGradient(clock.time * 2, 0, 0)
+      : null;
     if (cg) {
-      ['#ff4d6d', '#ffa23a', '#ffe14a', '#4fd067', '#4cc9f0', '#a77bff', '#ff4d6d'].forEach((c, i) =>
-        cg.addColorStop(i / 6, c),
-      );
+      [
+        "#ff4d6d",
+        "#ffa23a",
+        "#ffe14a",
+        "#4fd067",
+        "#4cc9f0",
+        "#a77bff",
+        "#ff4d6d",
+      ].forEach((c, i) => cg.addColorStop(i / 6, c));
     }
-    g.fillStyle = cg || '#ffcd45';
+    g.fillStyle = cg || "#ffcd45";
     g.beginPath();
     g.arc(0, 0, r, 0, 7);
     g.fill();
-    g.fillStyle = 'rgba(255,255,255,.35)';
+    g.fillStyle = "rgba(255,255,255,.35)";
     g.beginPath();
     g.arc(0, 0, r * 0.62, 0, 7);
     g.fill();
-    face(g, r, 'happy', blink, lx, ly, '#2b1420');
+    face(g, r, "happy", blink, lx, ly, "#2b1420");
     return;
   }
   // a sprite style: the fruit's picture, its middle on the body's middle, and the face on top
-  if (sheet) {
-    const F = style.fruit[t],
+  if (art.sheet) {
+    const F = art.style.fruit[t],
       k = r / F.px,
       [x0, y0, w0, h0] = F.src,
       sm = g.imageSmoothingEnabled;
-    if (style.pixel) g.imageSmoothingEnabled = false;
-    g.drawImage(sheet, x0, y0, w0, h0, -F.at[0] * k, -F.at[1] * k, w0 * k, h0 * k);
+    if (art.style.pixel) g.imageSmoothingEnabled = false;
+    g.drawImage(
+      art.sheet,
+      x0,
+      y0,
+      w0,
+      h0,
+      -F.at[0] * k,
+      -F.at[1] * k,
+      w0 * k,
+      h0 * k,
+    );
     g.imageSmoothingEnabled = sm;
     g.save();
     g.translate(F.face[0] * r, F.face[1] * r);
@@ -3126,13 +3540,20 @@ function fruit(g, t, r, mood, blink, lx, ly) {
         r * 0.1,
         a,
         a < -1.6 ? -0.12 : a > -1.54 ? 0.12 : 0,
-        bk ? LEAF2 : ['#62c95a', '#258a3a'],
+        bk ? LEAF2 : ["#62c95a", "#258a3a"],
       );
   }
   // the body: a two-lobed fruit at true size, the rest stretched into its oval
   g.save();
   if (!L) g.scale(sx, sy);
-  const gr = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * (L ? sx : 1));
+  const gr = g.createRadialGradient(
+    -r * 0.35,
+    -r * 0.4,
+    r * 0.1,
+    0,
+    0,
+    r * (L ? sx : 1),
+  );
   gr.addColorStop(0, LIGHT[t]);
   gr.addColorStop(0.6, c);
   gr.addColorStop(1, d);
@@ -3143,23 +3564,27 @@ function fruit(g, t, r, mood, blink, lx, ly) {
   bodyPath(g, t, r);
   g.clip();
   if (t === WM) {
-    g.strokeStyle = '#17652a';
+    g.strokeStyle = "#17652a";
     g.lineWidth = r * 0.14;
-    g.lineCap = 'round';
+    g.lineCap = "round";
     for (let k = -3; k <= 3; k++) {
       if (!k) continue;
       g.beginPath();
       g.moveTo(-r * 1.05, 0);
       for (let x = -r; x <= r; x += r / 9) {
         const w = Math.sqrt(Math.max(0, 1 - (x / r) ** 2));
-        g.lineTo(x, k * r * 0.27 * w + ((((x / r) * 9) | 0) % 2 ? r * 0.035 : -r * 0.035) * w);
+        g.lineTo(
+          x,
+          k * r * 0.27 * w +
+            ((((x / r) * 9) | 0) % 2 ? r * 0.035 : -r * 0.035) * w,
+        );
       }
       g.lineTo(r * 1.05, 0);
       g.stroke();
     }
   }
   if (t === PINE) {
-    g.strokeStyle = 'rgba(150,85,0,.35)';
+    g.strokeStyle = "rgba(150,85,0,.35)";
     g.lineWidth = r * 0.045;
     for (let k = -4; k <= 4; k++) {
       g.beginPath();
@@ -3171,17 +3596,25 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     }
   }
   if (t === STRAW) {
-    g.fillStyle = '#fff3a0';
+    g.fillStyle = "#fff3a0";
     for (let k = 0; k < 14; k++) {
       const q = k * 2.4,
         m = 0.3 + (k % 3) * 0.2;
       g.beginPath();
-      g.ellipse(Math.cos(q) * r * m, Math.sin(q) * r * m * 0.9 + r * 0.12, r * 0.035, r * 0.06, q, 0, 7);
+      g.ellipse(
+        Math.cos(q) * r * m,
+        Math.sin(q) * r * m * 0.9 + r * 0.12,
+        r * 0.035,
+        r * 0.06,
+        q,
+        0,
+        7,
+      );
       g.fill();
     }
   }
   if (t === COCO) {
-    g.fillStyle = 'rgba(255,220,180,.2)';
+    g.fillStyle = "rgba(255,220,180,.2)";
     for (let k = 0; k < 30; k++) {
       const q = k * 1.7,
         m = ((k % 5) / 5) * 0.9;
@@ -3193,7 +3626,7 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     }
   }
   if (t === LIME) {
-    g.fillStyle = 'rgba(40,90,0,.18)';
+    g.fillStyle = "rgba(40,90,0,.18)";
     for (let k = 0; k < 18; k++) {
       const q = k * 2.2,
         m = 0.3 + (k % 4) * 0.18;
@@ -3203,7 +3636,7 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     }
   }
   if (t === ORANGE) {
-    g.fillStyle = 'rgba(170,70,0,.2)';
+    g.fillStyle = "rgba(170,70,0,.2)";
     for (let k = 0; k < 20; k++) {
       const q = k * 2.2,
         m = 0.3 + (k % 4) * 0.18;
@@ -3214,35 +3647,41 @@ function fruit(g, t, r, mood, blink, lx, ly) {
   }
   // plum: the crease where its two lobes meet, and a pale waxy bloom
   if (t === PLUM) {
-    g.strokeStyle = 'rgba(60,20,120,.42)';
+    g.strokeStyle = "rgba(60,20,120,.42)";
     g.lineWidth = r * 0.05;
     g.beginPath();
     g.moveTo(0, nt);
     g.quadraticCurveTo(r * 0.12, 0, 0, -nt);
     g.stroke();
-    g.fillStyle = 'rgba(220,210,255,.22)';
+    g.fillStyle = "rgba(220,210,255,.22)";
     g.beginPath();
     g.ellipse(r * 0.4, r * 0.32, r * 0.42, r * 0.3, 0.4, 0, 7);
     g.fill();
   }
   // apple: a shadowy hollow round the stem and a few pale freckles
   if (t === APPLE) {
-    g.fillStyle = 'rgba(60,0,10,.32)';
+    g.fillStyle = "rgba(60,0,10,.32)";
     g.beginPath();
     g.ellipse(0, nt + r * 0.04, r * 0.2, r * 0.08, 0, 0, 7);
     g.fill();
-    g.fillStyle = 'rgba(255,215,190,.28)';
+    g.fillStyle = "rgba(255,215,190,.28)";
     for (let k = 0; k < 16; k++) {
       const q = k * 2.4,
         m = 0.35 + (k % 4) * 0.17;
       g.beginPath();
-      g.arc(Math.cos(q) * r * m * 1.15, Math.sin(q) * r * m * 0.8, r * 0.018, 0, 7);
+      g.arc(
+        Math.cos(q) * r * m * 1.15,
+        Math.sin(q) * r * m * 0.8,
+        r * 0.018,
+        0,
+        7,
+      );
       g.fill();
     }
   }
   // kiwi: fuzzy all over
   if (t === KIWI) {
-    g.lineCap = 'round';
+    g.lineCap = "round";
     g.lineWidth = Math.max(0.6, r * 0.022);
     for (let k = 0; k < 80; k++) {
       const q = k * 2.39996,
@@ -3250,7 +3689,7 @@ function fruit(g, t, r, mood, blink, lx, ly) {
         x = Math.cos(q) * r * m,
         y = Math.sin(q) * r * m,
         a2 = q * 3.1;
-      g.strokeStyle = k % 3 ? 'rgba(70,45,10,.3)' : 'rgba(255,235,180,.24)';
+      g.strokeStyle = k % 3 ? "rgba(70,45,10,.3)" : "rgba(255,235,180,.24)";
       g.beginPath();
       g.moveTo(x, y);
       g.lineTo(x + Math.cos(a2) * r * 0.07, y + Math.sin(a2) * r * 0.07);
@@ -3258,7 +3697,7 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     }
   }
   if (t === PUMP) {
-    g.strokeStyle = 'rgba(130,35,0,.38)';
+    g.strokeStyle = "rgba(130,35,0,.38)";
     g.lineWidth = r * 0.05;
     for (const k of [0.28, 0.62]) {
       g.beginPath();
@@ -3268,7 +3707,7 @@ function fruit(g, t, r, mood, blink, lx, ly) {
   }
   g.restore();
   if (t === DRAGON) dragonBracts(g, r);
-  g.fillStyle = 'rgba(255,255,255,.55)';
+  g.fillStyle = "rgba(255,255,255,.55)";
   g.beginPath();
   g.ellipse(-r * 0.42, -r * 0.45, r * 0.2, r * 0.11, -0.7, 0, 7);
   g.fill();
@@ -3284,10 +3723,19 @@ function fruit(g, t, r, mood, blink, lx, ly) {
       [0.36, 0.92, 0],
     ])
       for (const sd of [-1, 1])
-        leaf(g, 0, cy, r * 0.5 * l, r * 0.15, sd > 0 ? a : Math.PI - a, sd * 0.14, bk ? LEAF2 : LEAF);
-    g.strokeStyle = '#3d8a35';
+        leaf(
+          g,
+          0,
+          cy,
+          r * 0.5 * l,
+          r * 0.15,
+          sd > 0 ? a : Math.PI - a,
+          sd * 0.14,
+          bk ? LEAF2 : LEAF,
+        );
+    g.strokeStyle = "#3d8a35";
     g.lineWidth = r * 0.09;
-    g.lineCap = 'round';
+    g.lineCap = "round";
     g.beginPath();
     g.moveTo(0, cy);
     g.quadraticCurveTo(-r * 0.02, cy - r * 0.2, r * 0.08, cy - r * 0.3);
@@ -3303,7 +3751,7 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     g.fill();
   }
   if (t === LIME) {
-    g.fillStyle = 'rgba(75,110,20,.6)';
+    g.fillStyle = "rgba(75,110,20,.6)";
     g.beginPath();
     g.ellipse(-hx * 0.9, 0, r * 0.045, r * 0.06, 0, 0, 7);
     g.fill();
@@ -3317,14 +3765,14 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     leaf(g, r * 0.05, nt - r * 0.12, r * 0.52, r * 0.17, -0.38, 0.1);
   }
   if (t === KIWI) {
-    g.fillStyle = '#4a3a12';
+    g.fillStyle = "#4a3a12";
     g.beginPath();
     g.ellipse(-hx * 0.985, 0, r * 0.045, r * 0.07, 0, 0, 7);
     g.fill();
   }
   if (t === PUMP) {
     leaf(g, -r * 0.06, -hy * 0.86, r * 0.46, r * 0.18, -2.55, -0.14);
-    g.fillStyle = '#6b8a2a';
+    g.fillStyle = "#6b8a2a";
     g.beginPath();
     g.moveTo(-r * 0.09, -hy * 0.8);
     g.lineTo(-r * 0.07, -hy * 1.08);
@@ -3332,11 +3780,18 @@ function fruit(g, t, r, mood, blink, lx, ly) {
     g.lineTo(r * 0.09, -hy * 0.8);
     g.closePath();
     g.fill();
-    g.strokeStyle = '#4f8a2a';
+    g.strokeStyle = "#4f8a2a";
     g.lineWidth = r * 0.035;
     g.beginPath();
     g.moveTo(r * 0.05, -hy * 0.95);
-    g.bezierCurveTo(r * 0.35, -hy * 1.15, r * 0.45, -hy * 0.85, r * 0.3, -hy * 0.88);
+    g.bezierCurveTo(
+      r * 0.35,
+      -hy * 1.15,
+      r * 0.45,
+      -hy * 0.85,
+      r * 0.3,
+      -hy * 0.88,
+    );
     g.stroke();
   }
   g.save();
@@ -3349,13 +3804,13 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
   const ex = r * 0.3,
     ey = -r * 0.06,
     er = Math.max(2.2, r * 0.13);
-  g.lineCap = 'round';
+  g.lineCap = "round";
   g.strokeStyle = ink;
   g.fillStyle = ink;
   g.lineWidth = Math.max(1.6, r * 0.07);
-  if (mood === 'ouch') {
+  if (mood === "ouch") {
     g.lineWidth = Math.max(1.8, r * 0.085);
-    g.lineJoin = 'round';
+    g.lineJoin = "round";
     for (const s of [-1, 1]) {
       const cx = s * ex * 0.92;
       g.beginPath();
@@ -3364,7 +3819,7 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
       g.lineTo(cx - s * er * 1.1, ey + er * 0.95);
       g.stroke();
     }
-    g.fillStyle = 'rgba(255,60,100,.55)';
+    g.fillStyle = "rgba(255,60,100,.55)";
     for (const s of [-1, 1]) {
       g.beginPath();
       g.ellipse(s * r * 0.52, r * 0.17, r * 0.16, r * 0.1, 0, 0, 7);
@@ -3374,16 +3829,17 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
     const w = r * 0.26,
       y0 = r * 0.3;
     g.moveTo(-w, y0);
-    for (let k = 1; k <= 6; k++) g.lineTo(-w + (k * w) / 3, y0 + (k % 2 ? -1 : 1) * r * 0.05);
+    for (let k = 1; k <= 6; k++)
+      g.lineTo(-w + (k * w) / 3, y0 + (k % 2 ? -1 : 1) * r * 0.05);
     g.stroke();
     return;
   }
-  if (mood === 'dizzy') {
+  if (mood === "dizzy") {
     for (const s of [-1, 1]) {
       g.beginPath();
       for (let a = 0; a < 12.6; a += 0.35) {
         const rr = (er * 1.15 * a) / 12.6,
-          q = a * s + time * 12;
+          q = a * s + clock.time * 12;
         g.lineTo(s * ex + Math.cos(q) * rr, ey + Math.sin(q) * rr);
       }
       g.stroke();
@@ -3393,13 +3849,13 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
     g.fill();
     return;
   }
-  if (mood === 'sleep') {
+  if (mood === "sleep") {
     for (const s of [-1, 1]) {
       g.beginPath();
       g.arc(s * ex, ey - er * 0.3, er, Math.PI * 0.15, Math.PI * 0.85);
       g.stroke();
     }
-    g.fillStyle = 'rgba(255,80,120,.42)';
+    g.fillStyle = "rgba(255,80,120,.42)";
     for (const s of [-1, 1]) {
       g.beginPath();
       g.ellipse(s * r * 0.52, r * 0.17, r * 0.13, r * 0.08, 0, 0, 7);
@@ -3411,7 +3867,7 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
     g.fill();
     return;
   }
-  if (mood === 'happy') {
+  if (mood === "happy") {
     for (const s of [-1, 1]) {
       g.beginPath();
       g.arc(s * ex, ey + er * 0.5, er, Math.PI * 1.15, Math.PI * 1.85);
@@ -3425,18 +3881,32 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
       g.stroke();
     }
   } else {
-    const big = mood === 'worry' ? 1.25 : 1;
+    const big = mood === "worry" ? 1.25 : 1;
     for (const s of [-1, 1]) {
       g.fillStyle = ink;
       g.beginPath();
-      g.ellipse(s * ex + lx * er * 0.35, ey + ly * er * 0.3, er * big * 0.85, er * big, 0, 0, 7);
+      g.ellipse(
+        s * ex + lx * er * 0.35,
+        ey + ly * er * 0.3,
+        er * big * 0.85,
+        er * big,
+        0,
+        0,
+        7,
+      );
       g.fill();
-      g.fillStyle = '#fff';
+      g.fillStyle = "#fff";
       g.beginPath();
-      g.arc(s * ex + lx * er * 0.35 + er * 0.3, ey + ly * er * 0.3 - er * 0.4, er * 0.32 * big, 0, 7);
+      g.arc(
+        s * ex + lx * er * 0.35 + er * 0.3,
+        ey + ly * er * 0.3 - er * 0.4,
+        er * 0.32 * big,
+        0,
+        7,
+      );
       g.fill();
     }
-    if (mood === 'sad') {
+    if (mood === "sad") {
       for (const s of [-1, 1]) {
         g.beginPath();
         g.moveTo(s * ex - er * s * 1.1, ey - er * 2);
@@ -3445,7 +3915,7 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
       }
     }
   }
-  g.fillStyle = 'rgba(255,80,120,.42)';
+  g.fillStyle = "rgba(255,80,120,.42)";
   for (const s of [-1, 1]) {
     g.beginPath();
     g.ellipse(s * r * 0.52, r * 0.17, r * 0.13, r * 0.08, 0, 0, 7);
@@ -3453,18 +3923,18 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
   }
   g.fillStyle = ink;
   g.beginPath();
-  if (mood === 'worry') {
+  if (mood === "worry") {
     g.ellipse(0, r * 0.3, r * 0.09, r * 0.12, 0, 0, 7);
     g.fill();
-  } else if (mood === 'sad') {
+  } else if (mood === "sad") {
     g.arc(0, r * 0.42, r * 0.2, Math.PI * 1.2, Math.PI * 1.8);
     g.stroke();
-  } else if (mood === 'happy' || t % 3 === 0) {
+  } else if (mood === "happy" || t % 3 === 0) {
     g.moveTo(-r * 0.24, r * 0.14);
     g.quadraticCurveTo(0, r * 0.62, r * 0.24, r * 0.14);
     g.closePath();
     g.fill();
-    g.fillStyle = '#ff6f8e';
+    g.fillStyle = "#ff6f8e";
     g.beginPath();
     g.ellipse(0, r * 0.34, r * 0.1, r * 0.06, 0, 0, 7);
     g.fill();
@@ -3475,18 +3945,18 @@ function face(g, r, mood, blink, lx, ly, ink, t) {
 }
 
 function moodOf(b) {
-  if (b.dizzy) return 'dizzy';
-  if (over) return 'sad';
-  if (paused) return 'sleep';
-  if (time < b.hit) return 'ouch';
-  if (time < b.moodT) return b.mood;
-  if (topOf(b) < 10 && time - b.born > 1) return 'worry';
-  return 'normal';
+  if (b.dizzy) return "dizzy";
+  if (game.over) return "sad";
+  if (game.paused) return "sleep";
+  if (clock.time < b.hit) return "ouch";
+  if (clock.time < b.moodT) return b.mood;
+  if (topOf(b) < 10 && clock.time - b.born > 1) return "worry";
+  return "normal";
 }
 
 // the jar, in the look picked in the Store; still: a picture of it (the Store's), with no fill line warning
 function jar(g, sk = jarSkin(), still) {
-  g.fillStyle = 'rgba(0,30,50,.18)';
+  g.fillStyle = "rgba(0,30,50,.18)";
   g.beginPath();
   g.ellipse(JW / 2, JH + 16, JW * 0.62, 18, 0, 0, 7);
   g.fill();
@@ -3494,7 +3964,7 @@ function jar(g, sk = jarSkin(), still) {
   g.beginPath();
   g.roundRect(0, -12, JW, JH + 12, [4, 4, 26, 26]);
   g.fill();
-  g.fillStyle = 'rgba(255,255,255,.22)';
+  g.fillStyle = "rgba(255,255,255,.22)";
   g.beginPath();
   g.roundRect(14, 10, 14, JH - 50, 7);
   g.fill();
@@ -3510,16 +3980,16 @@ function jar(g, sk = jarSkin(), still) {
     g.quadraticCurveTo(JW + 6, JH + 6, JW + 6, JH - 22);
     g.lineTo(JW + 6, -16);
   };
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+  g.lineCap = "round";
+  g.lineJoin = "round";
   g.save();
   g.translate(0, 6);
-  g.strokeStyle = 'rgba(0,40,60,.2)';
+  g.strokeStyle = "rgba(0,40,60,.2)";
   g.lineWidth = 12;
   p();
   g.stroke();
   g.restore();
-  g.strokeStyle = sk.edge || 'rgba(29,43,79,.28)';
+  g.strokeStyle = sk.edge || "rgba(29,43,79,.28)";
   g.lineWidth = 17;
   p();
   g.stroke();
@@ -3531,7 +4001,7 @@ function jar(g, sk = jarSkin(), still) {
   if (sk.stripes) {
     const n = sk.stripes.length,
       L = sk.dash || 22;
-    g.lineCap = 'butt';
+    g.lineCap = "butt";
     g.lineWidth = 12;
     sk.stripes.forEach((c, i) => {
       g.strokeStyle = c;
@@ -3542,7 +4012,7 @@ function jar(g, sk = jarSkin(), still) {
     });
     g.setLineDash([]);
     g.lineDashOffset = 0;
-    g.lineCap = 'round';
+    g.lineCap = "round";
   }
   g.strokeStyle = sk.lid;
   g.lineWidth = 12;
@@ -3552,8 +4022,10 @@ function jar(g, sk = jarSkin(), still) {
   g.moveTo(JW + 6, -16);
   g.lineTo(JW + 6, -6);
   g.stroke();
-  const dang = !still && (dangerT > 0 || lastDrop);
-  g.strokeStyle = dang ? `rgba(255,60,90,${0.6 + 0.4 * Math.sin(time * 18)})` : 'rgba(255,255,255,.55)';
+  const dang = !still && (danger.dangerT > 0 || danger.lastDrop);
+  g.strokeStyle = dang
+    ? `rgba(255,60,90,${0.6 + 0.4 * Math.sin(clock.time * 18)})`
+    : "rgba(255,255,255,.55)";
   g.lineWidth = dang ? 4 : 3;
   g.setLineDash([10, 9]);
   g.beginPath();
@@ -3564,15 +4036,23 @@ function jar(g, sk = jarSkin(), still) {
 }
 
 function drawBall(b) {
-  if (blend && b.pr) {
-    const c = b.t < 0 ? '#fff' : T[b.t][2];
+  if (specials.blend && b.pr) {
+    const c = b.t < 0 ? "#fff" : T[b.t][2];
     ctx.strokeStyle = c;
-    ctx.lineCap = 'round';
+    ctx.lineCap = "round";
     for (let q = 0; q < 3; q++) {
       ctx.globalAlpha = 0.3 - q * 0.08;
       ctx.lineWidth = b.r * (1.5 - q * 0.35);
       ctx.beginPath();
-      ctx.ellipse(CX, b.py, b.pr, b.pr * 0.18, 0, b.pa - 0.35 - q * 0.35, b.pa - 0.05 - q * 0.35);
+      ctx.ellipse(
+        CX,
+        b.py,
+        b.pr,
+        b.pr * 0.18,
+        0,
+        b.pa - 0.35 - q * 0.35,
+        b.pa - 0.05 - q * 0.35,
+      );
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -3586,18 +4066,19 @@ function drawBall(b) {
     ctx.rotate(-b.sqA);
   }
   ctx.rotate(b.a);
-  const dx = aimX - b.x,
+  const dx = hand.aimX - b.x,
     dy = -80 - b.y,
     dl = Math.hypot(dx, dy) || 1,
     ca = Math.cos(-b.a),
     sa = Math.sin(-b.a),
     lx = dx / dl,
     ly = dy / dl;
-  const bl = (time + b.blink) % 4 < 0.12;
+  const bl = (clock.time + b.blink) % 4 < 0.12;
   fruit(ctx, b.t, b.r, moodOf(b), bl, lx * ca - ly * sa, lx * sa + ly * ca);
-  if (mode) {
+  if (game.mode) {
     const B = SH(b.t).box;
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(time * 10)) + ')';
+    ctx.strokeStyle =
+      "rgba(255,255,255," + (0.5 + 0.4 * Math.sin(clock.time * 10)) + ")";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(
@@ -3612,10 +4093,10 @@ function drawBall(b) {
     ctx.stroke();
   }
   ctx.restore();
-  if (showShapes) {
+  if (game.showShapes) {
     ctx.save();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#ff0';
+    ctx.strokeStyle = "#ff0";
     for (const p of place(b)) {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, p.hx, p.hy, b.a, 0, 7);
@@ -3626,50 +4107,61 @@ function drawBall(b) {
 }
 // a bump squashes a fruit a little: one quick squish and a small rebound, then it's still (not a jelly wobble)
 function squash(b) {
-  const age = time - b.sqT;
-  return age < 0.45 && b.sqK > 0 ? b.sqK * Math.cos(age * 24) * Math.exp(-age * 13) : 0;
+  const age = clock.time - b.sqT;
+  return age < 0.45 && b.sqK > 0
+    ? b.sqK * Math.cos(age * 24) * Math.exp(-age * 13)
+    : 0;
 }
 function draw() {
-  const sx = shakeAmp ? rnd(-shakeAmp, shakeAmp) : 0,
-    sy = shakeAmp ? rnd(-shakeAmp, shakeAmp) : 0;
+  const sx = fx.shakeAmp ? rnd(-fx.shakeAmp, fx.shakeAmp) : 0,
+    sy = fx.shakeAmp ? rnd(-fx.shakeAmp, fx.shakeAmp) : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * (OX + sx), dpr * (OY + sy));
+  ctx.setTransform(
+    view.dpr * view.S,
+    0,
+    0,
+    view.dpr * view.S,
+    view.dpr * (view.OX + sx),
+    view.dpr * (view.OY + sy),
+  );
   jar(ctx);
-  if (blend) {
-    const bk = balls.filter(b => b.depth < 0).sort((a, b) => a.depth - b.depth);
+  if (specials.blend) {
+    const bk = contents.balls
+      .filter((b) => b.depth < 0)
+      .sort((a, b) => a.depth - b.depth);
     for (const b of bk) drawBall(b);
   }
   drawSmoothie(ctx);
   // aim guide + held fruit
-  if (playing && !over && !blend && !party) {
-    const r = rad(held),
-      hx = r * HW(held),
-      hy = r * HB(held),
-      x = clamp(aimX, hx, JW - hx),
+  if (game.playing && !game.over && !specials.blend && !specials.party) {
+    const r = rad(hand.held),
+      hx = r * HW(hand.held),
+      hy = r * HB(hand.held),
+      x = clamp(hand.aimX, hx, JW - hx),
       y = -hy - 18,
-      cx = pressing && cancelAim;
+      cx = input.pressing && input.cancelAim;
     if (!cx) {
-      ctx.strokeStyle = 'rgba(255,255,255,.45)';
+      ctx.strokeStyle = "rgba(255,255,255,.45)";
       ctx.lineWidth = 3;
       ctx.setLineDash([2, 10]);
-      ctx.lineCap = 'round';
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x, y + hy);
       ctx.lineTo(x, JH);
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (!mode) {
-      const k = cool > 0 ? Math.max(0, 1 - cool / 0.5) : 1,
+    if (!game.mode) {
+      const k = hand.cool > 0 ? Math.max(0, 1 - hand.cool / 0.5) : 1,
         e = k < 1 ? k * k * (3 - 2 * k) : 1;
       if (e > 0) {
         ctx.save();
         if (cx) ctx.globalAlpha = 0.35;
         ctx.translate(x, y);
         ctx.scale(e, e);
-        ctx.rotate(Math.sin(time * 3) * 0.12);
-        fruit(ctx, held, r, 'normal', false, 0, 1);
+        ctx.rotate(Math.sin(clock.time * 3) * 0.12);
+        fruit(ctx, hand.held, r, "normal", false, 0, 1);
         ctx.restore();
       }
     }
@@ -3679,15 +4171,21 @@ function draw() {
   ctx.beginPath();
   ctx.roundRect(0, -JH * 3, JW, JH * 4, [0, 0, 26, 26]);
   ctx.clip();
-  for (const b of blend ? balls.filter(b => b.depth >= 0).sort((a, b) => a.depth - b.depth) : balls) drawBall(b);
+  for (const b of specials.blend
+    ? contents.balls
+        .filter((b) => b.depth >= 0)
+        .sort((a, b) => a.depth - b.depth)
+    : contents.balls)
+    drawBall(b);
   ctx.restore();
-  if (blend && blend.keep) drawKeep(blend.keep);
-  if (time < magnetT) {
-    ctx.strokeStyle = 'rgba(255,77,109,' + (0.55 + 0.3 * Math.sin(time * 12)) + ')';
+  if (specials.blend && specials.blend.keep) drawKeep(specials.blend.keep);
+  if (clock.time < specials.magnetT) {
+    ctx.strokeStyle =
+      "rgba(255,77,109," + (0.55 + 0.3 * Math.sin(clock.time * 12)) + ")";
     ctx.lineWidth = 4;
     ctx.setLineDash([3, 9]);
-    ctx.lineCap = 'round';
-    for (const a of balls)
+    ctx.lineCap = "round";
+    for (const a of contents.balls)
       if (a.mag && (a.mag.mag !== a || a.id < a.mag.id)) {
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -3696,7 +4194,7 @@ function draw() {
       }
     ctx.setLineDash([]);
   }
-  for (const p of parts) {
+  for (const p of fx.parts) {
     const k = p.life / p.max;
     ctx.globalAlpha = Math.max(0, k);
     if (p.ring) {
@@ -3713,56 +4211,57 @@ function draw() {
     }
   }
   ctx.globalAlpha = 1;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  for (const t of texts) {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  for (const t of fx.texts) {
     if (t.wait > 0) continue;
     const k = t.life / t.max,
       s = t.center ? (k > 0.85 ? 1 + (k - 0.85) * 4 : 1) : 1;
     ctx.globalAlpha = Math.min(1, k * 2.5);
     ctx.font = `700 ${t.size * s}px Fredoka,system-ui,sans-serif`;
     ctx.lineWidth = t.size * 0.22;
-    ctx.strokeStyle = 'rgba(29,43,79,.85)';
+    ctx.strokeStyle = "rgba(29,43,79,.85)";
     ctx.strokeText(t.txt, t.x, t.y);
     ctx.fillStyle = t.col;
     ctx.fillText(t.txt, t.x, t.y);
   }
   ctx.globalAlpha = 1;
   // the party's running total, up where the fruit you're holding usually waits
-  if (party && score > party.pts) {
-    const k = 1 + Math.max(0, 0.16 - (time - party.bump)) * 1.6,
-      tx = 'Party +' + (score - party.pts).toLocaleString();
+  if (specials.party && scores.score > specials.party.pts) {
+    const k = 1 + Math.max(0, 0.16 - (clock.time - specials.party.bump)) * 1.6,
+      tx = "Party +" + (scores.score - specials.party.pts).toLocaleString();
     ctx.save();
     ctx.translate(JW / 2, -HEAD * 0.42);
     ctx.scale(k, k);
-    ctx.font = '700 34px Fredoka,system-ui,sans-serif';
+    ctx.font = "700 34px Fredoka,system-ui,sans-serif";
     ctx.lineWidth = 7;
-    ctx.strokeStyle = 'rgba(29,43,79,.85)';
+    ctx.strokeStyle = "rgba(29,43,79,.85)";
     ctx.strokeText(tx, 0, 0);
-    ctx.fillStyle = '#ffd93b';
+    ctx.fillStyle = "#ffd93b";
     ctx.fillText(tx, 0, 0);
     ctx.restore();
   }
-  if (pressing && cancelAim && playing && !over) {
-    ctx.font = '700 20px Fredoka,system-ui,sans-serif';
+  if (input.pressing && input.cancelAim && game.playing && !game.over) {
+    ctx.font = "700 20px Fredoka,system-ui,sans-serif";
     ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(29,43,79,.85)';
-    ctx.strokeText('Let go to cancel', JW / 2, 26);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('Let go to cancel', JW / 2, 26);
+    ctx.strokeStyle = "rgba(29,43,79,.85)";
+    ctx.strokeText("Let go to cancel", JW / 2, 26);
+    ctx.fillStyle = "#fff";
+    ctx.fillText("Let go to cancel", JW / 2, 26);
   }
-  if (lastDrop && !over) {
-    const m = lastDrop === 1 ? 'Too full! One last drop' : 'Will it fit?',
-      k = lastDrop === 1 ? 1 + 0.05 * Math.sin(time * 8) : 1;
+  if (danger.lastDrop && !game.over) {
+    const m =
+        danger.lastDrop === 1 ? "Too full! One last drop" : "Will it fit?",
+      k = danger.lastDrop === 1 ? 1 + 0.05 * Math.sin(clock.time * 8) : 1;
     ctx.save();
     ctx.translate(JW / 2, -HEAD + 16);
     ctx.scale(k, k);
-    ctx.font = '700 22px Fredoka,system-ui,sans-serif';
+    ctx.font = "700 22px Fredoka,system-ui,sans-serif";
     ctx.lineWidth = 5;
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = "#fff";
     ctx.strokeText(m, 0, 0);
-    ctx.fillStyle = '#ff3d5a';
+    ctx.fillStyle = "#ff3d5a";
     ctx.fillText(m, 0, 0);
     ctx.restore();
   }
@@ -3774,25 +4273,25 @@ function frame(now) {
   fitCheck();
   let dt = Math.min(0.034, (now - last) / 1000);
   last = now;
-  if (paused) {
+  if (game.paused) {
     draw();
     requestAnimationFrame(frame);
     return;
   }
-  time += dt;
-  if (playing) {
-    if (blend) updateBlend(dt);
+  clock.time += dt;
+  if (game.playing) {
+    if (specials.blend) updateBlend(dt);
     else {
       const n = Math.ceil(dt / (1 / 240));
       for (let i = 0; i < n; i++) step(dt / n);
-      if (party) updateParty(dt);
-      if (shock) shockTick();
+      if (specials.party) updateParty(dt);
+      if (specials.shock) shockTick();
     }
   }
-  cool = Math.max(0, cool - dt);
-  shakeAmp *= 0.86;
-  if (shakeAmp < 0.3) shakeAmp = 0;
-  for (const p of parts) {
+  hand.cool = Math.max(0, hand.cool - dt);
+  fx.shakeAmp *= 0.86;
+  if (fx.shakeAmp < 0.3) fx.shakeAmp = 0;
+  for (const p of fx.parts) {
     p.life -= dt;
     if (!p.ring) {
       p.vy += 900 * dt;
@@ -3801,9 +4300,9 @@ function frame(now) {
       p.vx *= 0.98;
     }
   }
-  parts = parts.filter(p => p.life > 0);
+  fx.parts = fx.parts.filter((p) => p.life > 0);
   const woke = [];
-  for (const t of texts) {
+  for (const t of fx.texts) {
     if (t.wait > 0) {
       t.wait -= dt;
       if (t.wait <= 0) {
@@ -3816,34 +4315,44 @@ function frame(now) {
     t.y -= (t.center ? 20 : 50) * dt;
   }
   woke.forEach(onStage);
-  texts = texts.filter(t => t.life > 0);
-  if (legDirty) drawLegend();
+  fx.texts = fx.texts.filter((t) => t.life > 0);
+  if (ui.legDirty) drawLegend();
   // Too full? No countdown: the player gets one last drop. Once that drop (and any merges it sets off) settles,
   // the jar is judged: still over the line ends the game, back under it and play goes on.
-  if (playing && !over && !blend && !party) {
-    const risky = balls.some(b => !b.doom && topOf(b) < 0 && time - b.born > 1.2 && Math.abs(b.vy) < 120);
-    if (lastDrop === 2) {
-      const calm = time - judgeT > 1.3 && balls.every(b => Math.hypot(b.vx, b.vy) < 90);
-      if (calm || time - judgeT > 5) {
+  if (game.playing && !game.over && !specials.blend && !specials.party) {
+    const risky = contents.balls.some(
+      (b) =>
+        !b.doom &&
+        topOf(b) < 0 &&
+        clock.time - b.born > 1.2 &&
+        Math.abs(b.vy) < 120,
+    );
+    if (danger.lastDrop === 2) {
+      const calm =
+        clock.time - danger.judgeT > 1.3 &&
+        contents.balls.every((b) => Math.hypot(b.vx, b.vy) < 90);
+      if (calm || clock.time - danger.judgeT > 5) {
         if (risky) gameOver();
         else {
-          lastDrop = 0;
-          dangerT = 0;
-          say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
+          danger.lastDrop = 0;
+          danger.dangerT = 0;
+          say(JW / 2, JH * 0.4, "Phew! Keep going", 30, "#9be055", true);
         }
       }
-    } else if (lastDrop === 1) {
+    } else if (danger.lastDrop === 1) {
       if (!risky) {
-        dangerT -= dt;
-        if (dangerT <= 0) {
-          lastDrop = 0;
-          dangerT = 0;
+        danger.dangerT -= dt;
+        if (danger.dangerT <= 0) {
+          danger.lastDrop = 0;
+          danger.dangerT = 0;
         }
-      } else dangerT = 0.6;
+      } else danger.dangerT = 0.6;
     } else {
-      dangerT = risky ? dangerT + dt : Math.max(0, dangerT - dt * 2);
-      if (dangerT >= 0.6) {
-        lastDrop = 1;
+      danger.dangerT = risky
+        ? danger.dangerT + dt
+        : Math.max(0, danger.dangerT - dt * 2);
+      if (danger.dangerT >= 0.6) {
+        danger.lastDrop = 1;
         sWarn();
       }
     }
@@ -3856,62 +4365,74 @@ function frame(now) {
 // ---------- UI ----------
 const GIFT =
   '<svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg>';
-let meterBusy = false;
+ui.meterBusy = false;
 function meter() {
-  const left = Math.max(0, nextPower - score),
+  const left = Math.max(0, rewards.nextPower - scores.score),
     n = left.toLocaleString();
-  $('mText').textContent =
-    $('meter').clientWidth < 270 ? n + ' to go' : n + (left === 1 ? ' point' : ' points') + ' to the next power-up';
-  if (meterBusy) return;
-  const p = clamp((score - powerFrom) / Math.max(1, nextPower - powerFrom), 0, 1);
-  $('mFill').style[mDim()] = p * 100 + '%';
-  $('meter').classList.toggle('near', p > 0.8);
-  $('meter').setAttribute('aria-valuenow', Math.round(p * 100));
+  $("mText").textContent =
+    $("meter").clientWidth < 270
+      ? n + " to go"
+      : n + (left === 1 ? " point" : " points") + " to the next power-up";
+  if (ui.meterBusy) return;
+  const p = clamp(
+    (scores.score - rewards.powerFrom) /
+      Math.max(1, rewards.nextPower - rewards.powerFrom),
+    0,
+    1,
+  );
+  $("mFill").style[mDim()] = p * 100 + "%";
+  $("meter").classList.toggle("near", p > 0.8);
+  $("meter").setAttribute("aria-valuenow", Math.round(p * 100));
 }
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mDim = () => (document.documentElement.classList.contains('side') ? 'height' : 'width');
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mDim = () =>
+  document.documentElement.classList.contains("side") ? "height" : "width";
 function meterAward(ks) {
   const d = mDim();
-  meterBusy = true;
-  const f = $('mFill'),
-    m = $('meter'),
-    bd = $('mBadge');
-  m.classList.remove('near');
-  for (const k of ks) pending[k] = (pending[k] || 0) + 1;
+  ui.meterBusy = true;
+  const f = $("mFill"),
+    m = $("meter"),
+    bd = $("mBadge");
+  m.classList.remove("near");
+  for (const k of ks) ui.pending[k] = (ui.pending[k] || 0) + 1;
   hud();
-  f.style.transition = d + ' .2s ease-out';
-  f.style[d] = '100%';
-  m.classList.add('full');
-  tone(1046, 0.2, 'triangle', 0.1, 1.5);
+  f.style.transition = d + " .2s ease-out";
+  f.style[d] = "100%";
+  m.classList.add("full");
+  tone(1046, 0.2, "triangle", 0.1, 1.5);
   setTimeout(() => {
-    bd.classList.remove('got');
+    bd.classList.remove("got");
     void bd.offsetWidth;
-    bd.classList.add('got');
+    bd.classList.add("got");
     ks.forEach((k, i) => setTimeout(() => fly(k), i * 120));
-    f.style.transition = d + ' .4s ease-in';
-    f.style[d] = '0';
-    m.classList.remove('full');
+    f.style.transition = d + " .4s ease-in";
+    f.style[d] = "0";
+    m.classList.remove("full");
   }, 220);
   setTimeout(() => {
-    f.style.transition = '';
-    meterBusy = false;
+    f.style.transition = "";
+    ui.meterBusy = false;
     meter();
   }, 700);
-  setTimeout(() => bd.classList.remove('got'), 850);
+  setTimeout(() => bd.classList.remove("got"), 850);
 }
 // the earned icon arcs from the gift box into its button: about half a second, never blocks play
 function fly(k) {
-  const btn = $(k === 'undo' ? 'pUndo' : 'p_' + k),
-    svg = btn.querySelector('svg');
-  flights++;
+  const btn = $(k === "undo" ? "pUndo" : "p_" + k),
+    svg = btn.querySelector("svg");
+  ui.flights++;
   const land = () => {
-    pending[k] = Math.max(0, (pending[k] || 0) - 1);
-    if (!--flights && time - specialAt < 6) $('tray').scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    ui.pending[k] = Math.max(0, (ui.pending[k] || 0) - 1);
+    if (!--ui.flights && clock.time - ui.specialAt < 6)
+      $("tray").scrollTo({
+        left: 0,
+        behavior: reduceMotion ? "auto" : "smooth",
+      });
     hud();
-    btn.classList.remove('got');
+    btn.classList.remove("got");
     void btn.offsetWidth;
-    btn.classList.add('got');
-    tone(1318, 0.12, 'sine', 0.1, 1.3);
+    btn.classList.add("got");
+    tone(1318, 0.12, "sine", 0.1, 1.3);
   };
   if (reduceMotion) {
     land();
@@ -3919,107 +4440,136 @@ function fly(k) {
   }
   let shift = 0;
   {
-    const tr = $('tray'),
+    const tr = $("tray"),
       tl = tr.getBoundingClientRect(),
       bl = btn.getBoundingClientRect();
     if (bl.left < tl.left + 10 || bl.right > tl.right - 26) {
       const to = clamp(btn.offsetLeft - 10, 0, tr.scrollWidth - tr.clientWidth);
       shift = to - tr.scrollLeft;
-      tr.scrollTo({ left: to, behavior: 'smooth' });
+      tr.scrollTo({ left: to, behavior: "smooth" });
     }
   }
-  const a = $('mBadge').getBoundingClientRect(),
+  const a = $("mBadge").getBoundingClientRect(),
     b = svg.getBoundingClientRect(),
     x0 = a.left + a.width / 2,
     y0 = a.top + a.height / 2,
     dx = b.left + b.width / 2 - shift - x0,
     dy = b.top + b.height / 2 - y0;
   const kf = [
-    { transform: 'translate(-50%,-50%) scale(.5)', opacity: 0.7 },
+    { transform: "translate(-50%,-50%) scale(.5)", opacity: 0.7 },
     {
       transform: `translate(calc(-50% + ${dx * 0.3}px),calc(-50% + ${dy * 0.3 - 70}px)) scale(1.35)`,
       opacity: 1,
       offset: 0.35,
     },
-    { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.75)`, opacity: 1 },
+    {
+      transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.75)`,
+      opacity: 1,
+    },
   ];
-  const mk = c => {
-    const el = document.createElement('div');
+  const mk = (c) => {
+    const el = document.createElement("div");
     el.className = c;
     el.innerHTML = svg.outerHTML;
-    el.style.left = x0 + 'px';
-    el.style.top = y0 + 'px';
+    el.style.left = x0 + "px";
+    el.style.top = y0 + "px";
     document.body.appendChild(el);
     return el;
   };
   [10, 8, 6, 5, 4].forEach((sz, i) => {
-    const sp = document.createElement('div');
-    sp.className = 'spark';
+    const sp = document.createElement("div");
+    sp.className = "spark";
     sp.style.cssText = `left:${x0}px;top:${y0}px;width:${sz}px;height:${sz}px`;
     document.body.appendChild(sp);
     sp.animate(
-      kf.map(f => ({ ...f, opacity: 0.9 - i * 0.12 })),
-      { duration: 480, delay: 35 + i * 35, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' },
+      kf.map((f) => ({ ...f, opacity: 0.9 - i * 0.12 })),
+      {
+        duration: 480,
+        delay: 35 + i * 35,
+        easing: "cubic-bezier(.45,0,.55,1)",
+        fill: "both",
+      },
     ).onfinish = () => sp.remove();
   });
-  const el = mk('fly');
-  el.animate(kf, { duration: 480, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }).onfinish = () => {
+  const el = mk("fly");
+  el.animate(kf, {
+    duration: 480,
+    easing: "cubic-bezier(.45,0,.55,1)",
+    fill: "both",
+  }).onfinish = () => {
     el.remove();
     land();
   };
 }
 function hud() {
   meter();
-  if (!demo && beats(stars, score, bestStars, best)) saveBest();
-  const st = score.toLocaleString(),
+  if (
+    !game.demo &&
+    beats(scores.stars, scores.score, scores.bestStars, scores.best)
+  )
+    saveBest();
+  const st = scores.score.toLocaleString(),
     L = st.length;
-  $('score').textContent = st;
-  $('best').textContent = best.toLocaleString();
-  starRow($('curS'), stars);
-  starRow($('bestS'), bestStars);
+  $("score").textContent = st;
+  $("best").textContent = scores.best.toLocaleString();
+  starRow($("curS"), scores.stars);
+  starRow($("bestS"), scores.bestStars);
   // past the best you came in with, and still the record (another copy may have saved a better one): the crown says so, rather than a second copy of the same number
-  const nb = !demo && score > 0 && beats(stars, score, bestStars0, best0) && score === best && stars === bestStars;
-  $('tBest').classList.toggle('nb', nb);
-  $('bestL').textContent = nb ? 'New best!' : 'Best';
+  const nb =
+    !game.demo &&
+    scores.score > 0 &&
+    beats(scores.stars, scores.score, scores.bestStars0, scores.best0) &&
+    scores.score === scores.best &&
+    scores.stars === scores.bestStars;
+  $("tBest").classList.toggle("nb", nb);
+  $("bestL").textContent = nb ? "New best!" : "Best";
   // each side steps down only as far as it must to fit: Best inside its 35% first, then the score in the rest
-  const sb = $('tScore'),
+  const sb = $("tScore"),
     cur = sb.firstElementChild,
-    bs = $('tBest'),
-    spill = e => [e, ...e.children].some(c => c.scrollWidth > c.clientWidth + 0.5);
-  sb.classList.remove('tl', 'tr', 'sm', 'xs', 'bsm', 'bxs', 'bwrap', 'bgrow');
-  for (const c of ['tr', 'bsm', 'bxs', 'bwrap', 'bgrow']) if (spill(bs)) sb.classList.add(c);
-  for (const c of ['tl', 'sm', 'xs']) if (spill(cur)) sb.classList.add(c);
+    bs = $("tBest"),
+    spill = (e) =>
+      [e, ...e.children].some((c) => c.scrollWidth > c.clientWidth + 0.5);
+  sb.classList.remove("tl", "tr", "sm", "xs", "bsm", "bxs", "bwrap", "bgrow");
+  for (const c of ["tr", "bsm", "bxs", "bwrap", "bgrow"])
+    if (spill(bs)) sb.classList.add(c);
+  for (const c of ["tl", "sm", "xs"]) if (spill(cur)) sb.classList.add(c);
   const show = (b, n, on) => {
     const was = b.hidden;
     b.hidden = !(n > 0 || on);
-    b.querySelector('b').textContent = Math.max(0, n - (pending[b.dataset.k] || 0));
-    b.classList.toggle('incoming', n > 0 && n <= (pending[b.dataset.k] || 0) && !on);
+    b.querySelector("b").textContent = Math.max(
+      0,
+      n - (ui.pending[b.dataset.k] || 0),
+    );
+    b.classList.toggle(
+      "incoming",
+      n > 0 && n <= (ui.pending[b.dataset.k] || 0) && !on,
+    );
     return was !== b.hidden;
   };
   // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
-  const tr = $('tray'),
+  const tr = $("tray"),
     at0 = tr.scrollLeft < 4;
   let moved = false;
   for (const [k] of PW) {
-    const b = $('p_' + k),
-      on = mode === k || (k === 'wild' && wildFrom != null);
-    moved = show(b, pw[k], on) || moved;
-    b.disabled = !pw[k] && !on;
-    b.classList.toggle('on', on);
+    const b = $("p_" + k),
+      on = game.mode === k || (k === "wild" && hand.wildFrom != null);
+    moved = show(b, rewards.pw[k], on) || moved;
+    b.disabled = !rewards.pw[k] && !on;
+    b.classList.toggle("on", on);
   }
-  const u = $('pUndo');
-  moved = show(u, pw.undo, false) || moved;
-  u.disabled = !pw.undo || !snap;
-  const bb = $('blendB'),
+  const u = $("pUndo");
+  moved = show(u, rewards.pw.undo, false) || moved;
+  u.disabled = !rewards.pw.undo || !history.snap;
+  const bb = $("blendB"),
     had = !bb.hidden;
-  moved = show(bb, pw.blend, false) || moved;
-  bb.disabled = !pw.blend;
-  const pb = $('partyB'),
+  moved = show(bb, rewards.pw.blend, false) || moved;
+  bb.disabled = !rewards.pw.blend;
+  const pb = $("partyB"),
     hadP = !pb.hidden;
-  moved = show(pb, pw.party, !!party) || moved;
-  pb.disabled = !pw.party && !party;
-  pb.classList.toggle('on', !!party);
-  pb.querySelector('b').style.visibility = pw.party ? '' : 'hidden';
+  moved = show(pb, rewards.pw.party, !!specials.party) || moved;
+  pb.disabled = !rewards.pw.party && !specials.party;
+  pb.classList.toggle("on", !!specials.party);
+  pb.querySelector("b").style.visibility = rewards.pw.party ? "" : "hidden";
   if (moved) {
     trayFit();
     if (at0) {
@@ -4028,7 +4578,7 @@ function hud() {
     }
   }
   if ((!had && !bb.hidden) || (!hadP && !pb.hidden))
-    tr.scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    tr.scrollTo({ left: 0, behavior: reduceMotion ? "auto" : "smooth" });
 }
 // the best is the highest score in this browser, whichever copy of the game made it: read what is stored before writing over it
 // stars beside a label: redrawn only when the count changes, so a star still arriving keeps its place
@@ -4036,37 +4586,39 @@ function starRow(el, n) {
   if (el.childElementCount === n) return;
   el.innerHTML = STAR.repeat(n);
   if (n) {
-    el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', n + (n > 1 ? ' stars' : ' star'));
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", n + (n > 1 ? " stars" : " star"));
   } else {
-    el.removeAttribute('role');
-    el.removeAttribute('aria-label');
+    el.removeAttribute("role");
+    el.removeAttribute("aria-label");
   }
 }
 function saveBest() {
   let rec = readRecord();
-  if (beats(bestStars, best, rec.stars, rec.score)) rec = { score: best, stars: bestStars };
-  if (beats(stars, score, rec.stars, rec.score)) rec = { score, stars };
-  best = rec.score;
-  bestStars = rec.stars;
-  store.set('fs_record', rec);
-  store.set('fs_best', Math.max(+store.get('fs_best', 0) || 0, best));
+  if (beats(scores.bestStars, scores.best, rec.stars, rec.score))
+    rec = { score: scores.best, stars: scores.bestStars };
+  if (beats(scores.stars, scores.score, rec.stars, rec.score))
+    rec = { score: scores.score, stars: scores.stars };
+  scores.best = rec.score;
+  scores.bestStars = rec.stars;
+  store.set("fs_record", rec);
+  store.set("fs_best", Math.max(+store.get("fs_best", 0) || 0, scores.best));
 }
-addEventListener('storage', e => {
-  if (e.key !== 'fs_best' && e.key !== 'fs_record') return;
+addEventListener("storage", (e) => {
+  if (e.key !== "fs_best" && e.key !== "fs_record") return;
   const r = readRecord();
-  if (beats(r.stars, r.score, bestStars, best)) {
-    best = r.score;
-    bestStars = r.stars;
+  if (beats(r.stars, r.score, scores.bestStars, scores.best)) {
+    scores.best = r.score;
+    scores.bestStars = r.stars;
     hud();
   }
 });
 function drawNext() {
-  const c = $('nextC'),
-    g = c.getContext('2d');
+  const c = $("nextC"),
+    g = c.getContext("2d");
   g.setTransform(2, 0, 0, 2, 0, 0);
   g.clearRect(0, 0, 64, 64);
-  icon(g, next, 32, 33, 54, 54, 'normal');
+  icon(g, hand.next, 32, 33, 54, 54, "normal");
 }
 function ladder(c) {
   const w = c.clientWidth || 320,
@@ -4074,45 +4626,51 @@ function ladder(c) {
     r2 = window.devicePixelRatio || 1;
   c.width = w * r2;
   c.height = h * r2;
-  const g = c.getContext('2d');
+  const g = c.getContext("2d");
   g.scale(r2, r2);
-  const hw = i => T[i][1] * HW(i),
+  const hw = (i) => T[i][1] * HW(i),
     tot = T.reduce((a, f, i) => a + hw(i) * 2, 0),
-    sc = Math.min(((w - 12) / tot) * 1.4, (h - 16) / (T[MAX][1] * (SH(MAX).vis[3] - SH(MAX).vis[1]) * 1.12));
-  const rr = i => Math.max(5, T[i][1] * sc),
-    span = T.reduce((a, f, i) => a + rr(i) * HW(i) * 2 * (i < MAX ? 0.74 : 1), 0);
+    sc = Math.min(
+      ((w - 12) / tot) * 1.4,
+      (h - 16) / (T[MAX][1] * (SH(MAX).vis[3] - SH(MAX).vis[1]) * 1.12),
+    );
+  const rr = (i) => Math.max(5, T[i][1] * sc),
+    span = T.reduce(
+      (a, f, i) => a + rr(i) * HW(i) * 2 * (i < MAX ? 0.74 : 1),
+      0,
+    );
   let x = Math.max(6, (w - span) / 2);
   T.forEach((f, i) => {
     const r = rr(i);
     g.save();
     g.translate(x + r * HW(i), h - r * HB(i) - 4);
-    g.globalAlpha = over && i > biggest ? 0.35 : 1;
-    fruit(g, i, r, 'happy', false, 0, 0);
+    g.globalAlpha = game.over && i > scores.biggest ? 0.35 : 1;
+    fruit(g, i, r, "happy", false, 0, 0);
     g.restore();
     x += r * HW(i) * 2 * 0.74;
   });
 }
 // the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
 function drawLegend() {
-  legDirty = false;
-  const c = $('legC'),
+  ui.legDirty = false;
+  const c = $("legC"),
     w = c.clientWidth,
     h = c.clientHeight;
   if (!w || !h) return;
   const r2 = Math.min(3, window.devicePixelRatio || 1);
   c.width = w * r2;
   c.height = h * r2;
-  const g = c.getContext('2d');
+  const g = c.getContext("2d");
   g.scale(r2, r2);
   const n = T.length,
-    rel = i => 0.52 + (0.48 * i) / (n - 1),
+    rel = (i) => 0.52 + (0.48 * i) / (n - 1),
     gap = 4,
     k = Math.min((h - gap * n) / T.reduce((a, f, i) => a + rel(i), 0), w - 6);
   let y = gap / 2;
   for (let i = 0; i < n; i++) {
     const d = rel(i) * k;
     if (i) {
-      g.fillStyle = 'rgba(29,43,79,.28)';
+      g.fillStyle = "rgba(29,43,79,.28)";
       g.beginPath();
       g.moveTo(w / 2 - 3, y - gap / 2 - 1.2);
       g.lineTo(w / 2, y - gap / 2 + 1.2);
@@ -4120,84 +4678,90 @@ function drawLegend() {
       g.fill();
     }
     g.save();
-    g.globalAlpha = i <= Math.max(2, seen) ? 1 : 0.32;
+    g.globalAlpha = i <= Math.max(2, scores.seen) ? 1 : 0.32;
     icon(g, i, w / 2, y + d / 2, d * 1.06, d * 1.06);
     g.restore();
     y += d + gap;
   }
 }
-let gIcons = null;
+ui.gIcons = null;
 function artChanged() {
-  gIcons = null;
-  legDirty = true;
+  ui.gIcons = null;
+  ui.legDirty = true;
   storeArt();
-  if (typeof next === 'number') {
+  if (typeof hand.next === "number") {
     drawNext();
-    ladder($('lad1'));
+    ladder($("lad1"));
   }
 }
 function guideIcon(t) {
-  const c = document.createElement('canvas');
+  const c = document.createElement("canvas");
   c.width = c.height = 96;
-  const g = c.getContext('2d');
+  const g = c.getContext("2d");
   icon(g, t, 48, 48, 86, 86);
   return c.toDataURL();
 }
 // a list that scrolls fades out at the bottom while there is more below
 function listFade(gl) {
   gl.scrollTop = 0;
-  gl.onscroll = () => gl.classList.toggle('more', gl.scrollTop + gl.clientHeight < gl.scrollHeight - 4);
+  gl.onscroll = () =>
+    gl.classList.toggle(
+      "more",
+      gl.scrollTop + gl.clientHeight < gl.scrollHeight - 4,
+    );
   gl.onscroll();
 }
 function openGuide(from) {
-  if (!gIcons) {
-    gIcons = T.map((f, i) => guideIcon(i));
-    $('gList').innerHTML =
-      `<div class="gr"><span class="st">Smallest</span><img class="res" src="${gIcons[0]}" alt=""><span>${T[0][0]}</span></div>` +
+  if (!ui.gIcons) {
+    ui.gIcons = T.map((f, i) => guideIcon(i));
+    $("gList").innerHTML =
+      `<div class="gr"><span class="st">Smallest</span><img class="res" src="${ui.gIcons[0]}" alt=""><span>${T[0][0]}</span></div>` +
       T.map(
         (f, i) =>
-          `<div class="gr"><img src="${gIcons[i]}" alt=""><i>+</i><img src="${gIcons[i]}" alt=""><i>=</i>` +
+          `<div class="gr"><img src="${ui.gIcons[i]}" alt=""><i>+</i><img src="${ui.gIcons[i]}" alt=""><i>=</i>` +
           (i < MAX
-            ? `<img class="res" src="${gIcons[i + 1]}" alt=""><span>${T[i + 1][0]}</span>`
+            ? `<img class="res" src="${ui.gIcons[i + 1]}" alt=""><span>${T[i + 1][0]}</span>`
             : `<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`) +
           `</div>`,
-      ).join('');
+      ).join("");
   }
-  openPage('guide', from);
-  listFade($('gList'));
+  openPage("guide", from);
+  listFade($("gList"));
 }
 // the store's Fruit section: each style as a card with its blueberry, like the jar and scene cards. Each card's picture
 // is drawn once, as soon as that style's sheet is in, so the store never shows them arriving: every style's sheet is
 // fetched in the background as the game starts (the one in use first), and the cards are made then too
 function stylePreview(id, c) {
   const st = STYLES[id],
-    g = c.getContext('2d');
+    g = c.getContext("2d");
   g.clearRect(0, 0, c.width, c.height);
-  const was = [style, SHAPE, sheet];
-  style = st;
-  SHAPE = shapesFor(st);
-  sheet = st.ready || null;
+  const was = [art.style, art.SHAPE, art.sheet];
+  art.style = st;
+  art.SHAPE = shapesFor(st);
+  art.sheet = st.ready || null;
   try {
-    icon(g, BLUE, 80, 82, 116, 116, 'happy');
+    icon(g, BLUE, 80, 82, 116, 116, "happy");
   } finally {
-    [style, SHAPE, sheet] = was;
+    [art.style, art.SHAPE, art.sheet] = was;
   }
 }
 function styleRows() {
-  const L = $('fList');
+  const L = $("fList");
   if (L.children.length) return L;
   for (const id of shownStyles()) {
-    const b = document.createElement('button'),
-      c = document.createElement('canvas');
-    b.className = 'sk sty';
-    b.setAttribute('role', 'radio');
+    const b = document.createElement("button"),
+      c = document.createElement("canvas");
+    b.className = "sk sty";
+    b.setAttribute("role", "radio");
     b.dataset.id = id;
-    c.className = 'pv';
+    c.className = "pv";
     c.width = c.height = 160;
     b.append(
       c,
-      Object.assign(document.createElement('span'), { textContent: STYLES[id].name }),
-      document.createElement('em'),
+      Object.assign(document.createElement("span"), {
+        textContent: STYLES[id].name,
+      }),
+      document.createElement("em"),
     );
     b.onclick = () => pickStyle(id);
     L.append(b);
@@ -4207,30 +4771,30 @@ function styleRows() {
   }
   return L;
 }
-const styleId = () => Object.keys(STYLES).find(k => STYLES[k] === style);
+const styleId = () => Object.keys(STYLES).find((k) => STYLES[k] === art.style);
 function styleList() {
   const cur = styleId();
   for (const b of styleRows().children) {
     const on = b.dataset.id === cur;
-    b.setAttribute('aria-checked', on);
-    b.querySelector('em').textContent = on ? 'Using' : 'Free';
+    b.setAttribute("aria-checked", on);
+    b.querySelector("em").textContent = on ? "Using" : "Free";
   }
 }
 function pickStyle(id) {
-  if (!owns('fruit', id)) return;
+  if (!owns("fruit", id)) return;
   const was = styleId();
-  store.set('fs_style', id);
+  store.set("fs_style", id);
   useStyle(id);
   reshape();
   styleList();
   storeArt();
   if (id !== was) {
-    tone(620, 0.12, 'triangle', 0.1, 1.6);
-    setTimeout(() => tone(930, 0.14, 'triangle', 0.08, 1.2), 80);
+    tone(620, 0.12, "triangle", 0.1, 1.6);
+    setTimeout(() => tone(930, 0.14, "triangle", 0.08, 1.2), 80);
   }
 }
 function preloadStyles() {
-  const cur = style.img ? loadSheet(style) : Promise.resolve();
+  const cur = art.style.img ? loadSheet(art.style) : Promise.resolve();
   cur
     .then(() => {
       for (const id of shownStyles()) if (STYLES[id].img) loadSheet(STYLES[id]);
@@ -4238,127 +4802,143 @@ function preloadStyles() {
     .then(styleRows);
 }
 // the store offers fruit styles only when there is more than one to choose from
-const shownStyles = () => Object.keys(STYLES).filter(k => !STYLES[k].hidden);
+const shownStyles = () => Object.keys(STYLES).filter((k) => !STYLES[k].hidden);
 // the power-ups page: each one's icon (from its own button), name and what it does. The Blender stays a secret until you've
 // found one, and then the Fruit Party is the next secret
 const PDESC = {
-  undo: 'Take back your last drop.',
-  pop: 'Tap a fruit to pop it out of the jar.',
-  grow: 'Tap a fruit to make it the next one up.',
-  swap: 'Swap the fruit you’re holding with the one that comes next.',
-  magnet: 'For 3 seconds, matching fruit pull toward each other.',
-  shake: 'Bounce every fruit in the jar to shake things up.',
-  wild: 'Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.',
+  undo: "Take back your last drop.",
+  pop: "Tap a fruit to pop it out of the jar.",
+  grow: "Tap a fruit to make it the next one up.",
+  swap: "Swap the fruit you’re holding with the one that comes next.",
+  magnet: "For 3 seconds, matching fruit pull toward each other.",
+  shake: "Bounce every fruit in the jar to shake things up.",
+  wild: "Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.",
   blend:
-    'Whirls every fruit in the jar into a smoothie, for points, and keeps your biggest fruit safe. Squish two watermelons to win one.',
+    "Whirls every fruit in the jar into a smoothie, for points, and keeps your biggest fruit safe. Squish two watermelons to win one.",
   party:
-    'Every matching pair in the jar hops together and squishes, one after another, and the combo climbs with every squish. Make a Mega splash to win one.',
+    "Every matching pair in the jar hops together and squishes, one after another, and the combo climbs with every squish. Make a Mega splash to win one.",
 };
 function openPowers(from) {
-  const ic = sel => {
+  const ic = (sel) => {
       const v = document.querySelector(sel);
-      return v ? v.outerHTML : '';
+      return v ? v.outerHTML : "";
     },
     row = (cls, icon, name, what) =>
       `<div class="pr"><span class="${cls}">${icon}</span><span><b>${name}</b>${what}</span></div>`;
-  $('pList').innerHTML =
-    [['undo', '#pUndo svg'], ...PW.map(([k]) => [k, '#p_' + k + ' svg'])]
-      .map(([k, sel]) => row('pi', ic(sel), PNAME[k], PDESC[k]))
-      .join('') +
-    (store.get('fs_blender', false)
-      ? row('pi bl', ic('#blendB svg'), 'Blender', PDESC.blend)
-      : row('pi sec', '?', 'Secret', 'There’s one more power-up to find. Keep squishing fruit!')) +
+  $("pList").innerHTML =
+    [["undo", "#pUndo svg"], ...PW.map(([k]) => [k, "#p_" + k + " svg"])]
+      .map(([k, sel]) => row("pi", ic(sel), PNAME[k], PDESC[k]))
+      .join("") +
+    (store.get("fs_blender", false)
+      ? row("pi bl", ic("#blendB svg"), "Blender", PDESC.blend)
+      : row(
+          "pi sec",
+          "?",
+          "Secret",
+          "There’s one more power-up to find. Keep squishing fruit!",
+        )) +
     // once you've found the Blender, a second secret: something better still
-    (store.get('fs_party', false)
-      ? row('pi pt', ic('#partyB svg'), 'Fruit Party', PDESC.party)
-      : store.get('fs_blender', false)
-        ? row('pi sec', '?', 'Secret', 'There’s one more, even better than the Blender. Think big!')
-        : '');
-  openPage('powers', from);
-  listFade($('pList'));
+    (store.get("fs_party", false)
+      ? row("pi pt", ic("#partyB svg"), "Fruit Party", PDESC.party)
+      : store.get("fs_blender", false)
+        ? row(
+            "pi sec",
+            "?",
+            "Secret",
+            "There’s one more, even better than the Blender. Think big!",
+          )
+        : "");
+  openPage("powers", from);
+  listFade($("pList"));
 }
 // the menus' pages (the fruit guide, power-ups and the store) open in place of the menu they were opened from, the start
 // card or the pause menu, and go back to it
-let page = null,
-  pageFrom = null;
+ui.page = null;
+ui.pageFrom = null;
 function openPage(id, from) {
-  if (page) return;
-  page = id;
-  pageFrom = from;
+  if (ui.page) return;
+  ui.page = id;
+  ui.pageFrom = from;
   rsAsk(false);
   $(from).hidden = true;
   $(id).hidden = false;
-  $(id).querySelector('.go').focus({ preventScroll: true });
+  $(id).querySelector(".go").focus({ preventScroll: true });
 }
 function closePage() {
-  if (!page) return;
-  const id = page;
-  page = null;
+  if (!ui.page) return;
+  const id = ui.page;
+  ui.page = null;
   $(id).hidden = true;
-  $(pageFrom).hidden = false;
-  const b = $(pageFrom).querySelector(`[data-page=${id}]`);
+  $(ui.pageFrom).hidden = false;
+  const b = $(ui.pageFrom).querySelector(`[data-page=${id}]`);
   if (b) b.focus({ preventScroll: true });
-  if (id === 'store') musicSync();
+  if (id === "store") musicSync();
 }
 // the store: a tile for every look, with a picture of it; tap one to use it. "Using" marks the one in use in each section
 function openStore(from) {
   const one = shownStyles().length < 2;
-  $('fHead').hidden = $('fList').hidden = one;
+  $("fHead").hidden = $("fList").hidden = one;
   if (!one) styleList();
-  if (!$('skList').firstChild) storeList();
+  if (!$("skList").firstChild) storeList();
   storeMarks();
-  openPage('store', from);
-  listFade($('shopList'));
+  openPage("store", from);
+  listFade($("shopList"));
   musicSync();
 }
 function storeList() {
-  const L = $('skList');
+  const L = $("skList");
   const pic = (k, x) =>
-    k === 'jar'
+    k === "jar"
       ? '<canvas class="pv" width="160" height="160"></canvas>'
-      : k === 'music'
+      : k === "music"
         ? `<img class="pv" src="music/${x.id}.webp" alt="" width="240" height="240">`
         : `<span class="pv" style="background:${scenePic(x)}"></span>`;
   L.innerHTML = [
-    ['jar', 'Jars'],
-    ['scene', 'Scenes'],
-    ['music', 'Music'],
+    ["jar", "Jars"],
+    ["scene", "Scenes"],
+    ["music", "Music"],
   ]
     .map(
       ([k, t]) =>
         `<h2 class="sh">${t}</h2><div class="sg">` +
         SKINS[k]
           .map(
-            x =>
-              `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${pic(k, x)}<span>${x.name}</span>${x.kind ? `<small>${x.kind}</small>` : ''}<em></em></button>`,
+            (x) =>
+              `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${pic(k, x)}<span>${x.name}</span>${x.kind ? `<small>${x.kind}</small>` : ""}<em></em></button>`,
           )
-          .join('') +
-        '</div>',
+          .join("") +
+        "</div>",
     )
-    .join('');
-  for (const b of L.querySelectorAll('.sk')) {
-    if (b.dataset.kind === 'jar')
+    .join("");
+  for (const b of L.querySelectorAll(".sk")) {
+    if (b.dataset.kind === "jar")
       jarPic(
-        b.querySelector('canvas'),
-        SKINS.jar.find(x => x.id === b.dataset.id),
+        b.querySelector("canvas"),
+        SKINS.jar.find((x) => x.id === b.dataset.id),
       );
     b.onclick = () => {
       audio();
       if (skinOf(b.dataset.kind).id === b.dataset.id) return;
       useSkin(b.dataset.kind, b.dataset.id);
       storeMarks();
-      tone(620, 0.12, 'triangle', 0.1, 1.6);
-      setTimeout(() => tone(930, 0.14, 'triangle', 0.08, 1.2), 80);
+      tone(620, 0.12, "triangle", 0.1, 1.6);
+      setTimeout(() => tone(930, 0.14, "triangle", 0.08, 1.2), 80);
     };
   }
 }
 function storeMarks() {
-  for (const b of $('skList').querySelectorAll('.sk')) {
+  for (const b of $("skList").querySelectorAll(".sk")) {
     const k = b.dataset.kind,
-      x = SKINS[k].find(x => x.id === b.dataset.id),
+      x = SKINS[k].find((x) => x.id === b.dataset.id),
       on = skinOf(k).id === x.id;
-    b.setAttribute('aria-pressed', on);
-    b.querySelector('em').textContent = on ? 'Using' : owns(k, x.id) ? (x.price ? x.price : 'Free') : x.price;
+    b.setAttribute("aria-pressed", on);
+    b.querySelector("em").textContent = on
+      ? "Using"
+      : owns(k, x.id)
+        ? x.price
+          ? x.price
+          : "Free"
+        : x.price;
   }
 }
 // a scene's picture: its sky, sun, two hills and the cloth
@@ -4368,7 +4948,7 @@ function scenePic(x) {
 }
 // a jar's picture: the jar in that look, with a few happy fruit in it
 function jarPic(c, sk) {
-  const g = c.getContext('2d'),
+  const g = c.getContext("2d"),
     k = c.height / (JH + 70);
   g.clearRect(0, 0, c.width, c.height);
   g.save();
@@ -4384,40 +4964,42 @@ function jarPic(c, sk) {
   ]) {
     g.save();
     g.translate(x, y);
-    fruit(g, t, T[t][1], 'happy', false, 0, 0);
+    fruit(g, t, T[t][1], "happy", false, 0, 0);
     g.restore();
   }
   g.restore();
 }
 // the pictures that show the fruit in the style in use: the guide tiles' strawberry and the jars in the store
 function storeArt() {
-  for (const im of document.querySelectorAll('.pgt .fi')) im.src = guideIcon(STRAW);
-  for (const b of $('skList').querySelectorAll('.sk[data-kind=jar]'))
+  for (const im of document.querySelectorAll(".pgt .fi"))
+    im.src = guideIcon(STRAW);
+  for (const b of $("skList").querySelectorAll(".sk[data-kind=jar]"))
     jarPic(
-      b.querySelector('canvas'),
-      SKINS.jar.find(x => x.id === b.dataset.id),
+      b.querySelector("canvas"),
+      SKINS.jar.find((x) => x.id === b.dataset.id),
     );
 }
 // Restart asks first, so a stray tap can't throw a game away
 function rsAsk(on) {
-  $('rsAsk').hidden = !on;
-  $('oRestart').hidden = on;
-  if (on) $('oRestartNo').focus({ preventScroll: true });
+  $("rsAsk").hidden = !on;
+  $("oRestart").hidden = on;
+  if (on) $("oRestartNo").focus({ preventScroll: true });
 }
 function setMode(m) {
-  mode = m;
-  $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
-  $('hint').style.display = m ? 'block' : 'none';
+  game.mode = m;
+  $("hint").textContent =
+    m === "grow" ? "Tap a fruit to grow it" : "Tap a fruit to pop it";
+  $("hint").style.display = m ? "block" : "none";
   hud();
 }
 function setPause(p) {
-  if (page || (p && (!playing || over || clip.open))) return;
-  paused = p;
-  pressing = false;
-  $('pause').hidden = !p;
+  if (ui.page || (p && (!game.playing || game.over || clip.open))) return;
+  game.paused = p;
+  input.pressing = false;
+  $("pause").hidden = !p;
   rsAsk(false);
   if (p) {
-    setMode('');
+    setMode("");
     optLabels();
   }
   musicSync();
@@ -4426,168 +5008,180 @@ function setPause(p) {
 function optLabels() {
   const sw = (id, on, txt) => {
       const b = $(id);
-      b.querySelector('span').textContent = txt;
-      b.classList.toggle('off', !on);
-      b.setAttribute('aria-pressed', on);
+      b.querySelector("span").textContent = txt;
+      b.classList.toggle("off", !on);
+      b.setAttribute("aria-pressed", on);
     },
     d = document,
     full = !!(d.fullscreenElement || d.webkitFullscreenElement);
-  $('oVol').value = vol;
-  sw('oSfx', !muted, 'Effects ' + (muted ? 'off' : 'on'));
-  const f = $('oFs');
+  $("oVol").value = snd.vol;
+  sw("oSfx", !snd.muted, "Effects " + (snd.muted ? "off" : "on"));
+  const f = $("oFs");
   f.hidden = !fsOK;
-  f.setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen');
-  f.title = f.getAttribute('aria-label');
-  f.setAttribute('aria-pressed', full);
+  f.setAttribute("aria-label", full ? "Exit full screen" : "Full screen");
+  f.title = f.getAttribute("aria-label");
+  f.setAttribute("aria-pressed", full);
 }
 function gameOver() {
-  over = true;
-  clip.overT = time;
-  dangerT = 0;
-  lastDrop = 0;
+  game.over = true;
+  clip.overT = clock.time;
+  danger.dangerT = 0;
+  danger.lastDrop = 0;
   sBoom();
   hud();
   musicSync();
-  $('fScore').textContent = score.toLocaleString();
-  $('fBest').textContent = best.toLocaleString();
-  starRow($('fBestS'), bestStars);
-  const fs = $('fStars');
-  fs.hidden = !stars;
-  fs.innerHTML = [0, 1, 2].map(i => (i < stars ? STAR : STAR.replace('<svg', '<svg class="no"'))).join('');
-  fs.setAttribute('aria-label', stars + ' of 3 stars');
-  $('fBig').textContent = biggest >= 0 ? T[biggest][0] : '–';
-  $('fCombo').textContent = '×' + topCombo;
-  const ou = $('oUndo');
-  ou.hidden = !(snap && pw.undo);
-  ou.textContent = 'Undo last drop (' + pw.undo + ' left)';
+  $("fScore").textContent = scores.score.toLocaleString();
+  $("fBest").textContent = scores.best.toLocaleString();
+  starRow($("fBestS"), scores.bestStars);
+  const fs = $("fStars");
+  fs.hidden = !scores.stars;
+  fs.innerHTML = [0, 1, 2]
+    .map((i) =>
+      i < scores.stars ? STAR : STAR.replace("<svg", '<svg class="no"'),
+    )
+    .join("");
+  fs.setAttribute("aria-label", scores.stars + " of 3 stars");
+  $("fBig").textContent = scores.biggest >= 0 ? T[scores.biggest][0] : "–";
+  $("fCombo").textContent = "×" + scores.topCombo;
+  const ou = $("oUndo");
+  ou.hidden = !(history.snap && rewards.pw.undo);
+  ou.textContent = "Undo last drop (" + rewards.pw.undo + " left)";
   setTimeout(() => {
-    $('over').hidden = false;
-    ladder($('lad2'));
+    $("over").hidden = false;
+    ladder($("lad2"));
   }, 900);
 }
 function start() {
   audio();
-  demo = false;
+  game.demo = false;
   reset();
   clipClear();
-  playing = true;
-  paused = false;
-  $('start').hidden = true;
-  $('over').hidden = true;
-  $('pause').hidden = true;
+  game.playing = true;
+  game.paused = false;
+  $("start").hidden = true;
+  $("over").hidden = true;
+  $("pause").hidden = true;
   layout();
   musicSync();
 }
 
 function toWorld(e) {
-  return { x: (e.clientX - OX) / S, y: (e.clientY - OY) / S };
+  return {
+    x: (e.clientX - view.OX) / view.S,
+    y: (e.clientY - view.OY) / view.S,
+  };
 }
-let pressing = false,
-  pressArm = false,
-  cancelAim = false;
-cv.addEventListener('pointerdown', e => {
+input.pressing = false;
+input.pressArm = false;
+input.cancelAim = false;
+cv.addEventListener("pointerdown", (e) => {
   audio();
-  if (!playing || over || paused) return;
+  if (!game.playing || game.over || game.paused) return;
   const p = toWorld(e);
-  if (mode === 'pop') {
-    const b = balls.find(b => inside(b, p.x, p.y, 6));
+  if (game.mode === "pop") {
+    const b = contents.balls.find((b) => inside(b, p.x, p.y, 6));
     if (b) {
       b.dead = true;
-      balls = balls.filter(x => !x.dead);
-      burst(b.x, b.y, b.t < 0 ? '#fff' : T[b.t][2], 24);
-      ring(b.x, b.y, b.r, '#fff');
+      contents.balls = contents.balls.filter((x) => !x.dead);
+      burst(b.x, b.y, b.t < 0 ? "#fff" : T[b.t][2], 24);
+      ring(b.x, b.y, b.r, "#fff");
       sPop(2, 1);
-      pw.pop--;
-      setMode('');
-      clipPower('pop');
+      rewards.pw.pop--;
+      setMode("");
+      clipPower("pop");
     }
     return;
   }
-  if (mode === 'grow') {
-    const b = balls.find(b => inside(b, p.x, p.y, 6));
+  if (game.mode === "grow") {
+    const b = contents.balls.find((b) => inside(b, p.x, p.y, 6));
     if (b) {
       if (b.t < 0 || b.t >= MAX) {
-        say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
+        say(b.x, b.y - b.r, "Already huge!", 20, "#fff");
       } else {
         setTier(b, b.t + 1);
-        if (b.t > seen) {
-          seen = b.t;
-          legDirty = true;
+        if (b.t > scores.seen) {
+          scores.seen = b.t;
+          ui.legDirty = true;
         }
-        b.mood = 'happy';
-        b.moodT = time + 1;
-        b.sqT = time;
+        b.mood = "happy";
+        b.moodT = clock.time + 1;
+        b.sqT = clock.time;
         b.sqK = 0.25;
         b.sqA = -Math.PI / 2;
-        biggest = Math.max(biggest, b.t);
+        scores.biggest = Math.max(scores.biggest, b.t);
         ring(b.x, b.y, b.R, T[b.t][2]);
         burst(b.x, b.y, T[b.t][2], 18);
-        tone(500, 0.3, 'triangle', 0.14, 2);
-        pw.grow--;
-        setMode('');
-        clipPower('grow');
+        tone(500, 0.3, "triangle", 0.14, 2);
+        rewards.pw.grow--;
+        setMode("");
+        clipPower("grow");
       }
     }
     return;
   }
-  if (blend || party) return;
-  pressing = true;
-  pressArm = p.y >= 0;
-  cancelAim = false;
-  aimX = p.x;
+  if (specials.blend || specials.party) return;
+  input.pressing = true;
+  input.pressArm = p.y >= 0;
+  input.cancelAim = false;
+  hand.aimX = p.x;
   cv.setPointerCapture?.(e.pointerId);
 });
 // drag a press from inside the jar back up above the top line to cancel the drop
-cv.addEventListener('pointermove', e => {
-  if (!playing) return;
+cv.addEventListener("pointermove", (e) => {
+  if (!game.playing) return;
   const p = toWorld(e);
-  if (pressing) {
-    if (p.y >= 0) pressArm = true;
-    cancelAim = pressArm && p.y < 0;
+  if (input.pressing) {
+    if (p.y >= 0) input.pressArm = true;
+    input.cancelAim = input.pressArm && p.y < 0;
   }
-  if (e.pointerType === 'mouse' || pressing) aimX = p.x;
+  if (e.pointerType === "mouse" || input.pressing) hand.aimX = p.x;
 });
-cv.addEventListener('pointerup', e => {
-  if (!pressing) return;
+cv.addEventListener("pointerup", (e) => {
+  if (!input.pressing) return;
   const p = toWorld(e);
-  pressing = false;
-  cancelAim = false;
-  if (pressArm && p.y < 0) {
-    tone(360, 0.14, 'sine', 0.1, 0.7);
+  input.pressing = false;
+  input.cancelAim = false;
+  if (input.pressArm && p.y < 0) {
+    tone(360, 0.14, "sine", 0.1, 0.7);
     return;
   }
-  aimX = p.x;
+  hand.aimX = p.x;
   drop();
 });
-cv.addEventListener('pointercancel', () => {
-  pressing = false;
-  cancelAim = false;
+cv.addEventListener("pointercancel", () => {
+  input.pressing = false;
+  input.cancelAim = false;
 });
-addEventListener('keydown', e => {
+addEventListener("keydown", (e) => {
   if (clip.open) {
-    if (e.key === 'Escape') clipClose();
+    if (e.key === "Escape") clipClose();
     return;
   }
-  if (page) {
-    if (e.key === 'Escape') closePage();
+  if (ui.page) {
+    if (e.key === "Escape") closePage();
     return;
   }
-  if (!playing || over) return;
-  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
-    setPause(!paused);
+  if (!game.playing || game.over) return;
+  if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+    setPause(!game.paused);
     return;
   }
-  if (paused) return;
-  if (e.key === 'ArrowLeft') aimX -= 18;
-  else if (e.key === 'ArrowRight') aimX += 18;
-  else if (e.key === ' ' || e.key === 'ArrowDown') {
+  if (game.paused) return;
+  if (e.key === "ArrowLeft") hand.aimX -= 18;
+  else if (e.key === "ArrowRight") hand.aimX += 18;
+  else if (e.key === " " || e.key === "ArrowDown") {
     e.preventDefault();
     drop();
   }
-  aimX = Math.max(0, Math.min(JW, aimX));
+  hand.aimX = Math.max(0, Math.min(JW, hand.aimX));
 });
-addEventListener('keydown', e => {
-  if ((e.key === 'z' || e.key === 'Z') && playing && !paused && !clip.open) {
+addEventListener("keydown", (e) => {
+  if (
+    (e.key === "z" || e.key === "Z") &&
+    game.playing &&
+    !game.paused &&
+    !clip.open
+  ) {
     e.preventDefault();
     undo();
   }
@@ -4595,91 +5189,100 @@ addEventListener('keydown', e => {
 
 function usePower(k) {
   audio();
-  if (over || !playing || paused || blend || party) return;
-  if (k === 'pop' || k === 'grow') {
-    if (mode === k) setMode('');
-    else if (pw[k] > 0 && balls.length) setMode(k);
+  if (
+    game.over ||
+    !game.playing ||
+    game.paused ||
+    specials.blend ||
+    specials.party
+  )
+    return;
+  if (k === "pop" || k === "grow") {
+    if (game.mode === k) setMode("");
+    else if (rewards.pw[k] > 0 && contents.balls.length) setMode(k);
     return;
   }
   // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
-  if (k === 'wild' && held < 0 && wildFrom != null) {
-    held = wildFrom;
-    wildFrom = null;
-    pw.wild++;
-    cool = Math.min(cool, 0.15);
-    tone(660, 0.25, 'triangle', 0.1, 0.5);
+  if (k === "wild" && hand.held < 0 && hand.wildFrom != null) {
+    hand.held = hand.wildFrom;
+    hand.wildFrom = null;
+    rewards.pw.wild++;
+    hand.cool = Math.min(hand.cool, 0.15);
+    tone(660, 0.25, "triangle", 0.1, 0.5);
     hud();
-    clipPowerBack('wild');
+    clipPowerBack("wild");
     return;
   }
-  if (!pw[k]) return;
-  if (k === 'shake') {
-    for (const b of balls) {
+  if (!rewards.pw[k]) return;
+  if (k === "shake") {
+    for (const b of contents.balls) {
       b.vy -= rnd(450, 750) * Math.min(1.4, 60 / b.R + 0.5);
       b.vx += rnd(-260, 260);
       b.w += rnd(-5, 5);
-      b.mood = 'worry';
-      b.moodT = time + 0.8;
+      b.mood = "worry";
+      b.moodT = clock.time + 0.8;
     }
-    shakeAmp = 12;
-    tone(200, 0.4, 'square', 0.06, 2);
+    fx.shakeAmp = 12;
+    tone(200, 0.4, "square", 0.06, 2);
   }
-  if (k === 'wild') {
-    if (held < 0) return;
-    wildFrom = held;
-    held = -1;
-    cool = Math.min(cool, 0.15);
-    tone(660, 0.3, 'triangle', 0.12, 2);
+  if (k === "wild") {
+    if (hand.held < 0) return;
+    hand.wildFrom = hand.held;
+    hand.held = -1;
+    hand.cool = Math.min(hand.cool, 0.15);
+    tone(660, 0.3, "triangle", 0.12, 2);
   }
-  if (k === 'swap') {
-    if (held < 0) return;
-    [held, next] = [next, held];
+  if (k === "swap") {
+    if (hand.held < 0) return;
+    [hand.held, hand.next] = [hand.next, hand.held];
     drawNext();
-    cool = Math.min(cool, 0.2);
-    tone(520, 0.14, 'triangle', 0.12, 1.4);
-    setTimeout(() => tone(760, 0.14, 'triangle', 0.12, 0.7), 90);
+    hand.cool = Math.min(hand.cool, 0.2);
+    tone(520, 0.14, "triangle", 0.12, 1.4);
+    setTimeout(() => tone(760, 0.14, "triangle", 0.12, 0.7), 90);
   }
-  if (k === 'magnet') {
-    magnetT = time + 3;
-    for (const b of balls) {
-      b.mood = 'happy';
-      b.moodT = time + 3;
+  if (k === "magnet") {
+    specials.magnetT = clock.time + 3;
+    for (const b of contents.balls) {
+      b.mood = "happy";
+      b.moodT = clock.time + 3;
     }
-    tone(260, 0.7, 'sine', 0.14, 3);
-    say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
+    tone(260, 0.7, "sine", 0.14, 3);
+    say(JW / 2, JH * 0.4, "Magnet!", 32, "#ff4d6d", true);
   }
-  pw[k]--;
-  setMode('');
+  rewards.pw[k]--;
+  setMode("");
   hud();
   clipPower(k);
 }
-for (const [k] of PW) $('p_' + k).onclick = () => usePower(k);
-$('pUndo').onclick = $('oUndo').onclick = undo;
+for (const [k] of PW) $("p_" + k).onclick = () => usePower(k);
+$("pUndo").onclick = $("oUndo").onclick = undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
-for (const sv of document.querySelectorAll('.pw svg')) {
+for (const sv of document.querySelectorAll(".pw svg")) {
   try {
     const g = sv.getBBox();
     if (g.width)
       sv.setAttribute(
-        'viewBox',
+        "viewBox",
         `${(g.x + g.width / 2 - 12).toFixed(2)} ${(g.y + g.height / 2 - 12).toFixed(2)} 24 24`,
       );
   } catch (e) {}
 }
-$('blendB').onclick = startBlend;
-$('partyB').onclick = startParty;
-for (const b of document.querySelectorAll('.pgt'))
+$("blendB").onclick = startBlend;
+$("partyB").onclick = startParty;
+for (const b of document.querySelectorAll(".pgt"))
   b.onclick = () => {
     audio();
-    const from = b.closest('.ov').id;
-    ({ guide: openGuide, powers: openPowers, store: openStore })[b.dataset.page](from);
+    const from = b.closest(".ov").id;
+    ({ guide: openGuide, powers: openPowers, store: openStore })[
+      b.dataset.page
+    ](from);
   };
-$('gClose').onclick = $('pClose').onclick = $('shopClose').onclick = closePage;
-const trayEl = $('tray');
-trayEl.addEventListener('scroll', trayFit, { passive: true });
+$("gClose").onclick = $("pClose").onclick = $("shopClose").onclick = closePage;
+const trayEl = $("tray");
+trayEl.addEventListener("scroll", trayFit, { passive: true });
 trayEl.addEventListener(
-  'wheel',
-  e => {
+  "wheel",
+  (e) => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
       trayEl.scrollLeft += e.deltaY;
       e.preventDefault();
@@ -4687,57 +5290,59 @@ trayEl.addEventListener(
   },
   { passive: false },
 );
-$('play').onclick = start;
-$('again').onclick = start;
+$("play").onclick = start;
+$("again").onclick = start;
 const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-$('pauseB').onclick = () => {
+$("pauseB").onclick = () => {
   audio();
-  setPause(!paused);
+  setPause(!game.paused);
 };
-$('resume').onclick = () => setPause(false);
-$('oRestart').onclick = () => rsAsk(true);
-$('oRestartNo').onclick = () => {
+$("resume").onclick = () => setPause(false);
+$("oRestart").onclick = () => rsAsk(true);
+$("oRestartNo").onclick = () => {
   rsAsk(false);
-  $('oRestart').focus({ preventScroll: true });
+  $("oRestart").focus({ preventScroll: true });
 };
-$('oRestartYes').onclick = () => {
+$("oRestartYes").onclick = () => {
   rsAsk(false);
   start();
 };
-$('oVol').oninput = e => {
+$("oVol").oninput = (e) => {
   audio();
   setVol(e.target.value);
   musicSync();
 };
-$('oVol').onchange = e => {
+$("oVol").onchange = (e) => {
   setVol(e.target.value);
-  store.set('fs_vol', vol);
-  if (!muted) tone(620, 0.12, 'triangle', 0.1, 1.6);
+  store.set("fs_vol", snd.vol);
+  if (!snd.muted) tone(620, 0.12, "triangle", 0.1, 1.6);
 };
-$('oSfx').onclick = () => {
-  muted = !muted;
-  store.set('fs_mute', muted);
+$("oSfx").onclick = () => {
+  snd.muted = !snd.muted;
+  store.set("fs_mute", snd.muted);
   optLabels();
   audio();
 };
-document.addEventListener('visibilitychange', () => {
+document.addEventListener("visibilitychange", () => {
   if (document.hidden) setPause(true);
   musicSync();
 });
 optLabels();
-$('oFs').onclick = () => {
+$("oFs").onclick = () => {
   const d = document,
     el = d.documentElement;
   try {
     if (d.fullscreenElement || d.webkitFullscreenElement) {
       (d.exitFullscreen || d.webkitExitFullscreen).call(d);
     } else {
-      const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+      const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, {
+        navigationUI: "hide",
+      });
       p && p.catch && p.catch(() => {});
     }
   } catch (e) {}
 };
-for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"])
   document.addEventListener(ev, () => {
     optLabels();
     setTimeout(layout, 60);
@@ -4745,40 +5350,41 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
 
 // a demo by link: the game's address ending #blender-demo, #mega-demo or #party-demo
 const DEMOS = {
-    '#blender-demo': ['Play Blender demo', seedBlenderDemo],
-    '#mega-demo': ['Play Mega Splash demo', seedMegaDemo],
-    '#party-demo': ['Play Fruit Party demo', seedPartyDemo],
+    "#blender-demo": ["Play Blender demo", seedBlenderDemo],
+    "#mega-demo": ["Play Mega Splash demo", seedMegaDemo],
+    "#party-demo": ["Play Fruit Party demo", seedPartyDemo],
   },
-  playTxt = $('play').textContent;
+  playTxt = $("play").textContent;
 function startDemo(seed = seedBlenderDemo) {
   start();
   seed();
 }
-let titleTaps = 0,
-  titleT = 0;
-$('title').addEventListener('click', () => {
+input.titleTaps = 0;
+input.titleT = 0;
+$("title").addEventListener("click", () => {
   const n = performance.now();
-  titleTaps = n - titleT < 700 ? titleTaps + 1 : 1;
-  titleT = n;
-  if (titleTaps >= 5) {
-    titleTaps = 0;
+  input.titleTaps = n - input.titleT < 700 ? input.titleTaps + 1 : 1;
+  input.titleT = n;
+  if (input.titleTaps >= 5) {
+    input.titleTaps = 0;
     startDemo();
   }
 });
 const demoLink = () => DEMOS[location.hash],
   playLabel = () => {
-    $('play').textContent = demoLink() ? demoLink()[0] : playTxt;
+    $("play").textContent = demoLink() ? demoLink()[0] : playTxt;
   };
 playLabel();
-$('play').onclick = () => {
+$("play").onclick = () => {
   const d = demoLink();
   if (d) startDemo(d[1]);
   else start();
 };
-addEventListener('hashchange', () => {
+addEventListener("hashchange", () => {
   playLabel();
   const d = demoLink();
-  if (d && playing && !over && !blend && !party) d[1]();
+  if (d && game.playing && !game.over && !specials.blend && !specials.party)
+    d[1]();
 });
 // ---------- instant replay ----------
 // While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
@@ -4806,26 +5412,26 @@ const clip = {
   overT: 0,
   open: false,
   busy: false,
-  from: '',
+  from: "",
   shown: [],
   shownVer: -1,
   files: {},
   made: 0,
   raf: 0,
-  url: '',
+  url: "",
   dl: undefined,
 };
 const canWebp = (() => {
   try {
-    const c = document.createElement('canvas');
+    const c = document.createElement("canvas");
     c.width = c.height = 1;
-    return c.toDataURL('image/webp').startsWith('data:image/webp');
+    return c.toDataURL("image/webp").startsWith("data:image/webp");
   } catch (e) {
     return false;
   }
 })();
-$('clipC').width = CL_W;
-$('clipC').height = CL_H;
+$("clipC").width = CL_W;
+$("clipC").height = CL_H;
 // saving a file goes through the viewer (in the Claude app on a phone that is the share sheet); null where it can't
 // on a plain web page of its own (such as GitHub Pages) the browser saves the file itself: the share sheet on a phone, a download elsewhere.
 // Inside Claude's viewer (a frame, with window.claude) only the downloads capability can save.
@@ -4833,17 +5439,23 @@ const plainPage = !window.claude && window.top === window;
 const plainSaver = {
   async save({ filename, data }) {
     const file = new File([data], filename, { type: data.type });
-    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (
+      matchMedia("(pointer:coarse)").matches &&
+      navigator.canShare &&
+      navigator.canShare({ files: [file] })
+    ) {
       try {
         await navigator.share({ files: [file] });
-        return { status: 'shared' };
+        return { status: "shared" };
       } catch (e) {
         const n = e && e.name;
-        if (n === 'AbortError' || n === 'NotAllowedError')
-          throw Object.assign(new Error(n), { code: n === 'AbortError' ? 'declined' : 'needs_tap' });
+        if (n === "AbortError" || n === "NotAllowedError")
+          throw Object.assign(new Error(n), {
+            code: n === "AbortError" ? "declined" : "needs_tap",
+          });
       }
     }
-    const a = document.createElement('a'),
+    const a = document.createElement("a"),
       u = URL.createObjectURL(data);
     a.href = u;
     a.download = filename;
@@ -4852,14 +5464,14 @@ const plainSaver = {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 60000);
-    return { status: 'saved' };
+    return { status: "saved" };
   },
 };
 (async () => {
   let d = null;
   try {
     const c = window.claude;
-    d = c && typeof c.use === 'function' ? await c.use('downloads') : null;
+    d = c && typeof c.use === "function" ? await c.use("downloads") : null;
   } catch (e) {
     d = null;
   }
@@ -4867,16 +5479,19 @@ const plainSaver = {
   clipUI();
 })();
 try {
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     clip.bg = null;
   });
 } catch (e) {}
 new MutationObserver(() => {
   clip.bg = null;
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scene', 'class'] });
+}).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ["data-theme", "data-scene", "class"],
+});
 
 function cssColor(v) {
-  const e = document.createElement('i');
+  const e = document.createElement("i");
   e.style.color = `var(${v})`;
   document.body.appendChild(e);
   const c = getComputedStyle(e).color;
@@ -4885,66 +5500,74 @@ function cssColor(v) {
 }
 // what the page shows behind the jar (sky, hills, picnic cloth), with a strip along the bottom for the name and score
 function clipBackdrop() {
-  const c = document.createElement('canvas');
+  const c = document.createElement("canvas");
   c.width = CL_W;
   c.height = CL_H;
-  const g = c.getContext('2d'),
+  const g = c.getContext("2d"),
     fy = Math.round((JH + 8 - CL_Y0) * CL_K);
   const sky = g.createLinearGradient(0, 0, 0, fy);
-  sky.addColorStop(0, cssColor('--sky1'));
-  sky.addColorStop(0.75, cssColor('--sky2'));
+  sky.addColorStop(0, cssColor("--sky1"));
+  sky.addColorStop(0.75, cssColor("--sky2"));
   g.fillStyle = sky;
   g.fillRect(0, 0, CL_W, fy);
   const hh = Math.round(CL_JH * 0.3);
   g.save();
   g.translate(-CL_W * 0.2, fy - hh);
   g.scale(CL_W / 700, hh / 260);
-  g.fillStyle = cssColor('--h1');
-  g.fill(new Path2D('M0 120C180 30 380 40 560 110S920 20 1200 90V260H0Z'));
-  g.fillStyle = cssColor('--h2');
-  g.fill(new Path2D('M0 190C220 110 470 150 660 185S1010 120 1200 170V260H0Z'));
+  g.fillStyle = cssColor("--h1");
+  g.fill(new Path2D("M0 120C180 30 380 40 560 110S920 20 1200 90V260H0Z"));
+  g.fillStyle = cssColor("--h2");
+  g.fill(new Path2D("M0 190C220 110 470 150 660 185S1010 120 1200 170V260H0Z"));
   g.restore();
-  g.fillStyle = cssColor('--cloth');
+  g.fillStyle = cssColor("--cloth");
   g.fillRect(0, fy, CL_W, CL_JH - fy);
-  g.fillStyle = cssColor('--check');
+  g.fillStyle = cssColor("--check");
   for (let x = 0; x < CL_W; x += 24) g.fillRect(x, fy, 12, CL_JH - fy);
-  for (let y = fy; y < CL_JH; y += 24) g.fillRect(0, y, CL_W, Math.min(12, CL_JH - y));
-  g.fillStyle = '#fff';
+  for (let y = fy; y < CL_JH; y += 24)
+    g.fillRect(0, y, CL_W, Math.min(12, CL_JH - y));
+  g.fillStyle = "#fff";
   g.fillRect(0, CL_JH, CL_W, CL_FOOT);
-  g.fillStyle = 'rgba(29,43,79,.12)';
+  g.fillStyle = "rgba(29,43,79,.12)";
   g.fillRect(0, CL_JH, CL_W, 2);
-  g.font = '700 18px Fredoka,system-ui,sans-serif';
-  g.textBaseline = 'middle';
-  g.textAlign = 'left';
+  g.font = "700 18px Fredoka,system-ui,sans-serif";
+  g.textBaseline = "middle";
+  g.textAlign = "left";
   const y = CL_JH + CL_FOOT / 2 + 1;
-  g.fillStyle = '#ff4d6d';
-  g.fillText('Fruit', 12, y);
-  g.fillStyle = '#ff9a26';
-  g.fillText('Smiles', 12 + g.measureText('Fruit ').width, y);
+  g.fillStyle = "#ff4d6d";
+  g.fillText("Fruit", 12, y);
+  g.fillStyle = "#ff9a26";
+  g.fillText("Smiles", 12 + g.measureText("Fruit ").width, y);
   return c;
 }
 // after each drawn frame: keep a copy of the jar's part of the screen, at most 15 a second, the last 5 seconds' worth
 function clipGrab() {
-  if (!playing || paused || clip.open || (over && time - clip.overT > 1.2)) return;
+  if (
+    !game.playing ||
+    game.paused ||
+    clip.open ||
+    (game.over && clock.time - clip.overT > 1.2)
+  )
+    return;
   const lastF = clip.frames[clip.frames.length - 1];
-  if (lastF && time - lastF.t < 1 / CLIP_FPS - 0.002) return;
+  if (lastF && clock.time - lastF.t < 1 / CLIP_FPS - 0.002) return;
   const t0 = performance.now();
-  while (clip.frames.length && clip.frames[0].t <= time - CLIP_SEC) clip.pool.push(clip.frames.shift());
+  while (clip.frames.length && clip.frames[0].t <= clock.time - CLIP_SEC)
+    clip.pool.push(clip.frames.shift());
   let f = clip.pool.pop();
   if (!f) {
-    const c = document.createElement('canvas');
+    const c = document.createElement("canvas");
     c.width = CL_W;
     c.height = CL_H;
-    f = { c, g: c.getContext('2d') };
+    f = { c, g: c.getContext("2d") };
   }
   if (!clip.bg) clip.bg = clipBackdrop();
   const g = f.g;
   g.drawImage(clip.bg, 0, 0);
   // the source stays inside the screen's canvas: Safari draws nothing for a rectangle that runs off it
-  let sx = dpr * (OX + CL_X0 * S),
-    sy = dpr * (OY + CL_Y0 * S),
-    sw = (dpr * S * CL_W) / CL_K,
-    sh = (dpr * S * CL_JH) / CL_K,
+  let sx = view.dpr * (view.OX + CL_X0 * view.S),
+    sy = view.dpr * (view.OY + CL_Y0 * view.S),
+    sw = (view.dpr * view.S * CL_W) / CL_K,
+    sh = (view.dpr * view.S * CL_JH) / CL_K,
     dx = 0,
     dy = 0,
     dw = CL_W,
@@ -4974,17 +5597,18 @@ function clipGrab() {
     dh -= o * ky;
   }
   if (sw > 1 && sh > 1) g.drawImage(cv, sx, sy, sw, sh, dx, dy, dw, dh);
-  g.font = '700 18px Fredoka,system-ui,sans-serif';
-  g.textAlign = 'right';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#1d2b4f';
-  g.fillText(score.toLocaleString(), CL_W - 12, CL_JH + CL_FOOT / 2 + 1);
+  g.font = "700 18px Fredoka,system-ui,sans-serif";
+  g.textAlign = "right";
+  g.textBaseline = "middle";
+  g.fillStyle = "#1d2b4f";
+  g.fillText(scores.score.toLocaleString(), CL_W - 12, CL_JH + CL_FOOT / 2 + 1);
   for (const e of clip.events) {
-    const a = time - e.t;
-    if (a >= 0 && a < BADGE && !(e.end && time - e.end >= 0.25)) clipBadge(g, e, a);
+    const a = clock.time - e.t;
+    if (a >= 0 && a < BADGE && !(e.end && clock.time - e.end >= 0.25))
+      clipBadge(g, e, a);
   }
-  f.t = time;
-  f.score = score;
+  f.t = clock.time;
+  f.score = scores.score;
   clip.frames.push(f);
   clip.ver++;
   clip.cost += performance.now() - t0;
@@ -4995,37 +5619,44 @@ function clipGrab() {
 // the fruit you're holding, most of the time), hold,
 // then fade. Badges used close together stack, up to three.
 const BADGE = 1.8,
-  BFONT = '700 16px Fredoka,system-ui,sans-serif',
-  BNAME = { ...PNAME, blend: 'Blender', party: 'Fruit Party' },
+  BFONT = "700 16px Fredoka,system-ui,sans-serif",
+  BNAME = { ...PNAME, blend: "Blender", party: "Fruit Party" },
   clipIcons = {},
-  bctx = document.createElement('canvas').getContext('2d');
+  bctx = document.createElement("canvas").getContext("2d");
 // each icon as an image, from the button it lives on (power-up tray, Undo, Blender)
 for (const [k, sel] of [
-  ...PW.map(([k]) => [k, '#p_' + k + ' svg']),
-  ['undo', '#pUndo svg'],
-  ['blend', '#blendB svg'],
-  ['party', '#partyB svg'],
+  ...PW.map(([k]) => [k, "#p_" + k + " svg"]),
+  ["undo", "#pUndo svg"],
+  ["blend", "#blendB svg"],
+  ["party", "#partyB svg"],
 ]) {
   const sv = document.querySelector(sel);
   if (!sv) continue;
   const c = sv.cloneNode(true);
-  c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  c.setAttribute('width', '48');
-  c.setAttribute('height', '48');
-  c.setAttribute('style', 'color:#1d2b4f');
+  c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  c.setAttribute("width", "48");
+  c.setAttribute("height", "48");
+  c.setAttribute("style", "color:#1d2b4f");
   const im = new Image();
-  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+  im.src =
+    "data:image/svg+xml;charset=utf-8," +
+    encodeURIComponent(new XMLSerializer().serializeToString(c));
   clipIcons[k] = im;
 }
 function clipPower(k) {
-  const used = new Set(clip.events.filter(e => time - e.t < BADGE && !e.end).map(e => e.slot));
+  const used = new Set(
+    clip.events
+      .filter((e) => clock.time - e.t < BADGE && !e.end)
+      .map((e) => e.slot),
+  );
   let slot = 0;
   while (used.has(slot) && slot < 2) slot++;
-  clip.events.push({ k, t: time, slot, end: 0 });
+  clip.events.push({ k, t: clock.time, slot, end: 0 });
 }
 // a Rainbow taken back before it drops wasn't used after all: its badge goes
 function clipPowerBack(k) {
-  for (const e of clip.events) if (e.k === k && !e.end && time - e.t < BADGE) e.end = time;
+  for (const e of clip.events)
+    if (e.k === k && !e.end && clock.time - e.t < BADGE) e.end = clock.time;
 }
 function badgeBox(e) {
   bctx.font = BFONT;
@@ -5041,27 +5672,27 @@ function clipBadge(g, e, a) {
   const al =
     Math.min(1, a / 0.12) *
     (a > BADGE - 0.35 ? (BADGE - a) / 0.35 : 1) *
-    (e.end ? Math.max(0, 1 - (time - e.end) / 0.25) : 1);
+    (e.end ? Math.max(0, 1 - (clock.time - e.end) / 0.25) : 1);
   if (al <= 0) return;
   g.save();
   g.globalAlpha = al;
   g.translate(b.x + b.w / 2, b.y + b.h / 2);
   g.scale(s, s);
   g.translate(-b.w / 2, -b.h / 2);
-  g.fillStyle = 'rgba(0,40,60,.25)';
+  g.fillStyle = "rgba(0,40,60,.25)";
   g.beginPath();
   g.roundRect(0, 3, b.w, b.h, b.h / 2);
   g.fill();
-  g.fillStyle = '#fff';
+  g.fillStyle = "#fff";
   g.beginPath();
   g.roundRect(0, 0, b.w, b.h, b.h / 2);
   g.fill();
   const im = clipIcons[e.k];
   if (im && im.complete && im.naturalWidth) g.drawImage(im, 8, 5, 22, 22);
   g.font = BFONT;
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#1d2b4f';
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillStyle = "#1d2b4f";
   g.fillText(BNAME[e.k], 36, b.h / 2 + 1);
   g.restore();
 }
@@ -5074,24 +5705,24 @@ function clipClear() {
 }
 function clipUI() {
   const ok = clip.frames.length >= CLIP_MIN;
-  $('clipB').disabled = !ok;
-  $('oClip').hidden = !ok;
+  $("clipB").disabled = !ok;
+  $("oClip").hidden = !ok;
   clipLabels();
 }
 function clipLabels() {
-  const v = clip.dl ? 'Save' : 'Make';
-  $('clipGif').textContent = v + ' GIF';
-  $('clipWebp').textContent = v + ' WebP';
-  $('clipGif').disabled = $('clipWebp').disabled = clip.busy;
-  $('clipWebp').hidden = !canWebp;
-  $('clipBtns').classList.toggle('one', !canWebp);
+  const v = clip.dl ? "Save" : "Make";
+  $("clipGif").textContent = v + " GIF";
+  $("clipWebp").textContent = v + " WebP";
+  $("clipGif").disabled = $("clipWebp").disabled = clip.busy;
+  $("clipWebp").hidden = !canWebp;
+  $("clipBtns").classList.toggle("one", !canWebp);
 }
 function clipMsg(t) {
-  $('clipMsg').textContent = t;
+  $("clipMsg").textContent = t;
 }
 // when each frame starts (seconds from the first) and how long the clip runs: the last frame lingers a moment
 function clipTimes(fr) {
-  const t = fr.map(f => f.t - fr[0].t);
+  const t = fr.map((f) => f.t - fr[0].t);
   return { t, end: t[t.length - 1] + 1 / CLIP_FPS + CLIP_HOLD };
 }
 function clipDurs(fr) {
@@ -5102,25 +5733,25 @@ function clipOpen(from) {
   if (clip.open || clip.frames.length < CLIP_MIN) return;
   clip.open = true;
   clip.from = from;
-  if (from === 'play') {
-    paused = true;
-    pressing = false;
-    setMode('');
+  if (from === "play") {
+    game.paused = true;
+    input.pressing = false;
+    setMode("");
     musicSync();
   }
   clip.shown = clip.frames.slice();
   clip.shownVer = clip.ver;
-  clipMsg('');
+  clipMsg("");
   clipShow(null);
   clipLabels();
-  $('clip').hidden = false;
+  $("clip").hidden = false;
   clip.ret = document.activeElement;
-  $('clip').querySelector('.card').focus({ preventScroll: true });
+  $("clip").querySelector(".card").focus({ preventScroll: true });
   const { t, end } = clipTimes(clip.shown),
-    g = $('clipC').getContext('2d'),
+    g = $("clipC").getContext("2d"),
     t0 = performance.now();
   let cur = -1;
-  const tick = now => {
+  const tick = (now) => {
     if (!clip.open) return;
     const e = ((now - t0) / 1000) % end;
     let i = 0;
@@ -5137,10 +5768,10 @@ function clipClose() {
   if (!clip.open) return;
   clip.open = false;
   cancelAnimationFrame(clip.raf);
-  $('clip').hidden = true;
+  $("clip").hidden = true;
   if (clip.ret && clip.ret.focus) clip.ret.focus({ preventScroll: true });
-  if (clip.from === 'play') {
-    paused = false;
+  if (clip.from === "play") {
+    game.paused = false;
     musicSync();
   }
 }
@@ -5148,20 +5779,20 @@ function clipClose() {
 function clipShow(blob) {
   if (clip.url) {
     URL.revokeObjectURL(clip.url);
-    clip.url = '';
+    clip.url = "";
   }
-  const im = $('clipImg');
+  const im = $("clipImg");
   if (blob) {
     clip.url = URL.createObjectURL(blob);
     im.src = clip.url;
-  } else im.removeAttribute('src');
+  } else im.removeAttribute("src");
   im.hidden = !blob;
-  $('clipC').hidden = !!blob;
+  $("clipC").hidden = !!blob;
 }
-const idle = () => new Promise(r => setTimeout(r, 0));
+const idle = () => new Promise((r) => setTimeout(r, 0));
 async function clipSave(fmt) {
   if (clip.busy || !clip.open) return;
-  const name = fmt === 'gif' ? 'GIF' : 'WebP';
+  const name = fmt === "gif" ? "GIF" : "WebP";
   clip.busy = true;
   clipLabels();
   let made = false;
@@ -5169,8 +5800,12 @@ async function clipSave(fmt) {
     let f = clip.files[fmt];
     if (!f || f.ver !== clip.shownVer) {
       clipMsg(`Making your ${name}…`);
-      const prog = p => clipMsg(`Making your ${name}… ${Math.round(p * 100)}%`);
-      const blob = fmt === 'gif' ? await makeGif(clip.shown, prog) : await makeWebp(clip.shown, prog);
+      const prog = (p) =>
+        clipMsg(`Making your ${name}… ${Math.round(p * 100)}%`);
+      const blob =
+        fmt === "gif"
+          ? await makeGif(clip.shown, prog)
+          : await makeWebp(clip.shown, prog);
       f = clip.files[fmt] = { ver: clip.shownVer, blob };
       clip.made++;
     }
@@ -5178,38 +5813,44 @@ async function clipSave(fmt) {
     if (!clip.open) return;
     clipShow(f.blob);
     if (!clip.dl) {
-      clipMsg('Saving files isn’t available here. Press and hold the replay (or right-click it) to keep it.');
+      clipMsg(
+        "Saving files isn’t available here. Press and hold the replay (or right-click it) to keep it.",
+      );
       return;
     }
-    clipMsg('');
+    clipMsg("");
     const r = await clip.dl.save({
       filename: `fruit-smiles-${clip.shown[clip.shown.length - 1].score}.${fmt}`,
       data: f.blob,
     });
-    clipMsg(r && r.status === 'shared' ? 'Shared! Make another any time.' : 'Saved! Now send it to a friend.');
+    clipMsg(
+      r && r.status === "shared"
+        ? "Shared! Make another any time."
+        : "Saved! Now send it to a friend.",
+    );
   } catch (e) {
     const c = e && e.code;
     if (!made) clipMsg(`Couldn’t make the ${name}.`);
     else {
       clipMsg(
-        c === 'declined'
-          ? 'Not saved.'
-          : c === 'needs_tap'
+        c === "declined"
+          ? "Not saved."
+          : c === "needs_tap"
             ? `Your ${name} is ready. Tap Save ${name} again to share it.`
-            : c === 'rate_limited'
-              ? 'One moment, then try again.'
-              : c === 'too_large'
-                ? 'That file is too big to save here.'
-                : c === 'host_unavailable'
-                  ? 'This app can’t save files. Open the game in a browser to save your replay.'
-                  : 'Couldn’t save it here. Press and hold the replay (or right-click it) to keep it.',
+            : c === "rate_limited"
+              ? "One moment, then try again."
+              : c === "too_large"
+                ? "That file is too big to save here."
+                : c === "host_unavailable"
+                  ? "This app can’t save files. Open the game in a browser to save your replay."
+                  : "Couldn’t save it here. Press and hold the replay (or right-click it) to keep it.",
       );
       if (
-        c === 'host_unavailable' ||
-        c === 'unavailable' ||
-        c === 'not_granted' ||
-        c === 'capability_disabled' ||
-        c === 'capability_removed'
+        c === "host_unavailable" ||
+        c === "unavailable" ||
+        c === "not_granted" ||
+        c === "capability_disabled" ||
+        c === "capability_removed"
       )
         clip.dl = null;
     }
@@ -5223,7 +5864,7 @@ async function clipSave(fmt) {
 function Bytes() {
   let a = new Uint8Array(1 << 16),
     n = 0;
-  const room = k => {
+  const room = (k) => {
     if (n + k > a.length) {
       const b = new Uint8Array(Math.max(a.length * 2, n + k));
       b.set(a.subarray(0, n));
@@ -5258,7 +5899,7 @@ function Bytes() {
 }
 // GIF: one palette for the whole clip, from a median cut over every frame's colours
 function medianCut(cnt, sr, sg, sb, n) {
-  const mk = bins => {
+  const mk = (bins) => {
     const lo = [31, 31, 31],
       hi = [0, 0, 0];
     let c = 0;
@@ -5300,7 +5941,7 @@ function medianCut(cnt, sr, sg, sb, n) {
     }
     boxes.splice(bi, 1, mk(s.slice(0, cut)), mk(s.slice(cut)));
   }
-  return boxes.map(B => {
+  return boxes.map((B) => {
     let c = 0,
       r = 0,
       g = 0,
@@ -5331,7 +5972,7 @@ function lzw(px, o) {
     bl = 0;
   const blk = new Uint8Array(255);
   lzwGen++;
-  const out = v => {
+  const out = (v) => {
     blk[bl++] = v;
     if (bl === 255) {
       o.byte(255);
@@ -5339,7 +5980,7 @@ function lzw(px, o) {
       bl = 0;
     }
   };
-  const put = c => {
+  const put = (c) => {
     acc |= c << nb;
     nb += size;
     while (nb >= 8) {
@@ -5436,7 +6077,8 @@ async function makeGif(fr, tick) {
       q = new Uint8Array(px);
     data[k] = null;
     for (let i = 0, j = 0; i < px; i++, j += 4)
-      q[i] = map[((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3)];
+      q[i] =
+        map[((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3)];
     acc += ds[k];
     const c = Math.round(acc * 100) - sent;
     sent += c;
@@ -5459,7 +6101,7 @@ async function makeGif(fr, tick) {
     }
   }
   const o = Bytes();
-  o.str('GIF89a');
+  o.str("GIF89a");
   o.u16(CL_W);
   o.u16(CL_H);
   o.byte(0xf7);
@@ -5472,7 +6114,7 @@ async function makeGif(fr, tick) {
     o.byte(p[2]);
   }
   o.bytes([0x21, 0xff, 11]);
-  o.str('NETSCAPE2.0');
+  o.str("NETSCAPE2.0");
   o.bytes([3, 1, 0, 0, 0]);
   for (let k = 0; k < idx.length; k++) {
     const q = idx[k],
@@ -5499,7 +6141,8 @@ async function makeGif(fr, tick) {
         h = y1 - y0 + 1;
       pix = new Uint8Array(w * h);
       for (let y = 0; y < h; y++)
-        for (let x = 0, i = (y0 + y) * CL_W + x0; x < w; x++, i++) pix[y * w + x] = q[i] === p[i] ? 255 : q[i];
+        for (let x = 0, i = (y0 + y) * CL_W + x0; x < w; x++, i++)
+          pix[y * w + x] = q[i] === p[i] ? 255 : q[i];
     }
     o.bytes([0x21, 0xf9, 4, p ? 5 : 4]);
     o.u16(Math.max(2, cs[k]));
@@ -5516,7 +6159,7 @@ async function makeGif(fr, tick) {
     await idle();
   }
   o.byte(0x3b);
-  return new Blob([o.out()], { type: 'image/gif' });
+  return new Blob([o.out()], { type: "image/gif" });
 }
 // WebP: the browser encodes each frame, and they are packed into one animated WebP. As in the GIF, a frame after the
 // first holds only the rectangle that changed, and a frame with no change adds its time to the one before.
@@ -5525,7 +6168,9 @@ function riffChunks(u) {
   let p = 12;
   while (p + 8 <= u.length) {
     const id = String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]),
-      sz = (u[p + 4] | (u[p + 5] << 8) | (u[p + 6] << 16) | (u[p + 7] << 24)) >>> 0,
+      sz =
+        (u[p + 4] | (u[p + 5] << 8) | (u[p + 6] << 16) | (u[p + 7] << 24)) >>>
+        0,
       end = p + 8 + sz + (sz & 1);
     out.push({ id, raw: u.subarray(p, Math.min(end, u.length)) });
     p = end;
@@ -5535,12 +6180,14 @@ function riffChunks(u) {
 async function makeWebp(fr, tick) {
   const ds = clipDurs(fr),
     fs = [],
-    tmp = document.createElement('canvas'),
-    tg = tmp.getContext('2d');
+    tmp = document.createElement("canvas"),
+    tg = tmp.getContext("2d");
   let alpha = false,
     prev = null;
   for (let k = 0; k < fr.length; k++) {
-    const cur = new Uint32Array(fr[k].g.getImageData(0, 0, CL_W, CL_H).data.buffer);
+    const cur = new Uint32Array(
+      fr[k].g.getImageData(0, 0, CL_W, CL_H).data.buffer,
+    );
     let x0 = 0,
       y0 = 0,
       x1 = CL_W - 1,
@@ -5572,32 +6219,32 @@ async function makeWebp(fr, tick) {
     tmp.width = w;
     tmp.height = h;
     tg.drawImage(fr[k].c, x0, y0, w, h, 0, 0, w, h);
-    const blob = await new Promise(r => tmp.toBlob(r, 'image/webp', 0.85));
-    if (!blob || blob.type !== 'image/webp') throw new Error('no webp');
+    const blob = await new Promise((r) => tmp.toBlob(r, "image/webp", 0.85));
+    if (!blob || blob.type !== "image/webp") throw new Error("no webp");
     const ch = riffChunks(new Uint8Array(await blob.arrayBuffer())).filter(
-      c => c.id === 'VP8 ' || c.id === 'VP8L' || c.id === 'ALPH',
+      (c) => c.id === "VP8 " || c.id === "VP8L" || c.id === "ALPH",
     );
-    if (!ch.length) throw new Error('no webp');
-    if (ch.some(c => c.id === 'ALPH')) alpha = true;
+    if (!ch.length) throw new Error("no webp");
+    if (ch.some((c) => c.id === "ALPH")) alpha = true;
     fs.push({ ch, x0, y0, w, h, s: ds[k] });
     tick((k + 1) / fr.length);
   }
   const o = Bytes(),
-    u24 = v => {
+    u24 = (v) => {
       o.byte(v & 255);
       o.byte((v >> 8) & 255);
       o.byte((v >> 16) & 255);
     };
-  o.str('RIFF');
+  o.str("RIFF");
   o.u32(0);
-  o.str('WEBP');
-  o.str('VP8X');
+  o.str("WEBP");
+  o.str("VP8X");
   o.u32(10);
   o.byte(alpha ? 0x12 : 0x02);
   o.bytes([0, 0, 0]);
   u24(CL_W - 1);
   u24(CL_H - 1);
-  o.str('ANIM');
+  o.str("ANIM");
   o.u32(6);
   o.bytes([255, 255, 255, 255, 0, 0]);
   let acc = 0,
@@ -5606,7 +6253,7 @@ async function makeWebp(fr, tick) {
     acc += f.s;
     const ms = Math.max(20, Math.round(acc * 1000) - sent);
     sent += ms;
-    o.str('ANMF');
+    o.str("ANMF");
     o.u32(16 + f.ch.reduce((a, c) => a + c.raw.length, 0));
     u24(f.x0 / 2);
     u24(f.y0 / 2);
@@ -5618,64 +6265,64 @@ async function makeWebp(fr, tick) {
   }
   const u = o.out();
   new DataView(u.buffer, u.byteOffset).setUint32(4, u.length - 8, true);
-  return new Blob([u], { type: 'image/webp' });
+  return new Blob([u], { type: "image/webp" });
 }
-$('clipB').onclick = () => {
+$("clipB").onclick = () => {
   audio();
-  clipOpen('play');
+  clipOpen("play");
 };
-$('oClip').onclick = () => clipOpen('over');
-$('clipBack').onclick = clipClose;
-$('clipGif').onclick = () => clipSave('gif');
-$('clipWebp').onclick = () => clipSave('webp');
+$("oClip").onclick = () => clipOpen("over");
+$("clipBack").onclick = clipClose;
+$("clipGif").onclick = () => clipSave("gif");
+$("clipWebp").onclick = () => clipSave("webp");
 clipUI();
 
 if (window.__FS_TEST__)
   window.__fs = {
     get s() {
       return {
-        score,
-        best,
-        stars,
-        bestStars,
-        recent: [...recent],
-        pw: { ...pw },
-        pending: { ...pending },
-        n: balls.length,
-        tiers: balls.map(b => b.t),
-        nextPower,
-        powerFrom,
-        blend: !!blend,
-        party: !!party,
-        shock: !!shock,
-        combo,
-        snap: !!snap,
-        over,
-        paused,
-        playing,
+        score: scores.score,
+        best: scores.best,
+        stars: scores.stars,
+        bestStars: scores.bestStars,
+        recent: [...rewards.recent],
+        pw: { ...rewards.pw },
+        pending: { ...ui.pending },
+        n: contents.balls.length,
+        tiers: contents.balls.map((b) => b.t),
+        nextPower: rewards.nextPower,
+        powerFrom: rewards.powerFrom,
+        blend: !!specials.blend,
+        party: !!specials.party,
+        shock: !!specials.shock,
+        combo: scores.combo,
+        snap: !!history.snap,
+        over: game.over,
+        paused: game.paused,
+        playing: game.playing,
         musicOn: musicOn(),
-        muted,
-        vol,
+        muted: snd.muted,
+        vol: snd.vol,
         musOn: mus.on,
-        track: skinOf('music').id,
+        track: skinOf("music").id,
         musAt: mus.el ? mus.el.currentTime : 0,
-        page,
+        page: ui.page,
         jar: jarSkin().id,
-        scene: skinOf('scene').id,
-        acState: ac ? ac.state : 'none',
-        held,
-        next,
-        mode,
-        last: lastDrop,
-        cancelling: pressing && cancelAim,
-        shake: shakeAmp,
+        scene: skinOf("scene").id,
+        acState: snd.ac ? snd.ac.state : "none",
+        held: hand.held,
+        next: hand.next,
+        mode: game.mode,
+        last: danger.lastDrop,
+        cancelling: input.pressing && input.cancelAim,
+        shake: fx.shakeAmp,
       };
     },
     get ac() {
-      return ac;
+      return snd.ac;
     },
     balls: () =>
-      balls.map(b => ({
+      contents.balls.map((b) => ({
         t: b.t,
         x: b.x,
         y: b.y,
@@ -5687,7 +6334,7 @@ if (window.__FS_TEST__)
         top: topOf(b),
         hx: b.hx,
         hy: b.hy,
-        parts: place(b).map(p => ({ x: p.x, y: p.y, hx: p.hx, hy: p.hy })),
+        parts: place(b).map((p) => ({ x: p.x, y: p.y, hx: p.hx, hy: p.hy })),
         sq: squash(b),
       })),
     icon: (g, t, cx, cy, w, h, mood) => icon(g, t, cx, cy, w, h, mood),
@@ -5696,44 +6343,44 @@ if (window.__FS_TEST__)
     GEO,
     get style() {
       return {
-        id: Object.keys(STYLES).find(k => STYLES[k] === style),
-        loaded: !!sheet,
-        shapes: SHAPE,
-        fruit: style.fruit || null,
-        img: style.img || null,
+        id: Object.keys(STYLES).find((k) => STYLES[k] === art.style),
+        loaded: !!art.sheet,
+        shapes: art.SHAPE,
+        fruit: art.style.fruit || null,
+        img: art.style.img || null,
       };
     },
     spawn: (t, x, y, a) => {
       spawn(t, x, y, 0, 0, 0, a);
     },
-    tier: name => T.findIndex(f => f[0] === name),
+    tier: (name) => T.findIndex((f) => f[0] === name),
     clear: () => {
-      balls = [];
+      contents.balls = [];
     },
     give: (k, n) => {
-      pw[k] = (pw[k] || 0) + (n || 1);
+      rewards.pw[k] = (rewards.pw[k] || 0) + (n || 1);
       hud();
     },
     T,
     set noMerge(v) {
-      noMerge = v;
+      game.noMerge = v;
     },
     set shapes(v) {
-      showShapes = v;
+      game.showShapes = v;
     },
     set roll(v) {
-      ROLL = v;
+      world.ROLL = v;
     },
-    setScore: v => {
-      score = v;
+    setScore: (v) => {
+      scores.score = v;
       checkPowers();
       hud();
     },
-    setStars: n => {
-      stars = n;
+    setStars: (n) => {
+      scores.stars = n;
       hud();
     },
-    toScreen: (x, y) => ({ x: OX + x * S, y: OY + y * S }),
+    toScreen: (x, y) => ({ x: view.OX + x * view.S, y: view.OY + y * view.S }),
     JW,
     JH,
     MAX,
@@ -5742,8 +6389,13 @@ if (window.__FS_TEST__)
     get clip() {
       const f = clip.frames;
       return {
-        events: clip.events.map(e => ({ k: e.k, t: e.t, end: e.end, slot: e.slot })),
-        ts: f.map(x => x.t),
+        events: clip.events.map((e) => ({
+          k: e.k,
+          t: e.t,
+          end: e.end,
+          slot: e.slot,
+        })),
+        ts: f.map((x) => x.t),
         n: f.length,
         span: f.length ? f[f.length - 1].t - f[0].t : 0,
         last: f.length ? f[f.length - 1].t : 0,
@@ -5751,7 +6403,7 @@ if (window.__FS_TEST__)
         busy: clip.busy,
         cost: clip.grabs ? clip.cost / clip.grabs : 0,
         webp: canWebp,
-        dl: clip.dl === undefined ? 'pending' : clip.dl ? 'ok' : 'none',
+        dl: clip.dl === undefined ? "pending" : clip.dl ? "ok" : "none",
         made: clip.made,
         W: CL_W,
         H: CL_H,
@@ -5760,24 +6412,29 @@ if (window.__FS_TEST__)
     },
     clipBadgeBox: (k, slot) => badgeBox({ k, slot: slot || 0 }),
     clipIconsReady: () =>
-      Object.fromEntries(Object.entries(clipIcons).map(([k, im]) => [k, im.complete && im.naturalWidth > 0])),
-    clipCanvas: i => {
+      Object.fromEntries(
+        Object.entries(clipIcons).map(([k, im]) => [
+          k,
+          im.complete && im.naturalWidth > 0,
+        ]),
+      ),
+    clipCanvas: (i) => {
       const f = clip.open ? clip.shown : clip.frames;
       return f[i < 0 ? f.length + i : i].c;
     },
     toClip: (x, y) => ({ x: (x - CL_X0) * CL_K, y: (y - CL_Y0) * CL_K }),
     get time() {
-      return time;
+      return clock.time;
     },
     seedDemo: () => seedBlenderDemo(),
     seedMega: () => seedMegaDemo(),
     seedParty: () => seedPartyDemo(),
     get keep() {
-      const K = blend && blend.keep;
+      const K = specials.blend && specials.blend.keep;
       return K ? { t: K.b.t, x: K.b.x, y: K.b.y, r: K.b.r, R: K.b.R } : null;
     },
     get texts() {
-      return texts.map(t => ({
+      return fx.texts.map((t) => ({
         txt: t.txt,
         wait: t.wait || 0,
         on: !(t.wait > 0),
@@ -5787,15 +6444,16 @@ if (window.__FS_TEST__)
       }));
     },
     get demo() {
-      return demo;
+      return game.demo;
     },
   };
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
 // a saved choice that is no longer offered (Classic, say) goes back to the default
 {
-  const saved = store.get('fs_style', '');
+  const saved = store.get("fs_style", "");
   useStyle(
-    new URLSearchParams(location.search).get('style') || (STYLES[saved] && !STYLES[saved].hidden ? saved : 'cartoon'),
+    new URLSearchParams(location.search).get("style") ||
+      (STYLES[saved] && !STYLES[saved].hidden ? saved : "cartoon"),
   );
 }
 storeArt();
@@ -5806,7 +6464,7 @@ preloadStyles();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   layout();
   clip.bg = null;
-  ladder($('lad1'));
+  ladder($("lad1"));
   drawNext();
 });
-setTimeout(() => ladder($('lad1')), 300);
+setTimeout(() => ladder($("lad1")), 300);
