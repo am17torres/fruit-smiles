@@ -88,3 +88,13 @@ test('the deploy copies every file and folder the page loads', () => {
   assert.ok(local.includes('styles') && local.includes('music') && local.includes('og.png'), `found ${local.join(', ')}`);
   for (const u of local) assert.ok(copied.includes(u), `${u} is loaded by the page but not deployed`);
 });
+
+test('the Fredoka font ships with the game, so every player and test measures the same letters', () => {
+  assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html), 'no font from Google');
+  for (const f of ['fredoka-latin.woff2', 'fredoka-latin-ext.woff2']) {
+    const b = fs.readFileSync(path.join(ROOT, 'fonts', f));
+    assert.equal(b.subarray(0, 4).toString('latin1'), 'wOF2', f);
+    assert.ok(html.includes(`url("fonts/${f}")`), `${f} is in an @font-face`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'fonts', 'OFL.txt')), "the font's licence travels with it");
+});

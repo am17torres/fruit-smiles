@@ -4,7 +4,7 @@ The tests are split by kind, one file each in `tests/`, so a change only waits f
 
 | suite | file | covers | about |
 |---|---|---|---|
-| meta | `meta.test.cjs` | link-preview tags, icons, manifest, what the deploy copies (no browser) | 1 s |
+| meta | `meta.test.cjs` | link-preview tags, icons, manifest, the bundled font, what the deploy copies (no browser) | 1 s |
 | audio | `audio.test.cjs` | music, effects, the volume slider, interruptions | 30 s |
 | powerups | `powerups.test.cjs` | rewards, Blender, Fruit Party, Undo | 2 min |
 | splash | `splash.test.cjs` | Mega splash, stars, score and best, a jar too full | 1.5 min |

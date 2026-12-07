@@ -31,8 +31,6 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: Font probe (temporary diagnostic)
-        run: node tools/font-probe.cjs
       - name: Full test suite
         run: npm run test:full
 
@@ -51,7 +49,7 @@ jobs:
       - name: Only the files the site serves
         run: |
           mkdir _site
-          cp -r index.html og.png favicon.ico manifest.webmanifest .nojekyll icons styles music _site/
+          cp -r index.html og.png favicon.ico manifest.webmanifest .nojekyll icons fonts styles music _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
