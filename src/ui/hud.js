@@ -32,6 +32,28 @@ export class Hud {
     this.#sfx = sfx;
   }
 
+  // the power-up buttons, at the end of the tray (after Undo, the Blender and Fruit Party); then every icon's artwork
+  // centred in its box, so each sits on the same line whatever its shape
+  buildTray() {
+    $('tray').insertAdjacentHTML(
+      'beforeend',
+      PW.map(
+        ([k, l, ic]) =>
+          `<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`,
+      ).join(''),
+    );
+    for (const sv of document.querySelectorAll('.pw svg')) {
+      try {
+        const g = sv.getBBox();
+        if (g.width)
+          sv.setAttribute(
+            'viewBox',
+            `${(g.x + g.width / 2 - 12).toFixed(2)} ${(g.y + g.height / 2 - 12).toFixed(2)} 24 24`,
+          );
+      } catch (e) {}
+    }
+  }
+
   refresh() {
     const ui = this.#ui,
       game = this.#game,

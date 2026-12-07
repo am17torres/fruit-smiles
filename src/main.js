@@ -1,7 +1,6 @@
 import { AudioEngine } from './audio/engine.js';
 import { MusicPlayer } from './audio/music.js';
 import { Sfx } from './audio/sfx.js';
-import { T } from './content/fruits.js';
 import { PW } from './content/powerups.js';
 import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
@@ -15,9 +14,10 @@ import { JarRenderer } from './render/jar-renderer.js';
 import { InstantReplay } from './replay/instant-replay.js';
 import { testApi } from './testing/test-api.js';
 import { Guide } from './ui/guide.js';
-import { Hud, STAR, reduceMotion } from './ui/hud.js';
+import { Hud, reduceMotion } from './ui/hud.js';
 import { Layout, Viewport } from './ui/layout.js';
 import { Pages } from './ui/pages.js';
+import { Session } from './ui/session.js';
 import { Skins } from './ui/skins.js';
 import { StorePage } from './ui/store-page.js';
 
@@ -28,10 +28,10 @@ const view = new Viewport();
 const shapes = new FruitShapes();
 // the game itself: the jar of fruit and the rules of play (see game/game.js)
 const game = new Game({ shapes, store });
-const { clock, scores, records, hand, rewards, undoHistory } = game;
+const { clock, records, hand } = game;
 // the fruit's look, and the skins (jar, scene, song) picked in the Store
 const art = new ArtStyle({ shapes, game, artChanged: () => artChanged() });
-const skins = new Skins({ store, musicSync: () => musicSync() });
+const skins = new Skins({ store, musicSync: () => session.musicSync() });
 // how a fruit is painted, in the current style (see render/fruit-painter.js)
 const painter = new FruitPainter({ art, clock, shapes });
 // the sound: the engine everything plays through, the sound effects (they play the game's events themselves), and the
@@ -40,7 +40,7 @@ const sound = new AudioEngine({
   muted: store.get('fs_mute', false),
   vol: Math.min(100, Math.max(0, +store.get('fs_vol', 80) || 0)),
   onContext: () => music.lost(),
-  onRunning: () => musicSync(),
+  onRunning: () => session.musicSync(),
 });
 const sfx = new Sfx(sound, game).listen(game.events);
 const music = new MusicPlayer(sound);
@@ -78,9 +78,9 @@ game.events
   })
   .on('revived', () => {
     $('over').hidden = true;
-    musicSync();
+    session.musicSync();
   })
-  .on('gameOver', () => showGameOver())
+  .on('gameOver', () => session.showGameOver())
   .on('powerUsed', k => replay.power(k))
   .on('powerReturned', k => replay.powerBack(k));
 const cv = $('c'),
@@ -94,53 +94,41 @@ const layout = new Layout({ view, hud, ui, canvas: cv });
 // the menus' pages: the guide and the Store (see ui/pages.js, ui/guide.js, ui/store-page.js)
 const pages = new Pages({
   ui,
-  onOpen: () => rsAsk(false),
+  onOpen: () => session.askRestart(false),
   onClose: id => {
-    if (id === 'store') musicSync();
+    if (id === 'store') session.musicSync();
   },
 });
 const guide = new Guide({ ui, pages, painter });
-const storePage = new StorePage({ art, shapes, painter, renderer, sound, skins, sfx, pages, musicSync });
+const storePage = new StorePage({
+  art,
+  shapes,
+  painter,
+  renderer,
+  sound,
+  skins,
+  sfx,
+  pages,
+  musicSync: () => session.musicSync(),
+});
 const musicOn = () => sound.vol > 0;
 skins.applyScene();
 
 // ---------- state ----------
 ui.pending = {};
 ui.legDirty = true;
-$('tray').insertAdjacentHTML(
-  'beforeend',
-  PW.map(
-    ([k, l, ic]) =>
-      `<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`,
-  ).join(''),
-);
+hud.buildTray();
 
 // ---------- sound (see audio/) ----------
 // iOS only lets sound start inside a finished tap, so every tap, click or key gives it another chance
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown'])
   addEventListener(ev, () => sound.wake(), { capture: true, passive: true });
-// ---------- music (see audio/music.js) ----------
-// It plays during a game, paused too (so the volume slider can be heard as it moves), and in the Store so a song can be
-// heard as it's picked; it fades out on game over, while a clip plays and while the page is hidden. The song is the one
-// picked in the Store.
-function musicSync() {
-  const tr = skins.of('music'),
-    want = sound.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !replay.open));
-  music.sync(want, tr.id);
-}
 
 layout.watch();
 
 // when a special power-up last arrived in the tray (see the game's `unlocked` event)
 ui.specialAt = -9;
 ui.flights = 0;
-
-// ---------- undo ----------
-// the Undo buttons (in the tray, and on the game-over card) and the Z key
-function undo() {
-  sound.wake();
-  game.undo();
-}
 
 // drawn top to bottom: like real scales, each lower one overlaps the ones above it
 
@@ -182,78 +170,25 @@ function artChanged() {
 // which of the menus' pages is open, and the menu it was opened from (see ui/pages.js)
 ui.page = null;
 ui.pageFrom = null;
-// Restart asks first, so a stray tap can't throw a game away
-function rsAsk(on) {
-  $('rsAsk').hidden = !on;
-  $('oRestart').hidden = on;
-  if (on) $('oRestartNo').focus({ preventScroll: true });
-}
-function setPause(p) {
-  if (ui.page || (p && (!game.playing || game.over || replay.open))) return;
-  game.paused = p;
-  input.pressing = false;
-  $('pause').hidden = !p;
-  rsAsk(false);
-  if (p) {
-    game.setMode('');
-    optLabels();
-  }
-  musicSync();
-}
-// the switches say what they're set to, in words and by their look (a crossed-out icon when off)
-function optLabels() {
-  const sw = (id, on, txt) => {
-      const b = $(id);
-      b.querySelector('span').textContent = txt;
-      b.classList.toggle('off', !on);
-      b.setAttribute('aria-pressed', on);
-    },
-    d = document,
-    full = !!(d.fullscreenElement || d.webkitFullscreenElement);
-  $('oVol').value = sound.vol;
-  sw('oSfx', !sound.muted, 'Effects ' + (sound.muted ? 'off' : 'on'));
-  const f = $('oFs');
-  f.hidden = !fsOK;
-  f.setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen');
-  f.title = f.getAttribute('aria-label');
-  f.setAttribute('aria-pressed', full);
-}
-// the game is over: the final score, the best, and a moment later the game-over card
-function showGameOver() {
-  replay.overT = clock.time;
-  hud.refresh();
-  musicSync();
-  $('fScore').textContent = scores.score.toLocaleString();
-  $('fBest').textContent = records.score.toLocaleString();
-  hud.starRow($('fBestS'), records.stars);
-  const fs = $('fStars');
-  fs.hidden = !scores.stars;
-  fs.innerHTML = [0, 1, 2].map(i => (i < scores.stars ? STAR : STAR.replace('<svg', '<svg class="no"'))).join('');
-  fs.setAttribute('aria-label', scores.stars + ' of 3 stars');
-  $('fBig').textContent = scores.biggest >= 0 ? T[scores.biggest][0] : '–';
-  $('fCombo').textContent = '×' + scores.topCombo;
-  const ou = $('oUndo');
-  ou.hidden = !(undoHistory.ready && rewards.pw.undo);
-  ou.textContent = 'Undo last drop (' + rewards.pw.undo + ' left)';
-  setTimeout(() => {
-    $('over').hidden = false;
-    hud.ladder($('lad2'));
-  }, 900);
-}
-function start() {
-  sound.wake();
-  game.demo = false;
-  game.newGame();
-  replay.clear();
-  game.playing = true;
-  game.paused = false;
-  $('start').hidden = true;
-  $('over').hidden = true;
-  $('pause').hidden = true;
-  layout.fit();
-  musicSync();
-}
 
+// ---------- instant replay (see replay/instant-replay.js) ----------
+const replay = new InstantReplay({
+  game,
+  view,
+  canvas: cv,
+  pause: () => {
+    game.paused = true;
+    input.pressing = false;
+    game.setMode('');
+    session.musicSync();
+  },
+  resume: () => {
+    game.paused = false;
+    session.musicSync();
+  },
+});
+// the game on the page: start, pause, game over (see ui/session.js)
+const session = new Session({ game, sound, music, skins, ui, replay, layout, hud, input });
 input.pressing = false;
 input.pressArm = false;
 input.cancelAim = false;
@@ -306,7 +241,7 @@ addEventListener('keydown', e => {
   }
   if (!game.playing || game.over) return;
   if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
-    setPause(!game.paused);
+    session.setPause(!game.paused);
     return;
   }
   if (game.paused) return;
@@ -321,7 +256,7 @@ addEventListener('keydown', e => {
 addEventListener('keydown', e => {
   if ((e.key === 'z' || e.key === 'Z') && game.playing && !game.paused && !replay.open) {
     e.preventDefault();
-    undo();
+    session.undo();
   }
 });
 
@@ -330,18 +265,7 @@ for (const [k] of PW)
     sound.wake();
     game.usePower(k);
   };
-$('pUndo').onclick = $('oUndo').onclick = undo;
-// centre every icon's artwork in its box, so each sits on the same line whatever its shape
-for (const sv of document.querySelectorAll('.pw svg')) {
-  try {
-    const g = sv.getBBox();
-    if (g.width)
-      sv.setAttribute(
-        'viewBox',
-        `${(g.x + g.width / 2 - 12).toFixed(2)} ${(g.y + g.height / 2 - 12).toFixed(2)} 24 24`,
-      );
-  } catch (e) {}
-}
+$('pUndo').onclick = $('oUndo').onclick = () => session.undo();
 $('blendB').onclick = () => {
   sound.wake();
   game.startBlend();
@@ -371,27 +295,25 @@ trayEl.addEventListener(
   },
   { passive: false },
 );
-$('play').onclick = start;
-$('again').onclick = start;
-const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+$('again').onclick = () => session.start();
 $('pauseB').onclick = () => {
   sound.wake();
-  setPause(!game.paused);
+  session.setPause(!game.paused);
 };
-$('resume').onclick = () => setPause(false);
-$('oRestart').onclick = () => rsAsk(true);
+$('resume').onclick = () => session.setPause(false);
+$('oRestart').onclick = () => session.askRestart(true);
 $('oRestartNo').onclick = () => {
-  rsAsk(false);
+  session.askRestart(false);
   $('oRestart').focus({ preventScroll: true });
 };
 $('oRestartYes').onclick = () => {
-  rsAsk(false);
-  start();
+  session.askRestart(false);
+  session.start();
 };
 $('oVol').oninput = e => {
   sound.wake();
   sound.setVol(e.target.value);
-  musicSync();
+  session.musicSync();
 };
 $('oVol').onchange = e => {
   sound.setVol(e.target.value);
@@ -401,14 +323,14 @@ $('oVol').onchange = e => {
 $('oSfx').onclick = () => {
   sound.muted = !sound.muted;
   store.set('fs_mute', sound.muted);
-  optLabels();
+  session.labelSwitches();
   sound.wake();
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) setPause(true);
-  musicSync();
+  if (document.hidden) session.setPause(true);
+  session.musicSync();
 });
-optLabels();
+session.labelSwitches();
 $('oFs').onclick = () => {
   const d = document,
     el = d.documentElement;
@@ -425,21 +347,10 @@ $('oFs').onclick = () => {
 };
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
   document.addEventListener(ev, () => {
-    optLabels();
+    session.labelSwitches();
     setTimeout(() => layout.fit(), 60);
   });
 
-// a demo by link: the game's address ending #blender-demo, #mega-demo or #party-demo
-const DEMOS = {
-    '#blender-demo': ['Play Blender demo', () => game.demos.blender()],
-    '#mega-demo': ['Play Mega Splash demo', () => game.demos.mega()],
-    '#party-demo': ['Play Fruit Party demo', () => game.demos.party()],
-  },
-  playTxt = $('play').textContent;
-function startDemo(seed = () => game.demos.blender()) {
-  start();
-  seed();
-}
 input.titleTaps = 0;
 input.titleT = 0;
 $('title').addEventListener('click', () => {
@@ -448,41 +359,13 @@ $('title').addEventListener('click', () => {
   input.titleT = n;
   if (input.titleTaps >= 5) {
     input.titleTaps = 0;
-    startDemo();
+    session.startDemo();
   }
 });
-const demoLink = () => DEMOS[location.hash],
-  playLabel = () => {
-    $('play').textContent = demoLink() ? demoLink()[0] : playTxt;
-  };
-playLabel();
-$('play').onclick = () => {
-  const d = demoLink();
-  if (d) startDemo(d[1]);
-  else start();
-};
-addEventListener('hashchange', () => {
-  playLabel();
-  const d = demoLink();
-  if (d && game.playing && !game.over && !game.blend && !game.party) d[1]();
-});
+session.playLabel();
+$('play').onclick = () => session.play();
+addEventListener('hashchange', () => session.hashChanged());
 
-// ---------- instant replay (see replay/instant-replay.js) ----------
-const replay = new InstantReplay({
-  game,
-  view,
-  canvas: cv,
-  pause: () => {
-    game.paused = true;
-    input.pressing = false;
-    game.setMode('');
-    musicSync();
-  },
-  resume: () => {
-    game.paused = false;
-    musicSync();
-  },
-});
 $('clipB').onclick = () => {
   sound.wake();
   replay.openDialog('play');

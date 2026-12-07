@@ -146,3 +146,15 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   new modules import it from main.js (a cycle). Fixed by hand; the check that nothing imports main.js is now part of
   every step, and becomes a test in phase 5.
 - Parity: all sessions identical.
+
+### 4.x — Session (`src/ui/session.js`), and the tray built by the HUD
+
+- First a reordering with no new class, verified on its own: the power-up buttons and the centring of their icons
+  became `Hud.buildTray()`, at the point of boot where the buttons were inserted; the instant replay is now made before
+  the controls are wired (it reads the tray's icons as it is made, so they must be centred first, as before). Parity:
+  identical.
+- `Session({ game, sound, music, skins, ui, replay, layout, hud, input })`: start, setPause, askRestart (was `rsAsk`),
+  labelSwitches (was `optLabels`), showGameOver, musicSync, undo, startDemo, playLabel, play, hashChanged. The demo
+  table became a private method; `fsOK` and Play's words became fields. A dead `$('play').onclick = start` (overwritten
+  a few lines later by the demo-aware handler) is gone.
+- Parity: all sessions identical.
