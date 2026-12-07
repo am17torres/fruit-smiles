@@ -1,23 +1,25 @@
 import { AudioEngine } from './audio/engine.js';
 import { MusicPlayer } from './audio/music.js';
 import { Sfx } from './audio/sfx.js';
-import { BLUE, COCO, DRAGON, LIME, MAX, ORANGE, STRAW, T } from './content/fruits.js';
-import { PDESC, PNAME, PW } from './content/powerups.js';
-import { SKINS, owns } from './content/skins.js';
+import { T } from './content/fruits.js';
+import { PW } from './content/powerups.js';
 import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
 import { store } from './core/storage.js';
 import { Game } from './game/game.js';
 import { FruitShapes } from './physics/shapes.js';
-import { JH, JW } from './physics/units.js';
+import { JW } from './physics/units.js';
 import { ArtStyle } from './render/art-style.js';
 import { FruitPainter } from './render/fruit-painter.js';
 import { JarRenderer } from './render/jar-renderer.js';
 import { InstantReplay } from './replay/instant-replay.js';
 import { testApi } from './testing/test-api.js';
+import { Guide } from './ui/guide.js';
 import { Hud, STAR, reduceMotion } from './ui/hud.js';
 import { Layout, Viewport } from './ui/layout.js';
+import { Pages } from './ui/pages.js';
 import { Skins } from './ui/skins.js';
+import { StorePage } from './ui/store-page.js';
 
 const input = {};
 const ui = {};
@@ -89,6 +91,16 @@ const renderer = new JarRenderer({ canvas: cv, ctx, game, painter, shapes, view,
 const hud = new Hud({ ui, game, view, painter, shapes, sfx });
 // where everything goes on the screen (see ui/layout.js)
 const layout = new Layout({ view, hud, ui, canvas: cv });
+// the menus' pages: the guide and the Store (see ui/pages.js, ui/guide.js, ui/store-page.js)
+const pages = new Pages({
+  ui,
+  onOpen: () => rsAsk(false),
+  onClose: id => {
+    if (id === 'store') musicSync();
+  },
+});
+const guide = new Guide({ ui, pages, painter });
+const storePage = new StorePage({ art, shapes, painter, renderer, sound, skins, sfx, pages, musicSync });
 const musicOn = () => sound.vol > 0;
 skins.applyScene();
 
@@ -161,258 +173,15 @@ ui.gIcons = null;
 function artChanged() {
   ui.gIcons = null;
   ui.legDirty = true;
-  storeArt();
+  storePage.restyle();
   if (typeof hand.next === 'number') {
     hud.drawNext();
     hud.ladder($('lad1'));
   }
 }
-function guideIcon(t) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 96;
-  const g = c.getContext('2d');
-  painter.icon(g, t, 48, 48, 86, 86);
-  return c.toDataURL();
-}
-// a list that scrolls fades out at the bottom while there is more below
-function listFade(gl) {
-  gl.scrollTop = 0;
-  gl.onscroll = () => gl.classList.toggle('more', gl.scrollTop + gl.clientHeight < gl.scrollHeight - 4);
-  gl.onscroll();
-}
-function openGuide(from) {
-  if (!ui.gIcons) {
-    ui.gIcons = T.map((f, i) => guideIcon(i));
-    $('gList').innerHTML =
-      `<div class="gr"><span class="st">Smallest</span><img class="res" src="${ui.gIcons[0]}" alt=""><span>${T[0][0]}</span></div>` +
-      T.map(
-        (f, i) =>
-          `<div class="gr"><img src="${ui.gIcons[i]}" alt=""><i>+</i><img src="${ui.gIcons[i]}" alt=""><i>=</i>` +
-          (i < MAX
-            ? `<img class="res" src="${ui.gIcons[i + 1]}" alt=""><span>${T[i + 1][0]}</span>`
-            : `<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`) +
-          `</div>`,
-      ).join('');
-  }
-  openPage('guide', from);
-  listFade($('gList'));
-}
-// the store's Fruit section: each style as a card with its blueberry, like the jar and scene cards. Each card's picture
-// is drawn once, as soon as that style's sheet is in, so the store never shows them arriving: every style's sheet is
-// fetched in the background as the game starts (the one in use first), and the cards are made then too
-function stylePreview(id, c) {
-  const st = STYLES[id],
-    g = c.getContext('2d');
-  g.clearRect(0, 0, c.width, c.height);
-  const was = [art.style, shapes.list, art.sheet];
-  art.style = st;
-  shapes.use(st);
-  art.sheet = st.ready || null;
-  try {
-    painter.icon(g, BLUE, 80, 82, 116, 116, 'happy');
-  } finally {
-    [art.style, shapes.list, art.sheet] = was;
-  }
-}
-function styleRows() {
-  const L = $('fList');
-  if (L.children.length) return L;
-  for (const id of shownStyles()) {
-    const b = document.createElement('button'),
-      c = document.createElement('canvas');
-    b.className = 'sk sty';
-    b.setAttribute('role', 'radio');
-    b.dataset.id = id;
-    c.className = 'pv';
-    c.width = c.height = 160;
-    b.append(
-      c,
-      Object.assign(document.createElement('span'), {
-        textContent: STYLES[id].name,
-      }),
-      document.createElement('em'),
-    );
-    b.onclick = () => pickStyle(id);
-    L.append(b);
-    // drawn when its sheet is in (or, if it can't be had, as the drawn-in-code fruit)
-    if (!STYLES[id].img) stylePreview(id, c);
-    else art.load(STYLES[id]).then(() => stylePreview(id, c));
-  }
-  return L;
-}
-function styleList() {
-  const cur = art.id;
-  for (const b of styleRows().children) {
-    const on = b.dataset.id === cur;
-    b.setAttribute('aria-checked', on);
-    b.querySelector('em').textContent = on ? 'Using' : 'Free';
-  }
-}
-function pickStyle(id) {
-  if (!owns('fruit', id)) return;
-  const was = art.id;
-  store.set('fs_style', id);
-  art.use(id);
-  art.refit();
-  styleList();
-  storeArt();
-  if (id !== was) {
-    sfx.picked();
-  }
-}
-function preloadStyles() {
-  const cur = art.style.img ? art.load(art.style) : Promise.resolve();
-  cur
-    .then(() => {
-      for (const id of shownStyles()) if (STYLES[id].img) art.load(STYLES[id]);
-    })
-    .then(styleRows);
-}
-// the store offers fruit styles only when there is more than one to choose from
-const shownStyles = () => Object.keys(STYLES).filter(k => !STYLES[k].hidden);
-function openPowers(from) {
-  const ic = sel => {
-      const v = document.querySelector(sel);
-      return v ? v.outerHTML : '';
-    },
-    row = (cls, icon, name, what) =>
-      `<div class="pr"><span class="${cls}">${icon}</span><span><b>${name}</b>${what}</span></div>`;
-  $('pList').innerHTML =
-    [['undo', '#pUndo svg'], ...PW.map(([k]) => [k, '#p_' + k + ' svg'])]
-      .map(([k, sel]) => row('pi', ic(sel), PNAME[k], PDESC[k]))
-      .join('') +
-    (store.get('fs_blender', false)
-      ? row('pi bl', ic('#blendB svg'), 'Blender', PDESC.blend)
-      : row('pi sec', '?', 'Secret', 'There’s one more power-up to find. Keep squishing fruit!')) +
-    // once you've found the Blender, a second secret: something better still
-    (store.get('fs_party', false)
-      ? row('pi pt', ic('#partyB svg'), 'Fruit Party', PDESC.party)
-      : store.get('fs_blender', false)
-        ? row('pi sec', '?', 'Secret', 'There’s one more, even better than the Blender. Think big!')
-        : '');
-  openPage('powers', from);
-  listFade($('pList'));
-}
-// the menus' pages (the fruit guide, power-ups and the store) open in place of the menu they were opened from, the start
-// card or the pause menu, and go back to it
+// which of the menus' pages is open, and the menu it was opened from (see ui/pages.js)
 ui.page = null;
 ui.pageFrom = null;
-function openPage(id, from) {
-  if (ui.page) return;
-  ui.page = id;
-  ui.pageFrom = from;
-  rsAsk(false);
-  $(from).hidden = true;
-  $(id).hidden = false;
-  $(id).querySelector('.go').focus({ preventScroll: true });
-}
-function closePage() {
-  if (!ui.page) return;
-  const id = ui.page;
-  ui.page = null;
-  $(id).hidden = true;
-  $(ui.pageFrom).hidden = false;
-  const b = $(ui.pageFrom).querySelector(`[data-page=${id}]`);
-  if (b) b.focus({ preventScroll: true });
-  if (id === 'store') musicSync();
-}
-// the store: a tile for every look, with a picture of it; tap one to use it. "Using" marks the one in use in each section
-function openStore(from) {
-  const one = shownStyles().length < 2;
-  $('fHead').hidden = $('fList').hidden = one;
-  if (!one) styleList();
-  if (!$('skList').firstChild) storeList();
-  storeMarks();
-  openPage('store', from);
-  listFade($('shopList'));
-  musicSync();
-}
-function storeList() {
-  const L = $('skList');
-  const pic = (k, x) =>
-    k === 'jar'
-      ? '<canvas class="pv" width="160" height="160"></canvas>'
-      : k === 'music'
-        ? `<img class="pv" src="music/${x.id}.webp" alt="" width="240" height="240">`
-        : `<span class="pv" style="background:${scenePic(x)}"></span>`;
-  L.innerHTML = [
-    ['jar', 'Jars'],
-    ['scene', 'Scenes'],
-    ['music', 'Music'],
-  ]
-    .map(
-      ([k, t]) =>
-        `<h2 class="sh">${t}</h2><div class="sg">` +
-        SKINS[k]
-          .map(
-            x =>
-              `<button class="sk" data-kind="${k}" data-id="${x.id}" aria-pressed="false">${pic(k, x)}<span>${x.name}</span>${x.kind ? `<small>${x.kind}</small>` : ''}<em></em></button>`,
-          )
-          .join('') +
-        '</div>',
-    )
-    .join('');
-  for (const b of L.querySelectorAll('.sk')) {
-    if (b.dataset.kind === 'jar')
-      jarPic(
-        b.querySelector('canvas'),
-        SKINS.jar.find(x => x.id === b.dataset.id),
-      );
-    b.onclick = () => {
-      sound.wake();
-      if (skins.of(b.dataset.kind).id === b.dataset.id) return;
-      skins.use(b.dataset.kind, b.dataset.id);
-      storeMarks();
-      sfx.picked();
-    };
-  }
-}
-function storeMarks() {
-  for (const b of $('skList').querySelectorAll('.sk')) {
-    const k = b.dataset.kind,
-      x = SKINS[k].find(x => x.id === b.dataset.id),
-      on = skins.of(k).id === x.id;
-    b.setAttribute('aria-pressed', on);
-    b.querySelector('em').textContent = on ? 'Using' : owns(k, x.id) ? (x.price ? x.price : 'Free') : x.price;
-  }
-}
-// a scene's picture: its sky, sun, two hills and the cloth
-function scenePic(x) {
-  const v = x.vars || x.show;
-  return `radial-gradient(circle at 72% 30%,${v.sun} 0 12%,transparent 13%),linear-gradient(${v.sky1},${v.sky2} 56%,${v.h1} 56% 68%,${v.h2} 68% 80%,${v.cloth} 80%)`;
-}
-// a jar's picture: the jar in that look, with a few happy fruit in it
-function jarPic(c, sk) {
-  const g = c.getContext('2d'),
-    k = c.height / (JH + 70);
-  g.clearRect(0, 0, c.width, c.height);
-  g.save();
-  g.translate((c.width - JW * k) / 2, 28 * k);
-  g.scale(k, k);
-  renderer.jar(g, sk, true);
-  for (const [t, x, y] of [
-    [COCO, 92, JH - 77],
-    [DRAGON, 268, JH - 69],
-    [ORANGE, 170, JH - 178],
-    [LIME, 300, JH - 166],
-    [STRAW, 64, JH - 180],
-  ]) {
-    g.save();
-    g.translate(x, y);
-    painter.paint(g, t, T[t][1], 'happy', false, 0, 0);
-    g.restore();
-  }
-  g.restore();
-}
-// the pictures that show the fruit in the style in use: the guide tiles' strawberry and the jars in the store
-function storeArt() {
-  for (const im of document.querySelectorAll('.pgt .fi')) im.src = guideIcon(STRAW);
-  for (const b of $('skList').querySelectorAll('.sk[data-kind=jar]'))
-    jarPic(
-      b.querySelector('canvas'),
-      SKINS.jar.find(x => x.id === b.dataset.id),
-    );
-}
 // Restart asks first, so a stray tap can't throw a game away
 function rsAsk(on) {
   $('rsAsk').hidden = !on;
@@ -532,7 +301,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (ui.page) {
-    if (e.key === 'Escape') closePage();
+    if (e.key === 'Escape') pages.close();
     return;
   }
   if (!game.playing || game.over) return;
@@ -585,9 +354,11 @@ for (const b of document.querySelectorAll('.pgt'))
   b.onclick = () => {
     sound.wake();
     const from = b.closest('.ov').id;
-    ({ guide: openGuide, powers: openPowers, store: openStore })[b.dataset.page](from);
+    ({ guide: f => guide.openFruit(f), powers: f => guide.openPowers(f), store: f => storePage.open(f) })[
+      b.dataset.page
+    ](from);
   };
-$('gClose').onclick = $('pClose').onclick = $('shopClose').onclick = closePage;
+$('gClose').onclick = $('pClose').onclick = $('shopClose').onclick = () => pages.close();
 const trayEl = $('tray');
 trayEl.addEventListener('scroll', () => hud.trayFit(), { passive: true });
 trayEl.addEventListener(
@@ -736,7 +507,7 @@ if (window.__FS_TEST__)
     input,
     hud: () => hud.refresh(),
     icon: (g, t, cx, cy, w, h, mood) => painter.icon(g, t, cx, cy, w, h, mood),
-    pickStyle,
+    pickStyle: id => storePage.pickStyle(id),
     skinOf: kind => skins.of(kind),
     jarSkin: () => skins.jar(),
     musicOn,
@@ -749,11 +520,11 @@ if (window.__FS_TEST__)
     new URLSearchParams(location.search).get('style') || (STYLES[saved] && !STYLES[saved].hidden ? saved : 'cartoon'),
   );
 }
-storeArt();
+storePage.restyle();
 game.newGame();
 layout.fit();
 requestAnimationFrame(frame);
-preloadStyles();
+storePage.preload();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   layout.fit();
   replay.bg = null;

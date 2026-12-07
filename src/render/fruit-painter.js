@@ -186,6 +186,14 @@ export class FruitPainter {
     g.restore();
     return R;
   }
+  // fruit t's icon as a picture (a data: URL, 96 px square)
+  iconURL(t) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const g = c.getContext('2d');
+    this.icon(g, t, 48, 48, 86, 86);
+    return c.toDataURL();
+  }
 
   // fruit t (-1: a Rainbow) at the origin, radius r: mood is its face ('happy', 'worry'...), blink shuts its eyes,
   // and (lx,ly) is where it looks

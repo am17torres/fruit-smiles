@@ -133,3 +133,16 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
 - `Layout({ view, hud, ui, canvas })`: fit() (was `layout()`), check() (was `fitCheck()`), watch() (the resize,
   orientation and visual-viewport listeners, registered at the same point of boot as before, in the same order).
 - Parity: all sessions identical.
+
+### 4.x — The menus' pages (`src/ui/pages.js`, `guide.js`, `store-page.js`)
+
+- `Pages({ ui, onOpen, onClose })`: open(id, from), close(); `listFade` with it. What opening and closing a page does
+  besides (the restart question goes away; the music follows the Store) is the composition root's, as callbacks.
+- `Guide({ ui, pages, painter })`: openFruit (was `openGuide`), openPowers.
+- `StorePage({ art, shapes, painter, renderer, sound, skins, sfx, pages, musicSync })`: open, pickStyle, preload
+  (was `preloadStyles`), restyle (was `storeArt`); the style and skin lists are private.
+- `FruitPainter.iconURL(t)`: the fruit icon as a picture (was `guideIcon`), used by the guide and the Store.
+- Slip caught before commit: the codemod ran on Guide before `pages` existed in main.js, so the import fixer made the
+  new modules import it from main.js (a cycle). Fixed by hand; the check that nothing imports main.js is now part of
+  every step, and becomes a test in phase 5.
+- Parity: all sessions identical.
