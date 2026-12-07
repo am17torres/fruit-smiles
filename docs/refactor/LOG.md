@@ -125,3 +125,11 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
 - The two places that passed a HUD function as a value (the test API's `hud`, the tray's scroll listener) now pass an
   arrow, so the method keeps its `this`.
 - Parity: all sessions identical. main.js: 1264 → 917 lines.
+
+### 4.x — Layout and Viewport (`src/ui/layout.js`)
+
+- `Viewport`: the shared `view` object becomes a class with the same fields (W, H, dpr, S, OX, OY, laidFor) and
+  `toWorld(e)`, which was a free function of main.js.
+- `Layout({ view, hud, ui, canvas })`: fit() (was `layout()`), check() (was `fitCheck()`), watch() (the resize,
+  orientation and visual-viewport listeners, registered at the same point of boot as before, in the same order).
+- Parity: all sessions identical.
