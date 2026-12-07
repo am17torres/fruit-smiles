@@ -10,28 +10,40 @@ export class Session {
   #sound;
   #music;
   #skins;
-  #ui;
   #replay;
   #layout;
   #hud;
   #aim;
+  #pages;
 
   #fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); // full screen can be had
   #playTxt = $('play').textContent; // Play's words, when the address asks for no demo
 
-  // game: the game played; sound, music, skins: the music that goes with it; ui: the page's state (which page is open);
-  // replay: the instant replay (its dialog pauses the game; a new game starts a new clip); layout: laid out again as a
-  // game starts; hud: the scores, brought up to date at game over; aim: the press on the jar (a pause lets go of it)
-  constructor({ game, sound, music, skins, ui, replay, layout, hud, aim }) {
+  // game: the game played; sound, music, skins: the music that goes with it; replay: the instant replay (its dialog
+  // pauses the game; a new game starts a new clip); layout: laid out again as a game starts; hud: the scores, brought up
+  // to date at game over; aim: the press on the jar (a pause lets go of it); pages: the menus' pages (none can be open
+  // to pause; the Store plays music)
+  constructor({ game, sound, music, skins, replay, layout, hud, aim, pages }) {
     this.#game = game;
     this.#sound = sound;
     this.#music = music;
     this.#skins = skins;
-    this.#ui = ui;
     this.#replay = replay;
     this.#layout = layout;
     this.#hud = hud;
     this.#aim = aim;
+    this.#pages = pages;
+  }
+
+  // the game ends, or comes back from its end (an Undo on the game-over card)
+  listen(events) {
+    events
+      .on('revived', () => {
+        $('over').hidden = true;
+        this.musicSync();
+      })
+      .on('gameOver', () => this.showGameOver());
+    return this;
   }
 
   start() {
@@ -54,10 +66,10 @@ export class Session {
 
   setPause(p) {
     const game = this.#game,
-      ui = this.#ui,
+      pages = this.#pages,
       replay = this.#replay,
       aim = this.#aim;
-    if (ui.page || (p && (!game.playing || game.over || replay.open))) return;
+    if (pages.page || (p && (!game.playing || game.over || replay.open))) return;
     game.paused = p;
     aim.pressing = false;
     $('pause').hidden = !p;
@@ -135,10 +147,11 @@ export class Session {
       sound = this.#sound,
       music = this.#music,
       skins = this.#skins,
-      ui = this.#ui,
+      pages = this.#pages,
       replay = this.#replay;
     const tr = skins.of('music'),
-      want = sound.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !replay.open));
+      want =
+        sound.vol > 0 && !document.hidden && (pages.page === 'store' || (game.playing && !game.over && !replay.open));
     music.sync(want, tr.id);
   }
 

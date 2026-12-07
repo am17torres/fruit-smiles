@@ -9,35 +9,38 @@ import { STAR } from './hud.js';
 import { listFade } from './pages.js';
 
 export class Guide {
-  #ui;
+  #icons = null; // each fruit's picture, made the first time the guide opens in a style
   #pages;
   #painter;
 
-  // ui: the page's state (the fruit pictures, made once); pages: opens them; painter: draws the fruit
-  constructor({ ui, pages, painter }) {
-    this.#ui = ui;
+  // pages: opens them; painter: draws the fruit
+  constructor({ pages, painter }) {
     this.#pages = pages;
     this.#painter = painter;
   }
 
   openFruit(from) {
-    const ui = this.#ui,
-      painter = this.#painter;
-    if (!ui.gIcons) {
-      ui.gIcons = T.map((f, i) => painter.iconURL(i));
+    const painter = this.#painter;
+    if (!this.#icons) {
+      this.#icons = T.map((f, i) => painter.iconURL(i));
       $('gList').innerHTML =
-        `<div class="gr"><span class="st">Smallest</span><img class="res" src="${ui.gIcons[0]}" alt=""><span>${T[0][0]}</span></div>` +
+        `<div class="gr"><span class="st">Smallest</span><img class="res" src="${this.#icons[0]}" alt=""><span>${T[0][0]}</span></div>` +
         T.map(
           (f, i) =>
-            `<div class="gr"><img src="${ui.gIcons[i]}" alt=""><i>+</i><img src="${ui.gIcons[i]}" alt=""><i>=</i>` +
+            `<div class="gr"><img src="${this.#icons[i]}" alt=""><i>+</i><img src="${this.#icons[i]}" alt=""><i>=</i>` +
             (i < MAX
-              ? `<img class="res" src="${ui.gIcons[i + 1]}" alt=""><span>${T[i + 1][0]}</span>`
+              ? `<img class="res" src="${this.#icons[i + 1]}" alt=""><span>${T[i + 1][0]}</span>`
               : `<span class="mega">Mega splash! <span class="stars">${STAR}</span></span>`) +
             `</div>`,
         ).join('');
     }
     this.#pages.open('guide', from);
     listFade($('gList'));
+  }
+
+  // the fruit's style changed: the pictures are made again, next time
+  restyle() {
+    this.#icons = null;
   }
 
   openPowers(from) {

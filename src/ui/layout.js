@@ -38,22 +38,19 @@ export class Viewport {
 export class Layout {
   #view;
   #hud;
-  #ui;
   #canvas;
 
-  // view: the Viewport it sets; hud: told to fit its boxes to the new layout; ui: the page's state (the legend is to
-  // be redrawn); canvas: the game's canvas, sized to the screen
-  constructor({ view, hud, ui, canvas }) {
+  // view: the Viewport it sets; hud: told to fit its boxes (and redraw its legend) to the new layout; canvas: the game's
+  // canvas, sized to the screen
+  constructor({ view, hud, canvas }) {
     this.#view = view;
     this.#hud = hud;
-    this.#ui = ui;
     this.#canvas = canvas;
   }
 
   fit() {
     const view = this.#view,
       hud = this.#hud,
-      ui = this.#ui,
       cv = this.#canvas;
     const was = [view.W, view.H, view.dpr, view.S, view.OX, view.OY];
     view.laidFor = this.#key();
@@ -164,7 +161,7 @@ export class Layout {
       f.style.width = f.style.height = '';
       hud.meter();
     } // the progress fill runs up instead of across on its side
-    ui.legDirty = true;
+    hud.legDirty = true;
     hud.drawNext();
     hud.trayFit();
     hud.refresh();

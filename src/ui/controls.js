@@ -17,7 +17,6 @@ export class Controls {
   #canvas;
   #view;
   #aim;
-  #ui;
   #game;
   #sound;
   #sfx;
@@ -31,13 +30,12 @@ export class Controls {
   #titleTaps = 0; // quick taps on the title so far
   #titleT = 0; // when the last one was
 
-  // canvas, view: where the jar is; aim: the press on it; ui: the page's state (which page is open); game, sound, sfx,
-  // hud, layout, pages, guide, storePage, session, replay: what the controls work
-  constructor({ canvas, view, aim, ui, game, sound, sfx, hud, layout, pages, guide, storePage, session, replay }) {
+  // canvas, view: where the jar is; aim: the press on it; game, sound, sfx, hud, layout,
+  // pages, guide, storePage, session, replay: what the controls work
+  constructor({ canvas, view, aim, game, sound, sfx, hud, layout, pages, guide, storePage, session, replay }) {
     this.#canvas = canvas;
     this.#view = view;
     this.#aim = aim;
-    this.#ui = ui;
     this.#game = game;
     this.#sound = sound;
     this.#sfx = sfx;
@@ -133,8 +131,7 @@ export class Controls {
 
   // the arrows aim, space or down drops; P or Escape pauses; Z undoes
   #keys() {
-    const ui = this.#ui,
-      game = this.#game,
+    const game = this.#game,
       pages = this.#pages,
       session = this.#session,
       replay = this.#replay,
@@ -144,7 +141,7 @@ export class Controls {
         if (e.key === 'Escape') replay.closeDialog();
         return;
       }
-      if (ui.page) {
+      if (pages.page) {
         if (e.key === 'Escape') pages.close();
         return;
       }

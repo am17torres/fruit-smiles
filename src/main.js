@@ -13,7 +13,7 @@ import { InstantReplay } from './replay/instant-replay.js';
 import { testApi } from './testing/test-api.js';
 import { Aim, Controls } from './ui/controls.js';
 import { Guide } from './ui/guide.js';
-import { Hud, reduceMotion } from './ui/hud.js';
+import { Hud } from './ui/hud.js';
 import { Layout, Viewport } from './ui/layout.js';
 import { Pages } from './ui/pages.js';
 import { Session } from './ui/session.js';
@@ -21,13 +21,12 @@ import { Skins } from './ui/skins.js';
 import { StorePage } from './ui/store-page.js';
 
 const aim = new Aim();
-const ui = {};
 const view = new Viewport();
 // each fruit's shape in the current style
 const shapes = new FruitShapes();
 // the game itself: the jar of fruit and the rules of play (see game/game.js)
 const game = new Game({ shapes, store });
-const { clock, hand } = game;
+const { clock } = game;
 // the fruit's look, and the skins (jar, scene, song) picked in the Store
 const art = new ArtStyle({ shapes, game, artChanged: () => artChanged() });
 const skins = new Skins({ store, musicSync: () => session.musicSync() });
@@ -43,62 +42,22 @@ const sound = new AudioEngine({
 });
 const sfx = new Sfx(sound, game).listen(game.events);
 const music = new MusicPlayer(sound);
-// what the game tells the screen (see the list of events in game/game.js; the sounds listen for themselves)
-game.events
-  .on('changed', () => hud.refresh())
-  .on('handChanged', () => hud.drawNext())
-  .on('seen', () => {
-    ui.legDirty = true;
-  })
-  .on('starWon', (x, y) => hud.flyStar(x, y))
-  .on('rewarded', ks => hud.award(ks))
-  // the two special power-ups arrive with a flourish at the front of the tray
-  .on('unlocked', k => {
-    ui.specialAt = clock.time;
-    const el = $(k === 'blend' ? 'blendB' : 'partyB');
-    el.hidden = false;
-    hud.trayFit();
-    $('tray').scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-    el.classList.remove('new');
-    void el.offsetWidth;
-    el.classList.add('new');
-  })
-  .on('mode', m => {
-    $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
-    $('hint').style.display = m ? 'block' : 'none';
-    hud.refresh();
-  })
-  .on('newGame', () => {
-    ui.legDirty = true;
-    ui.pending = {};
-  })
-  .on('undone', () => {
-    ui.pending = {};
-  })
-  .on('revived', () => {
-    $('over').hidden = true;
-    session.musicSync();
-  })
-  .on('gameOver', () => session.showGameOver())
-  .on('powerUsed', k => replay.power(k))
-  .on('powerReturned', k => replay.powerBack(k));
 const cv = $('c'),
   ctx = cv.getContext('2d');
 // the jar, drawn each frame (see render/jar-renderer.js)
 const renderer = new JarRenderer({ canvas: cv, ctx, game, painter, shapes, view, aim, jarSkin: () => skins.jar() });
 // what's shown around the jar (see ui/hud.js)
-const hud = new Hud({ ui, game, view, painter, shapes, sfx });
+const hud = new Hud({ game, view, painter, shapes, sfx }).listen(game.events);
 // where everything goes on the screen (see ui/layout.js)
-const layout = new Layout({ view, hud, ui, canvas: cv });
+const layout = new Layout({ view, hud, canvas: cv });
 // the menus' pages: the guide and the Store (see ui/pages.js, ui/guide.js, ui/store-page.js)
 const pages = new Pages({
-  ui,
   onOpen: () => session.askRestart(false),
   onClose: id => {
     if (id === 'store') session.musicSync();
   },
 });
-const guide = new Guide({ ui, pages, painter });
+const guide = new Guide({ pages, painter });
 const storePage = new StorePage({
   art,
   shapes,
@@ -113,16 +72,9 @@ const storePage = new StorePage({
 const musicOn = () => sound.vol > 0;
 skins.applyScene();
 
-// ---------- state ----------
-ui.pending = {};
-ui.legDirty = true;
 hud.buildTray();
 
 layout.watch();
-
-// when a special power-up last arrived in the tray (see the game's `unlocked` event)
-ui.specialAt = -9;
-ui.flights = 0;
 
 // drawn top to bottom: like real scales, each lower one overlaps the ones above it
 
@@ -138,27 +90,19 @@ function frame(now) {
     return;
   }
   game.step(dt);
-  if (ui.legDirty) hud.drawLegend();
+  if (hud.legDirty) hud.drawLegend();
   renderer.draw();
   replay.grab();
   requestAnimationFrame(frame);
 }
 
 // ---------- UI ----------
-ui.meterBusy = false;
-ui.gIcons = null;
+// the fruit's style changed: every picture of a fruit is drawn again
 function artChanged() {
-  ui.gIcons = null;
-  ui.legDirty = true;
+  guide.restyle();
   storePage.restyle();
-  if (typeof hand.next === 'number') {
-    hud.drawNext();
-    hud.ladder($('lad1'));
-  }
+  hud.restyle();
 }
-// which of the menus' pages is open, and the menu it was opened from (see ui/pages.js)
-ui.page = null;
-ui.pageFrom = null;
 
 // ---------- instant replay (see replay/instant-replay.js) ----------
 const replay = new InstantReplay({
@@ -175,15 +119,14 @@ const replay = new InstantReplay({
     game.paused = false;
     session.musicSync();
   },
-});
+}).listen(game.events);
 // the game on the page: start, pause, game over (see ui/session.js)
-const session = new Session({ game, sound, music, skins, ui, replay, layout, hud, aim });
+const session = new Session({ game, sound, music, skins, replay, layout, hud, aim, pages }).listen(game.events);
 // the player's controls: pointer, keys and buttons (see ui/controls.js)
 new Controls({
   canvas: cv,
   view,
   aim,
-  ui,
   game,
   sound,
   sfx,
@@ -206,10 +149,10 @@ if (window.__FS_TEST__)
     replay,
     shapes,
     art,
-    ui,
+    pages,
     view,
     aim,
-    hud: () => hud.refresh(),
+    hud,
     icon: (g, t, cx, cy, w, h, mood) => painter.icon(g, t, cx, cy, w, h, mood),
     pickStyle: id => storePage.pickStyle(id),
     skinOf: kind => skins.of(kind),

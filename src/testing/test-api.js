@@ -16,7 +16,7 @@ export function testApi({
   replay,
   shapes,
   art,
-  ui,
+  pages,
   view,
   aim,
   hud,
@@ -36,7 +36,7 @@ export function testApi({
         bestStars: records.stars,
         recent: [...rewards.recent],
         pw: { ...rewards.pw },
-        pending: { ...ui.pending },
+        pending: { ...hud.pending },
         n: physics.bodies.length,
         tiers: physics.bodies.map(b => b.t),
         nextPower: rewards.nextPower,
@@ -55,7 +55,7 @@ export function testApi({
         musOn: music.on,
         track: skinOf('music').id,
         musAt: music.el ? music.el.currentTime : 0,
-        page: ui.page,
+        page: pages.page,
         jar: jarSkin().id,
         scene: skinOf('scene').id,
         acState: sound.ac ? sound.ac.state : 'none',
@@ -108,7 +108,7 @@ export function testApi({
     },
     give: (k, n) => {
       rewards.pw[k] = (rewards.pw[k] || 0) + (n || 1);
-      hud();
+      hud.refresh();
     },
     T,
     set noMerge(v) {
@@ -123,11 +123,11 @@ export function testApi({
     setScore: v => {
       scores.score = v;
       game.checkPowers();
-      hud();
+      hud.refresh();
     },
     setStars: n => {
       scores.stars = n;
-      hud();
+      hud.refresh();
     },
     toScreen: (x, y) => ({ x: view.OX + x * view.S, y: view.OY + y * view.S }),
     JW,

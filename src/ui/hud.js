@@ -14,22 +14,75 @@ export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').match
 const mDim = () => (document.documentElement.classList.contains('side') ? 'height' : 'width');
 
 export class Hud {
-  #ui;
+  pending = {}; // power-ups earned and still flying to their buttons, by key: their counts don't show them yet
+  legDirty = true; // the legend is to be drawn again, next frame
+  #meterBusy = false; // the meter is showing an award (it fills, empties, and a badge pops)
+  #flights = 0; // earned power-ups in flight to the tray
+  #specialAt = -9; // game time a special power-up (the Blender, Fruit Party) last arrived in the tray
   #game;
   #view;
   #painter;
   #shapes;
   #sfx;
 
-  // ui: the page's state (pending flights, legend to redraw...); game: what it shows; view: the layout (for a star's
-  // flight from the jar); painter, shapes: the fruit icons; sfx: the sounds of power-ups and stars arriving
-  constructor({ ui, game, view, painter, shapes, sfx }) {
-    this.#ui = ui;
+  // game: what it shows; view: the layout (for a star's flight from the jar); painter, shapes: the fruit icons; sfx: the
+  // sounds of power-ups and stars arriving
+  constructor({ game, view, painter, shapes, sfx }) {
     this.#game = game;
     this.#view = view;
     this.#painter = painter;
     this.#shapes = shapes;
     this.#sfx = sfx;
+  }
+
+  // shows what the game tells it (see the list of events in game/game.js)
+  listen(events) {
+    events
+      .on('changed', () => this.refresh())
+      .on('handChanged', () => this.drawNext())
+      .on('seen', () => {
+        this.legDirty = true;
+      })
+      .on('starWon', (x, y) => this.flyStar(x, y))
+      .on('rewarded', ks => this.award(ks))
+      .on('unlocked', k => this.#unlocked(k))
+      .on('mode', m => this.#mode(m))
+      .on('newGame', () => {
+        this.legDirty = true;
+        this.pending = {};
+      })
+      .on('undone', () => {
+        this.pending = {};
+      });
+    return this;
+  }
+
+  // a special power-up (k: 'blend' or 'party') arrives with a flourish at the front of the tray
+  #unlocked(k) {
+    this.#specialAt = this.#game.clock.time;
+    const el = $(k === 'blend' ? 'blendB' : 'partyB');
+    el.hidden = false;
+    this.trayFit();
+    $('tray').scrollTo({ left: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    el.classList.remove('new');
+    void el.offsetWidth;
+    el.classList.add('new');
+  }
+
+  // a power-up that needs a fruit tapped is waiting for one (m: 'pop' or 'grow'), or no longer is (m: '')
+  #mode(m) {
+    $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
+    $('hint').style.display = m ? 'block' : 'none';
+    this.refresh();
+  }
+
+  // the fruit's style changed: the legend, Next and the ladder are drawn again
+  restyle() {
+    this.legDirty = true;
+    if (typeof this.#game.hand.next === 'number') {
+      this.drawNext();
+      this.ladder($('lad1'));
+    }
   }
 
   // the power-up buttons, at the end of the tray (after Undo, the Blender and Fruit Party); then every icon's artwork
@@ -55,8 +108,7 @@ export class Hud {
   }
 
   refresh() {
-    const ui = this.#ui,
-      game = this.#game,
+    const game = this.#game,
       scores = this.#game.scores,
       records = this.#game.records,
       hand = this.#game.hand,
@@ -85,8 +137,8 @@ export class Hud {
     const show = (b, n, on) => {
       const was = b.hidden;
       b.hidden = !(n > 0 || on);
-      b.querySelector('b').textContent = Math.max(0, n - (ui.pending[b.dataset.k] || 0));
-      b.classList.toggle('incoming', n > 0 && n <= (ui.pending[b.dataset.k] || 0) && !on);
+      b.querySelector('b').textContent = Math.max(0, n - (this.pending[b.dataset.k] || 0));
+      b.classList.toggle('incoming', n > 0 && n <= (this.pending[b.dataset.k] || 0) && !on);
       return was !== b.hidden;
     };
     // a tray at its start stays there when a new power-up appears (scroll snapping would otherwise keep the old first one in view)
@@ -125,14 +177,13 @@ export class Hud {
   }
 
   meter() {
-    const ui = this.#ui,
-      scores = this.#game.scores,
+    const scores = this.#game.scores,
       rewards = this.#game.rewards;
     const left = Math.max(0, rewards.nextPower - scores.score),
       n = left.toLocaleString();
     $('mText').textContent =
       $('meter').clientWidth < 270 ? n + ' to go' : n + (left === 1 ? ' point' : ' points') + ' to the next power-up';
-    if (ui.meterBusy) return;
+    if (this.#meterBusy) return;
     const p = clamp((scores.score - rewards.powerFrom) / Math.max(1, rewards.nextPower - rewards.powerFrom), 0, 1);
     $('mFill').style[mDim()] = p * 100 + '%';
     $('meter').classList.toggle('near', p > 0.8);
@@ -140,15 +191,14 @@ export class Hud {
   }
 
   award(ks) {
-    const ui = this.#ui,
-      sfx = this.#sfx;
+    const sfx = this.#sfx;
     const d = mDim();
-    ui.meterBusy = true;
+    this.#meterBusy = true;
     const f = $('mFill'),
       m = $('meter'),
       bd = $('mBadge');
     m.classList.remove('near');
-    for (const k of ks) ui.pending[k] = (ui.pending[k] || 0) + 1;
+    for (const k of ks) this.pending[k] = (this.pending[k] || 0) + 1;
     this.refresh();
     f.style.transition = d + ' .2s ease-out';
     f.style[d] = '100%';
@@ -165,7 +215,7 @@ export class Hud {
     }, 220);
     setTimeout(() => {
       f.style.transition = '';
-      ui.meterBusy = false;
+      this.#meterBusy = false;
       this.meter();
     }, 700);
     setTimeout(() => bd.classList.remove('got'), 850);
@@ -173,15 +223,14 @@ export class Hud {
 
   // the earned icon arcs from the gift box into its button: about half a second, never blocks play
   #fly(k) {
-    const ui = this.#ui,
-      sfx = this.#sfx,
+    const sfx = this.#sfx,
       clock = this.#game.clock;
     const btn = $(k === 'undo' ? 'pUndo' : 'p_' + k),
       svg = btn.querySelector('svg');
-    ui.flights++;
+    this.#flights++;
     const land = () => {
-      ui.pending[k] = Math.max(0, (ui.pending[k] || 0) - 1);
-      if (!--ui.flights && clock.time - ui.specialAt < 6)
+      this.pending[k] = Math.max(0, (this.pending[k] || 0) - 1);
+      if (!--this.#flights && clock.time - this.#specialAt < 6)
         $('tray').scrollTo({
           left: 0,
           behavior: reduceMotion ? 'auto' : 'smooth',
@@ -366,10 +415,9 @@ export class Hud {
 
   // the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
   drawLegend() {
-    const ui = this.#ui,
-      painter = this.#painter,
+    const painter = this.#painter,
       scores = this.#game.scores;
-    ui.legDirty = false;
+    this.legDirty = false;
     const c = $('legC'),
       w = c.clientWidth,
       h = c.clientHeight;

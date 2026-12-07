@@ -171,3 +171,16 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
 - The worker restarted mid-step once; the step's script had failed on an ambiguous anchor before writing anything, so
   nothing was half-done. The script now asserts each anchor's count.
 - Parity: all sessions identical, before and after the rename.
+
+### 4.x — The shared `ui` bag is gone
+
+- Each piece of state now lives with its owner: `Hud` (pending power-up counts and the legend flag, public because the
+  frame loop and the test API read them; the meter's award, the flights in progress and when a special arrived,
+  private), `Pages.page` (and the menu it came from, private), `Guide`'s fruit pictures (private, dropped by
+  `restyle()`).
+- The page's reactions to the game's events moved into the classes that react, as `listen(events)`, the same way
+  `Sfx` already did (Observer): `Hud.listen` (scores, tray, next fruit, legend, stars, power-ups, the hint for a power-up
+  waiting for a tap), `Session.listen` (game over, revived by Undo), `InstantReplay.listen` (power-up badges). For each
+  event name the listeners run in the same order as before (the sound first).
+- `artChanged` is three calls: `guide.restyle()`, `storePage.restyle()`, `hud.restyle()`.
+- Parity: all sessions identical.

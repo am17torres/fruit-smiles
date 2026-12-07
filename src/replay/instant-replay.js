@@ -275,6 +275,12 @@ export class InstantReplay {
     if (this.frames.length === CLIP_MIN) this.#refresh();
   }
 
+  // a power-up used, or given back, shows in the clip as a badge (see power, powerBack)
+  listen(events) {
+    events.on('powerUsed', k => this.power(k)).on('powerReturned', k => this.powerBack(k));
+    return this;
+  }
+
   power(k) {
     const clock = this.#game.clock;
     const used = new Set(this.events.filter(e => clock.time - e.t < BADGE && !e.end).map(e => e.slot));

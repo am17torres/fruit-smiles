@@ -11,22 +11,21 @@ export function listFade(gl) {
 }
 
 export class Pages {
-  #ui;
+  page = null; // the page open ('guide', 'powers', 'store'), or null
+  #from = null; // the menu it was opened from
   #onOpen;
   #onClose;
 
-  // ui: the page's state (which page is open, and from where); onOpen(): a page opened; onClose(id): page id closed
-  constructor({ ui, onOpen, onClose }) {
-    this.#ui = ui;
+  // onOpen(): a page opened; onClose(id): page id closed
+  constructor({ onOpen, onClose }) {
     this.#onOpen = onOpen;
     this.#onClose = onClose;
   }
 
   open(id, from) {
-    const ui = this.#ui;
-    if (ui.page) return;
-    ui.page = id;
-    ui.pageFrom = from;
+    if (this.page) return;
+    this.page = id;
+    this.#from = from;
     this.#onOpen();
     $(from).hidden = true;
     $(id).hidden = false;
@@ -34,13 +33,12 @@ export class Pages {
   }
 
   close() {
-    const ui = this.#ui;
-    if (!ui.page) return;
-    const id = ui.page;
-    ui.page = null;
+    if (!this.page) return;
+    const id = this.page;
+    this.page = null;
     $(id).hidden = true;
-    $(ui.pageFrom).hidden = false;
-    const b = $(ui.pageFrom).querySelector(`[data-page=${id}]`);
+    $(this.#from).hidden = false;
+    const b = $(this.#from).querySelector(`[data-page=${id}]`);
     if (b) b.focus({ preventScroll: true });
     this.#onClose(id);
   }
