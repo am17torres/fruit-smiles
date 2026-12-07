@@ -184,3 +184,14 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   event name the listeners run in the same order as before (the sound first).
 - `artChanged` is three calls: `guide.restyle()`, `storePage.restyle()`, `hud.restyle()`.
 - Parity: all sessions identical.
+
+### 4.x — FrameLoop, and main.js as the composition root
+
+- `FrameLoop({ game, layout, renderer, hud, replay })`: the frame function and its `last` time, as a class; its
+  requestAnimationFrame callback is made once (a bound field), not per frame.
+- main.js (now ~190 lines) only makes the parts, hands each what it works with, and starts the game: the same order of
+  construction and of side effects as before. Its header states the layering, which holds today: content/core ←
+  physics/game ← render/audio ← ui/replay ← testing (each imports only layers to its left; nothing imports main.js).
+- A comment orphaned by a codemod earlier (the dragon fruit's bracts, "drawn top to bottom: like real scales") went
+  back where it belongs. Phase 5 adds a broad check: every comment of the original script must be somewhere in src/.
+- Parity: all sessions identical.

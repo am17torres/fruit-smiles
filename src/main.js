@@ -12,6 +12,7 @@ import { JarRenderer } from './render/jar-renderer.js';
 import { InstantReplay } from './replay/instant-replay.js';
 import { testApi } from './testing/test-api.js';
 import { Aim, Controls } from './ui/controls.js';
+import { FrameLoop } from './ui/frame-loop.js';
 import { Guide } from './ui/guide.js';
 import { Hud } from './ui/hud.js';
 import { Layout, Viewport } from './ui/layout.js';
@@ -20,18 +21,25 @@ import { Session } from './ui/session.js';
 import { Skins } from './ui/skins.js';
 import { StorePage } from './ui/store-page.js';
 
-const aim = new Aim();
-const view = new Viewport();
-// each fruit's shape in the current style
+// The composition root: makes every part of the game, hands each the parts it works with, and starts it. Nothing
+// imports this module. The parts, by layer (each layer uses only the ones above it):
+//   content/, core/          what the fruit, power-ups, skins and styles are; small helpers (DOM, storage, maths)
+//   physics/, game/          the jar's physics and the rules of play: the Game, which tells the rest through its events
+//   render/, audio/          drawing the fruit and the jar; the sound effects and music
+//   ui/, replay/             the page round the jar: HUD, layout, menus, session, controls; the instant replay
+//   testing/                 the test API (only with window.__FS_TEST__)
+
+// ---------- the game ----------
+// each fruit's shape in the current style, and the game itself: the jar of fruit and the rules of play
 const shapes = new FruitShapes();
-// the game itself: the jar of fruit and the rules of play (see game/game.js)
 const game = new Game({ shapes, store });
-const { clock } = game;
+
+// ---------- how it looks and sounds ----------
 // the fruit's look, and the skins (jar, scene, song) picked in the Store
 const art = new ArtStyle({ shapes, game, artChanged: () => artChanged() });
 const skins = new Skins({ store, musicSync: () => session.musicSync() });
-// how a fruit is painted, in the current style (see render/fruit-painter.js)
-const painter = new FruitPainter({ art, clock, shapes });
+// how a fruit is painted, in the current style
+const painter = new FruitPainter({ art, clock: game.clock, shapes });
 // the sound: the engine everything plays through, the sound effects (they play the game's events themselves), and the
 // music
 const sound = new AudioEngine({
@@ -42,15 +50,28 @@ const sound = new AudioEngine({
 });
 const sfx = new Sfx(sound, game).listen(game.events);
 const music = new MusicPlayer(sound);
-const cv = $('c'),
-  ctx = cv.getContext('2d');
-// the jar, drawn each frame (see render/jar-renderer.js)
-const renderer = new JarRenderer({ canvas: cv, ctx, game, painter, shapes, view, aim, jarSkin: () => skins.jar() });
-// what's shown around the jar (see ui/hud.js)
+
+// ---------- the page ----------
+// where the jar is on the screen, and a press on it
+const view = new Viewport();
+const aim = new Aim();
+const canvas = $('c');
+// the jar, drawn each frame
+const renderer = new JarRenderer({
+  canvas,
+  ctx: canvas.getContext('2d'),
+  game,
+  painter,
+  shapes,
+  view,
+  aim,
+  jarSkin: () => skins.jar(),
+});
+// what's shown around the jar: scores, power-ups, next fruit, ladder, legend
 const hud = new Hud({ game, view, painter, shapes, sfx }).listen(game.events);
-// where everything goes on the screen (see ui/layout.js)
-const layout = new Layout({ view, hud, canvas: cv });
-// the menus' pages: the guide and the Store (see ui/pages.js, ui/guide.js, ui/store-page.js)
+// where everything goes on the screen
+const layout = new Layout({ view, hud, canvas });
+// the menus' pages: the guide and the Store
 const pages = new Pages({
   onOpen: () => session.askRestart(false),
   onClose: id => {
@@ -69,34 +90,10 @@ const storePage = new StorePage({
   pages,
   musicSync: () => session.musicSync(),
 });
-const musicOn = () => sound.vol > 0;
 skins.applyScene();
-
 hud.buildTray();
-
 layout.watch();
 
-// drawn top to bottom: like real scales, each lower one overlaps the ones above it
-
-// ---------- loop ----------
-let last = performance.now();
-function frame(now) {
-  layout.check();
-  let dt = Math.min(0.034, (now - last) / 1000);
-  last = now;
-  if (game.paused) {
-    renderer.draw();
-    requestAnimationFrame(frame);
-    return;
-  }
-  game.step(dt);
-  if (hud.legDirty) hud.drawLegend();
-  renderer.draw();
-  replay.grab();
-  requestAnimationFrame(frame);
-}
-
-// ---------- UI ----------
 // the fruit's style changed: every picture of a fruit is drawn again
 function artChanged() {
   guide.restyle();
@@ -104,11 +101,11 @@ function artChanged() {
   hud.restyle();
 }
 
-// ---------- instant replay (see replay/instant-replay.js) ----------
+// the instant replay: the last moments of play, kept as they're drawn, to watch and save as a clip
 const replay = new InstantReplay({
   game,
   view,
-  canvas: cv,
+  canvas,
   pause: () => {
     game.paused = true;
     aim.pressing = false;
@@ -120,11 +117,11 @@ const replay = new InstantReplay({
     session.musicSync();
   },
 }).listen(game.events);
-// the game on the page: start, pause, game over (see ui/session.js)
+// the game on the page: start, pause, game over, the music
 const session = new Session({ game, sound, music, skins, replay, layout, hud, aim, pages }).listen(game.events);
-// the player's controls: pointer, keys and buttons (see ui/controls.js)
+// the player's controls: pointer, keys and buttons
 new Controls({
-  canvas: cv,
+  canvas,
   view,
   aim,
   game,
@@ -138,8 +135,9 @@ new Controls({
   session,
   replay,
 }).wire();
+const loop = new FrameLoop({ game, layout, renderer, hud, replay });
 
-// the test API, for the tests and the parity probe (see testing/test-api.js)
+// the test API, for the tests and the parity probe
 if (window.__FS_TEST__)
   window.__fs = testApi({
     game,
@@ -157,8 +155,10 @@ if (window.__FS_TEST__)
     pickStyle: id => storePage.pickStyle(id),
     skinOf: kind => skins.of(kind),
     jarSkin: () => skins.jar(),
-    musicOn,
+    musicOn: () => sound.vol > 0,
   });
+
+// ---------- start ----------
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
 // a saved choice that is no longer offered (Classic, say) goes back to the default
 {
@@ -170,8 +170,9 @@ if (window.__FS_TEST__)
 storePage.restyle();
 game.newGame();
 layout.fit();
-requestAnimationFrame(frame);
+loop.start();
 storePage.preload();
+// once the font is in, everything measured in it is laid out and drawn again
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   layout.fit();
   replay.bg = null;

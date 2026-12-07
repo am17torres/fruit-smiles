@@ -83,6 +83,7 @@ const BRACTS = [
   [-0.42, 0.78, -1, 0.12, 0.46, 1],
   [0.42, 0.78, 1, 0.12, 0.46, -1],
 ] // a lower pair, tips curling in
+  // drawn top to bottom: like real scales, each lower one overlaps the ones above it
   .sort((p, q) => p[1] + p[3] - (q[1] + q[3]));
 function dragonBracts(g, r) {
   const gr = g.createLinearGradient(0, 0.35, 0, -0.65);
