@@ -6,9 +6,10 @@
   python3 tools/make-template.py --no-guides          no centre marks or stem lines either: just the silhouettes
   python3 tools/make-template.py --size 2000x1493 --out art/templates
 
-It reads the shared collision shapes (`const GEO=[...]` between `// geometry` and `// end geometry` in index.html) and
-draws each fruit's body, the union of its circles, in its cell of a 4x3 sheet on black: the same layout as the style
-sheets in art/ (smallest fruit first, rows of 4), so a sheet painted over it can go straight to tools/fit-sprites.py.
+It reads the shared collision shapes (`const GEO=[...]` between `// geometry` and `// end geometry` in
+src/content/geometry.js) and draws each fruit's body, the union of its circles, in its cell of a 4x3 sheet on black: the
+same layout as the style sheets in art/ (smallest fruit first, rows of 4), so a sheet painted over it can go straight to
+tools/fit-sprites.py.
 
 It writes, in --out:
   - template.png   black background; each body filled mid-grey with a thin white outline. Guides (unless --no-guides):
@@ -31,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--size', default='2000x1493', help='sheet size WxH in pixels (default 2000x1493, like art/*-sheet.jpg)')
 ap.add_argument('--out', default=os.path.join(HERE, '..', 'art', 'templates'), help='folder to write to')
-ap.add_argument('--game', default=os.path.join(HERE, '..', 'index.html'), help='where GEO is read from')
+ap.add_argument('--game', default=os.path.join(HERE, '..', 'src', 'content', 'geometry.js'), help='where GEO is read from')
 ap.add_argument('--unit', type=float, default=0, help='pixels per size unit (default: 28%% of the smaller cell side)')
 ap.add_argument('--no-labels', action='store_true', help='leave out the fruit names')
 ap.add_argument('--no-guides', action='store_true', help='leave out the centre marks and stem lines')
@@ -115,7 +116,7 @@ if not A.no_labels:
         dr.text((x0 + .02 * CW, y0 + .02 * CH), cl['name'], fill=(70, 70, 70), font=font)
 out.save(os.path.join(A.out, 'template.png'))
 
-json.dump(dict(size=[W, H], grid=[4, 3], unit_px=round(R, 2), source='index.html GEO', fruit=cells),
+json.dump(dict(size=[W, H], grid=[4, 3], unit_px=round(R, 2), source='src/content/geometry.js GEO', fruit=cells),
           open(os.path.join(A.out, 'template.json'), 'w'), indent=1)
 print(f'wrote {", ".join(os.path.relpath(os.path.join(A.out, f)) for f in ["template.png", "mask.png", "template.json"])}'
       f' ({W}x{H}, {R:.0f} px per size unit)')
