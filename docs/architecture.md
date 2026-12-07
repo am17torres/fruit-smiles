@@ -174,7 +174,7 @@ A tap or drag goes through `Controls`:
 | State | the specials (`Shockwave`, `FruitParty`, `Blender`, `Magnet`). Each has its own fields and `update`, and the game ends it when `update` says it is done |
 | Memento | `UndoHistory` keeps the snapshot from before the last drop; `Rewards.snapshot()`/`restore()` |
 | Repository | `RecordBook` (the best game, read from and written to the store); `core/storage.js` |
-| Strategy | the replay's encoders (GIF, WebP); the fruit drawn in code or from a sprite sheet (`ArtStyle`) |
+| Strategy | the replay's encoders (GIF, WebP); how the replay saves a file (`dl`: the Claude viewer's downloads capability, the browser's own `plainSaver`, or none) |
 | Flyweight | the fruit table `T` and `FruitShapes`: one description per tier, shared by every fruit of that tier |
 | Object Pool | the replay's frames |
 | Facade | `window.__fs` (`testing/test-api.js`) |
@@ -279,6 +279,8 @@ gets `pause`/`resume`. `main.js` closes the loop.
 - **Big classes.** `game.js` (655 lines), `fruit-painter.js` (611), `jar-renderer.js` (499), `instant-replay.js`
   (494) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
   shockwave rules out of `Game`; the replay dialog out of `InstantReplay`; the tray out of `Hud`.
+- **Fruit art is a branch, not a Strategy.** `FruitPainter` checks `art.sheet` and draws a sprite or draws in vector.
+  A third kind of art (animated, say) would be the time to make each a painter object behind one interface.
 - **No type checking.** Lint catches undefined names and unused code. JSDoc types with `tsc --checkJs`, or TypeScript
   with a build step, would catch wrong property names in rarely run branches.
 - **First load is ~17% slower** on a cold cache (more files, each compressed alone, comments included). Gameplay is

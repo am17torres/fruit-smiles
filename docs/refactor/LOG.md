@@ -279,3 +279,57 @@ Measured in headless Chromium; the harnesses are one-off scripts (described here
      branch" to "GitHub Actions" (a repository setting), and the tests run against the built page too. A build step
      would also open the door to TypeScript later.
   Recommendation: 1 now, 2 when the next feature work touches deployment.
+
+## Wrap-up
+
+### Final check (at the commit after "Architecture guide")
+
+- `npm run test:full`: **172/172 pass in 4 min 27 s**. That is the 147 browser tests the baseline had, all unchanged
+  apart from the meta font test now accepting a stamped stylesheet link, plus the stamp test and 24 unit tests. The
+  baseline took 4 min 19 s.
+- Parity against the original (`912521b`): **all 10 sessions identical** (69 s), at every step of the refactor and at
+  the end.
+- `npm run lint`, `npm run format:check`, `node tools/stamp.cjs --check`: clean.
+- In Chromium: the stamped page loads 51 files, each once, none unversioned; the game boots and plays.
+
+### Where it differs from PLAN.md, and why
+
+| plan | done | why |
+|---|---|---|
+| Power-ups as Command objects (`canUse()`/`use()`) | `Game.usePower(k)` is still one method with a branch per key | The branches share guards and the end of the method. Splitting them without changing the order of a random draw or an event needs care, and the rest of the work had more value for the night. It's first on the "next" list in `architecture.md`. |
+| `Rng` in core, injected | `Math.random()` through `rnd()`, as the original did | Bit-exact parity with the original needs the same calls. Easy once parity no longer matters: one object, passed where `rnd()` is used. |
+| `Emitter` in core | `GameEvents` in `game/events.js` | Only the game emits. It can move down to core if another part ever needs one. |
+| `GameLoop` with `update(dt)` on each subsystem | `FrameLoop` (`ui/frame-loop.js`) calls `game.step(dt)`, which updates the parts in order | The order of updates is behaviour. `Game.step` keeps it in one place. |
+| Null Object sound for tests | none | The `Game` makes no sound, so the unit tests need none. |
+| Type check of JSDoc (`tsc --checkJs`) | ESLint only (undefined names, unused code, browser globals in the domain) | No JSDoc types were written. They'd cost a large diff for a check the parity probe and the E2E suites covered during the refactor. It's listed as a gap. |
+| Fruit art as a Strategy (vector or sprite) | a branch in `FruitPainter` | Two kinds, one check. Listed as a gap for when there's a third. |
+
+Everything else in the plan is built: the layers and their tests, the Aggregate, Observer, State, Memento, Repository,
+Strategy (encoders, saving), Flyweight, Object Pool, Facade, the composition root, cache-busting, the unit tests, and
+`npm test` picking by path.
+
+### Blockers and things for you to decide
+
+There was nothing I couldn't get past. Three things are yours to decide:
+
+1. **First load ~17% slower** on a cold cache; gameplay unchanged. The options and my recommendation are under
+   Performance above. If you choose the bundled deploy, note that `docs/testing.md` records an earlier try at a Pages
+   deploy from Actions whose deploy step failed. Start from GitHub's own Pages workflow, with separate build and
+   deploy jobs.
+2. **Two timing-sensitive tests** fail now and then under load, on main as well as here. The options are under
+   Phase 3. I left them unchanged.
+3. **The game in Claude's artifact viewer.** The game saves replays through the viewer's downloads capability when it
+   runs there (`replay/instant-replay.js`). It used to be one file. Publishing it now needs every file it loads:
+   - `index.html`
+   - `css/`
+   - all of `src/`
+   - `fonts/`
+   - the style pictures and music
+   A single-file publish would load a page whose modules are missing. I haven't published anything. When you next
+   publish, use a multi-file publish of the folder, or tell me and I'll do it.
+
+### What's next
+
+`docs/architecture.md` is the guide for building on this. Its last section lists the gaps in order of usefulness for
+new features: power-up Commands, an injected `Rng` (needed for anything seeded: daily jars, shared replays), splitting
+the five big classes, and type checks.
