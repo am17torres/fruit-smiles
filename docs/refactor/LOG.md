@@ -158,3 +158,16 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   table became a private method; `fsOK` and Play's words became fields. A dead `$('play').onclick = start` (overwritten
   a few lines later by the demo-aware handler) is gone.
 - Parity: all sessions identical.
+
+### 4.x — Controls and Aim (`src/ui/controls.js`)
+
+- `Aim`: the press on the jar (pressing, pressArm, cancelAim), was the shared `input` object; named `aim` everywhere
+  (the renderer, the session, the test API's internals; the `window.__fs` shape is unchanged).
+- `Controls({ canvas, view, aim, ui, game, sound, sfx, hud, layout, pages, guide, storePage, session, replay }).wire()`:
+  every listener and button handler of main.js, grouped into private methods (wake the sound, records saved by
+  another copy, pointer, keys, tray, menus, game buttons, options, title and demo links, clips). Listeners of one
+  type on one target are registered in the same order as before (the two `keydown` handlers on window above all); the
+  title's tap counter became private fields.
+- The worker restarted mid-step once; the step's script had failed on an ambiguous anchor before writing anything, so
+  nothing was half-done. The script now asserts each anchor's count.
+- Parity: all sessions identical, before and after the rename.

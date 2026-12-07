@@ -15,17 +15,17 @@ export class JarRenderer {
   #painter;
   #shapes;
   #view;
-  #input;
+  #aim;
   #jarSkin;
 
-  constructor({ canvas, ctx, game, painter, shapes, view, input, jarSkin }) {
+  constructor({ canvas, ctx, game, painter, shapes, view, aim, jarSkin }) {
     this.#canvas = canvas;
     this.#ctx = ctx;
     this.#game = game;
     this.#painter = painter;
     this.#shapes = shapes;
     this.#view = view;
-    this.#input = input;
+    this.#aim = aim;
     this.#jarSkin = jarSkin;
   }
 
@@ -35,7 +35,7 @@ export class JarRenderer {
       painter = this.#painter,
       shapes = this.#shapes,
       view = this.#view,
-      input = this.#input,
+      aim = this.#aim,
       clock = this.#game.clock,
       physics = this.#game.physics,
       scores = this.#game.scores,
@@ -63,7 +63,7 @@ export class JarRenderer {
         hy = r * shapes.below(hand.held),
         x = clamp(hand.aimX, hx, JW - hx),
         y = -hy - 18,
-        cx = input.pressing && input.cancelAim;
+        cx = aim.pressing && aim.cancelAim;
       if (!cx) {
         ctx.strokeStyle = 'rgba(255,255,255,.45)';
         ctx.lineWidth = 3;
@@ -162,7 +162,7 @@ export class JarRenderer {
       ctx.fillText(tx, 0, 0);
       ctx.restore();
     }
-    if (input.pressing && input.cancelAim && game.playing && !game.over) {
+    if (aim.pressing && aim.cancelAim && game.playing && !game.over) {
       ctx.font = '700 20px Fredoka,system-ui,sans-serif';
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(29,43,79,.85)';

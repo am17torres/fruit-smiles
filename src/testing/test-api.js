@@ -18,7 +18,7 @@ export function testApi({
   art,
   ui,
   view,
-  input,
+  aim,
   hud,
   icon,
   pickStyle,
@@ -63,7 +63,7 @@ export function testApi({
         next: hand.next,
         mode: game.mode,
         last: danger.lastDrop,
-        cancelling: input.pressing && input.cancelAim,
+        cancelling: aim.pressing && aim.cancelAim,
         shake: shake.amp,
       };
     },

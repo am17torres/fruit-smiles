@@ -14,15 +14,15 @@ export class Session {
   #replay;
   #layout;
   #hud;
-  #input;
+  #aim;
 
   #fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); // full screen can be had
   #playTxt = $('play').textContent; // Play's words, when the address asks for no demo
 
   // game: the game played; sound, music, skins: the music that goes with it; ui: the page's state (which page is open);
   // replay: the instant replay (its dialog pauses the game; a new game starts a new clip); layout: laid out again as a
-  // game starts; hud: the scores, brought up to date at game over; input: the aim (a pause lets go of it)
-  constructor({ game, sound, music, skins, ui, replay, layout, hud, input }) {
+  // game starts; hud: the scores, brought up to date at game over; aim: the press on the jar (a pause lets go of it)
+  constructor({ game, sound, music, skins, ui, replay, layout, hud, aim }) {
     this.#game = game;
     this.#sound = sound;
     this.#music = music;
@@ -31,7 +31,7 @@ export class Session {
     this.#replay = replay;
     this.#layout = layout;
     this.#hud = hud;
-    this.#input = input;
+    this.#aim = aim;
   }
 
   start() {
@@ -56,10 +56,10 @@ export class Session {
     const game = this.#game,
       ui = this.#ui,
       replay = this.#replay,
-      input = this.#input;
+      aim = this.#aim;
     if (ui.page || (p && (!game.playing || game.over || replay.open))) return;
     game.paused = p;
-    input.pressing = false;
+    aim.pressing = false;
     $('pause').hidden = !p;
     this.askRestart(false);
     if (p) {
