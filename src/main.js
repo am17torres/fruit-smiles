@@ -1,8 +1,7 @@
 import { AudioEngine } from './audio/engine.js';
 import { MusicPlayer } from './audio/music.js';
 import { Sfx } from './audio/sfx.js';
-import { BLUE, COCO, DRAGON, LIME, MAX, ORANGE, STRAW, T, WM } from './content/fruits.js';
-import { GEO } from './content/geometry.js';
+import { BLUE, COCO, DRAGON, LIME, MAX, ORANGE, STRAW, T } from './content/fruits.js';
 import { PDESC, PNAME, PW } from './content/powerups.js';
 import { SCENE_VARS, SKINS, owns } from './content/skins.js';
 import { STYLES } from './content/styles.js';
@@ -14,7 +13,8 @@ import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
 import { FruitPainter } from './render/fruit-painter.js';
 import { JarRenderer } from './render/jar-renderer.js';
-import { CL_H, CL_K, CL_W, CL_X0, CL_Y0, InstantReplay, canWebp, clipIcons } from './replay/instant-replay.js';
+import { InstantReplay } from './replay/instant-replay.js';
+import { testApi } from './testing/test-api.js';
 
 const input = {};
 const ui = {};
@@ -26,7 +26,7 @@ art.sheet = null;
 const shapes = new FruitShapes();
 // the game itself: the jar of fruit and the rules of play (see game/game.js)
 const game = new Game({ shapes, store });
-const { clock, physics, scores, records, hand, danger, rewards, undoHistory, announcer, shake } = game;
+const { clock, physics, scores, records, hand, rewards, undoHistory } = game;
 // how a fruit is painted, in the current style (see render/fruit-painter.js)
 const painter = new FruitPainter({ art, clock });
 // the sound: the engine everything plays through, the sound effects (they play the game's events themselves), and the
@@ -1287,171 +1287,26 @@ $('clipBack').onclick = () => replay.closeDialog();
 $('clipGif').onclick = () => replay.save('gif');
 $('clipWebp').onclick = () => replay.save('webp');
 
+// the test API, for the tests and the parity probe (see testing/test-api.js)
 if (window.__FS_TEST__)
-  window.__fs = {
-    get s() {
-      return {
-        score: scores.score,
-        best: records.score,
-        stars: scores.stars,
-        bestStars: records.stars,
-        recent: [...rewards.recent],
-        pw: { ...rewards.pw },
-        pending: { ...ui.pending },
-        n: physics.bodies.length,
-        tiers: physics.bodies.map(b => b.t),
-        nextPower: rewards.nextPower,
-        powerFrom: rewards.powerFrom,
-        blend: !!game.blend,
-        party: !!game.party,
-        shock: !!game.shock,
-        combo: scores.combo,
-        snap: undoHistory.ready,
-        over: game.over,
-        paused: game.paused,
-        playing: game.playing,
-        musicOn: musicOn(),
-        muted: sound.muted,
-        vol: sound.vol,
-        musOn: music.on,
-        track: skinOf('music').id,
-        musAt: music.el ? music.el.currentTime : 0,
-        page: ui.page,
-        jar: jarSkin().id,
-        scene: skinOf('scene').id,
-        acState: sound.ac ? sound.ac.state : 'none',
-        held: hand.held,
-        next: hand.next,
-        mode: game.mode,
-        last: danger.lastDrop,
-        cancelling: input.pressing && input.cancelAim,
-        shake: shake.amp,
-      };
-    },
-    get ac() {
-      return sound.ac;
-    },
-    balls: () =>
-      physics.bodies.map(b => ({
-        t: b.t,
-        x: b.x,
-        y: b.y,
-        r: b.r,
-        a: b.a,
-        w: b.w,
-        vx: b.vx,
-        vy: b.vy,
-        top: b.top(),
-        hx: b.hx,
-        hy: b.hy,
-        parts: b.place().map(p => ({ x: p.x, y: p.y, hx: p.hx, hy: p.hy })),
-        sq: renderer.squash(b),
-      })),
-    icon: (g, t, cx, cy, w, h, mood) => icon(g, t, cx, cy, w, h, mood),
+  window.__fs = testApi({
+    game,
+    sound,
+    music,
+    renderer,
+    replay,
+    shapes,
+    art,
+    ui,
+    view,
+    input,
+    hud,
+    icon,
     pickStyle,
-    STYLES,
-    GEO,
-    get style() {
-      return {
-        id: Object.keys(STYLES).find(k => STYLES[k] === art.style),
-        loaded: !!art.sheet,
-        shapes: shapes.list,
-        fruit: art.style.fruit || null,
-        img: art.style.img || null,
-      };
-    },
-    spawn: (t, x, y, a) => {
-      game.spawn(t, x, y, 0, 0, 0, a);
-    },
-    tier: name => T.findIndex(f => f[0] === name),
-    clear: () => {
-      physics.bodies = [];
-    },
-    give: (k, n) => {
-      rewards.pw[k] = (rewards.pw[k] || 0) + (n || 1);
-      hud();
-    },
-    T,
-    set noMerge(v) {
-      game.noMerge = v;
-    },
-    set shapes(v) {
-      game.showShapes = v;
-    },
-    set roll(v) {
-      physics.roll = v;
-    },
-    setScore: v => {
-      scores.score = v;
-      game.checkPowers();
-      hud();
-    },
-    setStars: n => {
-      scores.stars = n;
-      hud();
-    },
-    toScreen: (x, y) => ({ x: view.OX + x * view.S, y: view.OY + y * view.S }),
-    JW,
-    JH,
-    MAX,
-    WM,
-    gameOver: () => game.end(),
-    get clip() {
-      const f = replay.frames;
-      return {
-        events: replay.events.map(e => ({
-          k: e.k,
-          t: e.t,
-          end: e.end,
-          slot: e.slot,
-        })),
-        ts: f.map(x => x.t),
-        n: f.length,
-        span: f.length ? f[f.length - 1].t - f[0].t : 0,
-        last: f.length ? f[f.length - 1].t : 0,
-        open: replay.open,
-        busy: replay.busy,
-        cost: replay.grabs ? replay.cost / replay.grabs : 0,
-        webp: canWebp,
-        dl: replay.dl === undefined ? 'pending' : replay.dl ? 'ok' : 'none',
-        made: replay.made,
-        W: CL_W,
-        H: CL_H,
-        overT: replay.overT,
-      };
-    },
-    clipBadgeBox: (k, slot) => replay.badgeBox({ k, slot: slot || 0 }),
-    clipIconsReady: () =>
-      Object.fromEntries(Object.entries(clipIcons).map(([k, im]) => [k, im.complete && im.naturalWidth > 0])),
-    clipCanvas: i => {
-      const f = replay.open ? replay.shown : replay.frames;
-      return f[i < 0 ? f.length + i : i].c;
-    },
-    toClip: (x, y) => ({ x: (x - CL_X0) * CL_K, y: (y - CL_Y0) * CL_K }),
-    get time() {
-      return clock.time;
-    },
-    seedDemo: () => game.demos.blender(),
-    seedMega: () => game.demos.mega(),
-    seedParty: () => game.demos.party(),
-    get keep() {
-      const K = game.blend && game.blend.keep;
-      return K ? { t: K.b.t, x: K.b.x, y: K.b.y, r: K.b.r, R: K.b.R } : null;
-    },
-    get texts() {
-      return announcer.texts.map(t => ({
-        txt: t.txt,
-        wait: t.wait || 0,
-        on: !(t.wait > 0),
-        y: t.y,
-        life: t.life,
-        stage: !!t.stage,
-      }));
-    },
-    get demo() {
-      return game.demo;
-    },
-  };
+    skinOf,
+    jarSkin,
+    musicOn,
+  });
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
 // a saved choice that is no longer offered (Classic, say) goes back to the default
 {

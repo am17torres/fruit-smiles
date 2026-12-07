@@ -110,3 +110,5 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   is a pair of hooks the page passes in, so the replay doesn't reach into input or the music. Its setup (canvas size,
   the save capability, badge icons taken from the tray's buttons) runs in the constructor, made where it was before,
   after main.js has built the tray. Parity identical (the replay session compares the saved files' hashes).
+- The test API (`window.__fs`) moves to `testing/test-api.js`, its body verbatim: a facade made from the parts it is
+  given. Same members, same shapes (the tests and the probe both read it). Parity identical.
