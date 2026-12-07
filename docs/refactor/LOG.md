@@ -100,3 +100,8 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   broken by the move would have passed. It now logs every audio node the game makes and every value set on one, in
   order, as a running hash in each sample. Checked both ways: identical against the base, and a pop pitched 1 Hz
   higher is caught at the first merge.
+- Drawing: `FruitPainter` (`render/fruit-painter.js`: a fruit in the current style, sprite or vector, with its face)
+  and `JarRenderer` (`render/jar-renderer.js`: the frame). Each gets what it reads through its constructor (the game,
+  the canvas, the painter, the layout); nothing imports main.js. Made with a new codemod (functions to methods, deps
+  injected); lint caught the one thing it got wrong (a dep in a parameter default), and the codemod now refuses that
+  case. Parity identical.
