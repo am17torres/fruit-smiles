@@ -375,7 +375,7 @@ describe('power-up rewards', () => {
   });
 
   test('on a narrow screen the words get shorter rather than cut off', async () => {
-    for (const [viewport, text] of [[{ width: 280, height: 600 }, '250 to go'], [{ width: 844, height: 390 }, '250 points to the next power-up']]) {
+    for (const [viewport, text] of [[{ width: 280, height: 600 }, '250 to go'], [{ width: 390, height: 664 }, '250 points to the next power-up']]) {
       const g = await openGame({ viewport });
       await g.page.evaluate(() => window.__fs.setScore(250));
       const r = await g.page.evaluate(() => { const t = document.getElementById('mText'); return { text: t.textContent, fits: t.scrollWidth <= t.clientWidth }; });
@@ -1040,6 +1040,40 @@ describe('core play', () => {
 });
 
 describe('layout', () => {
+  test('on its side everything sits on one grid: two panels round the full-height jar, edges and rows lined up', async () => {
+    for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 932, height: 430 }]) {
+      const g = await openGame({ viewport });
+      await g.page.evaluate(() => { const f = window.__fs; f.give('pop'); f.give('grow'); f.give('undo'); });
+      await g.page.waitForTimeout(300);
+      const r = await g.page.evaluate(() => {
+        const b = e => { const q = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, h: q.height }; };
+        const f = window.__fs;
+        return { menu: b('#pauseB'), score: b('#tScore'), cam: b('#clipB'), next: b('#tNext'), lad: b('#legend .lt'), gift: b('#mBadge'), bar: b('#meter .mt'),
+          rows: [...document.querySelectorAll('#tray .pw:not([hidden]), #tray .slot')].map(b), L: b('#sideL'), R: b('#sideR'),
+          jarL: f.toScreen(-14.5, 0).x, jarR: f.toScreen(f.JW + 14.5, 0).x, jarTop: f.toScreen(0, -130).y, floor: f.toScreen(0, f.JH).y, W: innerWidth, H: innerHeight };
+      });
+      const at = JSON.stringify(viewport);
+      assert.equal(r.rows.length, 5, 'five power-up rows ' + at);
+      // columns: the left panel's pieces share both edges; the score and power-ups share both edges; so do the camera and the gift
+      for (const k of ['next', 'lad']) { near(r[k].l, r.menu.l, k + ' left ' + at); near(r[k].r, r.menu.r, k + ' right ' + at); }
+      for (const x of r.rows) { near(x.l, r.score.l, 'power-up left ' + at); near(x.r, r.score.r, 'power-up right ' + at); }
+      near(r.gift.l, r.cam.l, 'gift left ' + at); near(r.gift.r, r.cam.r, 'gift right ' + at);
+      near((r.bar.l + r.bar.r) / 2, (r.cam.l + r.cam.r) / 2, 'progress bar centred under the gift ' + at);
+      // rows: one top line, then the first power-up row shared by Next and the gift, then one bottom line
+      for (const k of ['score', 'cam']) near(r[k].t, r.menu.t, k + ' top ' + at);
+      for (const k of ['next', 'gift']) { near(r[k].t, r.rows[0].t, k + ' top ' + at); near(r[k].b, r.rows[0].b, k + ' bottom ' + at); }
+      for (const k of ['lad', 'bar']) near(r[k].b, r.rows[4].b, k + ' bottom ' + at);
+      for (let i = 1; i < 5; i++) { near(r.rows[i].h, r.rows[0].h, 'equal rows ' + at); near(r.rows[i].t - r.rows[i - 1].b, 8, 'gutter ' + at); }
+      assert.ok(r.rows[0].h >= 44, 'a power-up is still a thumb target ' + at);
+      // the jar between the panels, nothing overlapping it, and the panels the same height
+      assert.ok(r.L.r < r.jarL && r.jarR < r.R.l, 'the jar sits between the panels ' + at);
+      near(r.L.t, r.R.t, 'panel tops ' + at); near(r.L.b, r.R.b, 'panel bottoms ' + at);
+      assert.ok(r.jarTop >= 0 && r.floor <= r.H && r.floor - r.jarTop > r.H * 0.75, 'the jar and its aiming space take most of the height ' + at);
+      assert.deepEqual(g.errors, []);
+      await g.close();
+    }
+  });
+
   test('turning the phone mid-game keeps the jar on screen and big, even when the new size arrives late', async () => {
     const g = await openGame();
     const jar = () => g.page.evaluate(() => { const f = window.__fs, a = f.toScreen(0, 0), b = f.toScreen(f.JW, f.JH); return { l: a.x, t: a.y, r: b.x, b: b.y, W: innerWidth, H: innerHeight, cw: document.getElementById('c').width }; });
@@ -1089,7 +1123,7 @@ describe('layout', () => {
   });
 
   test('every box is as tall as a power-up: the top row, Next and the tray', async () => {
-    for (const o of [...SIZES, { viewport: { width: 844, height: 390 } }]) {
+    for (const o of SIZES) {
       const g = await openGame(o);
       if (o.start === false) await g.page.click('#play');
       await g.page.evaluate(() => window.__fs.give('pop'));

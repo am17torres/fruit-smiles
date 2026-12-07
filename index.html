@@ -218,6 +218,28 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
 #partyB{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(#ffd93b,#ff9a3c,#ffd93b,#fff3b0,#ffd93b,#ff9a3c,#ffd93b) border-box;box-shadow:0 0 16px rgba(255,210,50,.95),0 5px 0 rgba(0,40,60,.2)}
 #partyB.on{background:linear-gradient(#ffe97a,#ffd23b) padding-box,conic-gradient(#ffd93b,#ff9a3c,#ffd93b,#fff3b0,#ffd93b,#ff9a3c,#ffd93b) border-box;color:var(--ink)}
 @keyframes unlock{0%{transform:scale(0) rotate(-180deg)}}
+/* A phone on its side (html.side): the jar takes the full height in the middle, between two panels on the same grid of
+   columns (--gc wide, 8px gutters) and rows. Left panel, one column: the menu, then Next and the fruit ladder. Right
+   panel, four columns: the score (three) and the camera (one); under them the power-ups stacked in the first three
+   columns, one per row, and the gift with the progress bar standing up under it in the fourth. Row 1 is --sh tall,
+   the five rows under it --rh; Next and the gift share the first power-up's row, and everything ends on the same line. */
+.spanel{display:none;position:fixed;border-radius:24px;background:rgba(255,255,255,.3);box-shadow:inset 0 0 0 2px rgba(255,255,255,.6);pointer-events:none}
+.side .spanel{display:block}
+#sideL{left:var(--plx);top:var(--pt);width:var(--plw);height:var(--ph)}#sideR{left:var(--prx);top:var(--pt);width:var(--prw);height:var(--ph)}
+.side .top{left:var(--rx);width:var(--rw);top:var(--r1);grid-template-columns:1fr var(--gc)}
+.side #pauseB{position:fixed;left:var(--lx);top:var(--r1);width:var(--gc)}
+.side #tNext{height:var(--rh)}
+.side .bar{left:var(--rx);width:var(--rw);top:var(--r2);bottom:auto;height:var(--lh);flex-direction:row-reverse;gap:8px}
+.side #meter{width:var(--gc);height:auto}
+.side .mb{left:0;right:0;top:0;margin:0;width:auto;height:var(--rh);border-radius:18px;box-shadow:0 5px 0 rgba(0,40,60,.18)}.side .mb svg{width:26px;height:26px}
+.side .mt{left:50%;right:auto;width:22px;margin-left:-11px;top:calc(var(--rh) + 8px);bottom:0;border-radius:11px}
+.side .mf{top:auto;bottom:0;right:0;width:auto;height:0;border-radius:7px 7px 0 0;background:linear-gradient(0deg,#ff9a26,#ffd23a);transition:height .5s cubic-bezier(.3,1.4,.5,1)}
+.side #mText{display:none}
+.side .tray{flex-direction:column;flex:none;width:calc(3*var(--gc) + 24px);margin:-8px -8px -6px 0;padding:8px 8px 6px 0;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;touch-action:pan-y}
+.side .tray.more,.side .tray.back{-webkit-mask-image:none;mask-image:none}
+.side .tray .pw[hidden]{display:none}.side .tray .pw{width:100%;height:var(--rh);scroll-snap-align:start;display:flex;justify-content:center;align-items:center;gap:8px;padding:0 8px}
+.side .tray.tight .pw span{display:inline}
+.side .slot{width:100%;height:var(--rh)}
 @media (prefers-reduced-motion:reduce){.pw.on,.card,.rays,.cloud,#blendB,#partyB,#meter .mb{animation:none}.mf{transition:none}}
 
 /* instant replay: the camera at the right of the top bar, and its card */
@@ -258,8 +280,9 @@ button:focus-visible{outline:3px solid #ffd93b;outline-offset:3px}
   <div class="bush" style="left:4%"></div><div class="bush" style="right:6%;width:54px;height:30px;top:calc(var(--fy) - 22px)"></div>
   <div class="cloth"><div></div></div>
 </div>
+<div class="spanel" id="sideL" aria-hidden="true"></div><div class="spanel" id="sideR" aria-hidden="true"></div>
 <canvas id="c" aria-label="Fruit drop jar"></canvas>
-<div id="safe" aria-hidden="true" style="position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:0;height:0;pointer-events:none"></div>
+<div id="safe" aria-hidden="true" style="position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden"></div>
 
 <div class="top" id="top">
   <button class="ic" id="pauseB" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4.5 5.5h15M4.5 12h15M4.5 18.5h15"/></svg></button>
@@ -676,15 +699,17 @@ function fitCheck(){if(fitKey()!==laidFor)layout()}
 function layout(){const was=[W,H,dpr,S,OX,OY];laidFor=fitKey();dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
  const rs=document.documentElement.style,sh=H<600?54:62;rs.setProperty('--sh',sh+'px');  // the power-up height: every box's
  const sa=$('safe').getBoundingClientRect(),L0=sa.left+12,R0=sa.right-12;
+ // A phone on its side (wider than tall, and short): the jar takes the whole height, between the two panels (see .side)
+ const side=W>H&&H<600;document.documentElement.classList.toggle('side',side);
  const tr=$('top').getBoundingClientRect(),br=$('bar').getBoundingClientRect(),need=HEAD+JH+FOOT;
  let C,gw,gx,lx;
- // A phone on its side (wider than tall, and short): the jar takes the whole height, with the fruit column on its left
- // and the rest of the grid (the top bar above the reward track and power-ups) on its right, all centred together.
- const side=W>H&&H<600;document.documentElement.classList.toggle('side',side);
- if(side){const ah=br.bottom-tr.top;
-  S=Math.min(ah/need,(ah-sh-GU)/(JH+FOOT));C=Math.max(44,Math.min(sh,(R0-L0-6*GU-(JW+2*RIM)*S)/6));
-  S=Math.min(S,(R0-L0-6*C-6*GU)/(JW+2*RIM));const jw=(JW+2*RIM)*S,x0=L0+(R0-L0-(6*C+6*GU+jw))/2;
-  lx=x0;OX=x0+C+GU+RIM*S;gx=x0+C+GU+jw+GU;gw=5*C+4*GU;OY=br.bottom-(JH+FOOT)*S}
+ let sideVars=null;
+ if(side){const pad=10,gap=12,y0=sa.top+10,y1=sa.bottom-8,ah=y1-y0;
+  S=Math.min(ah/need,(ah-sh-GU)/(JH+FOOT));const fixed=4*pad+2*gap+3*GU; // panel padding, the gaps either side of the jar, the right panel's gutters
+  C=Math.min(sh,(R0-L0-fixed-(JW+2*RIM)*S)/5);if(C<44){C=44;S=Math.min(S,(R0-L0-fixed-5*C)/(JW+2*RIM))}
+  const jw=(JW+2*RIM)*S,total=fixed+5*C+jw,x0=L0+(R0-L0-total)/2,r1=y0+pad,r2=r1+sh+GU,lh=y1-pad-r2,rh=(lh-4*GU)/5;
+  lx=x0+pad;OX=x0+2*pad+C+gap+RIM*S;gx=x0+2*pad+C+gap+jw+gap+pad;gw=4*C+3*GU;OY=y1-(JH+FOOT)*S;
+  sideVars={'--plx':x0,'--plw':C+2*pad,'--prx':gx-pad,'--prw':gw+2*pad,'--pt':y0,'--ph':ah,'--rx':gx,'--rw':gw,'--r1':r1,'--r2':r2,'--lh':lh,'--rh':rh}}
  else{const tb=tr.bottom+GU,bb=H-br.top+GU,ah=H-tb-bb;
   // as tall as the height allows: the aiming space and the jar, with room above the fill line for Next and its gutter
   const sH=Math.min(ah/need,(ah-sh-GU)/(JH+FOOT));
@@ -694,8 +719,10 @@ function layout(){const was=[W,H,dpr,S,OX,OY];laidFor=fitKey();dpr=Math.min(2,wi
  if(!(W>0&&H>0&&S>0&&isFinite(OX)&&isFinite(OY))){[W,H,dpr,S,OX,OY]=was;laidFor='';return} // not settled yet: next frame tries again
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=W*dpr;cv.height=H*dpr}
  // the fruit ladder starts level with the jar's fill line; Next sits just above it, beside the fruit you're holding
- const ct=OY-GU-sh,ch=OY+(JH+RIM)*S-ct;
- for(const[k,v]of[['--gx',gx],['--gw',gw],['--lx',lx],['--gc',C],['--ct',ct],['--ch',ch],['--nf',Math.round(Math.min(C-12,sh-20))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
+ let ct=OY-GU-sh,ch=OY+(JH+RIM)*S-ct,nh=sh;
+ if(sideVars){ct=sideVars['--r2'];ch=sideVars['--lh'];nh=sideVars['--rh'];for(const k in sideVars)rs.setProperty(k,sideVars[k]+'px')}
+ for(const[k,v]of[['--gx',gx],['--gw',gw],['--lx',lx],['--gc',C],['--ct',ct],['--ch',ch],['--nf',Math.round(Math.min(C-12,nh-20))],['--fy',OY+(JH+8)*S]])rs.setProperty(k,v+'px');
+ {const f=$('mFill');f.style.width=f.style.height='';meter()} // the progress fill runs up instead of across on its side
  legDirty=true;drawNext();trayFit();hud()}
 // the tray shows what you hold, Blender first; empty slots keep its shape until five columns are filled
 function trayFit(){const tr=$('tray'),shown=[...tr.querySelectorAll('.pw')].filter(b=>!b.hidden).length;
@@ -1211,13 +1238,14 @@ function frame(now){fitCheck();let dt=Math.min(.034,(now-last)/1000);last=now;if
 
 // ---------- UI ----------
 const GIFT='<svg viewBox="0 0 24 24"><rect x="3.5" y="10" width="17" height="10.5" rx="2" fill="#ff4d6d"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.5" fill="#ff7a90"/><rect x="10.5" y="7" width="3" height="13.5" fill="#ffe14a"/><path d="M12 7c-1.5-4-6-4-5-1.5S12 7 12 7zm0 0c1.5-4 6-4 5-1.5S12 7 12 7z" fill="none" stroke="#ffe14a" stroke-width="1.8"/></svg>';let meterBusy=false;
-function meter(){const left=Math.max(0,nextPower-score),n=left.toLocaleString();$('mText').textContent=$('meter').clientWidth<270?n+' to go':n+(left===1?' point':' points')+' to the next power-up';if(meterBusy)return;const p=clamp((score-powerFrom)/Math.max(1,nextPower-powerFrom),0,1);$('mFill').style.width=(p*100)+'%';$('meter').classList.toggle('near',p>.8);$('meter').setAttribute('aria-valuenow',Math.round(p*100))}
+function meter(){const left=Math.max(0,nextPower-score),n=left.toLocaleString();$('mText').textContent=$('meter').clientWidth<270?n+' to go':n+(left===1?' point':' points')+' to the next power-up';if(meterBusy)return;const p=clamp((score-powerFrom)/Math.max(1,nextPower-powerFrom),0,1);$('mFill').style[mDim()]=(p*100)+'%';$('meter').classList.toggle('near',p>.8);$('meter').setAttribute('aria-valuenow',Math.round(p*100))}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function meterAward(ks){meterBusy=true;const f=$('mFill'),m=$('meter'),bd=$('mBadge');m.classList.remove('near');
+const mDim=()=>document.documentElement.classList.contains('side')?'height':'width';
+function meterAward(ks){const d=mDim();meterBusy=true;const f=$('mFill'),m=$('meter'),bd=$('mBadge');m.classList.remove('near');
  for(const k of ks)pending[k]=(pending[k]||0)+1;hud();
- f.style.transition='width .2s ease-out';f.style.width='100%';m.classList.add('full');tone(1046,.2,'triangle',.1,1.5);
+ f.style.transition=d+' .2s ease-out';f.style[d]='100%';m.classList.add('full');tone(1046,.2,'triangle',.1,1.5);
  setTimeout(()=>{bd.classList.remove('got');void bd.offsetWidth;bd.classList.add('got');ks.forEach((k,i)=>setTimeout(()=>fly(k),i*120));
-  f.style.transition='width .4s ease-in';f.style.width='0';m.classList.remove('full')},220);
+  f.style.transition=d+' .4s ease-in';f.style[d]='0';m.classList.remove('full')},220);
  setTimeout(()=>{f.style.transition='';meterBusy=false;meter()},700);
  setTimeout(()=>bd.classList.remove('got'),850)}
 // the earned icon arcs from the gift box into its button: about half a second, never blocks play
