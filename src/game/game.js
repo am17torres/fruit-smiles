@@ -373,6 +373,7 @@ export class Game {
       else if (rewards.pw[k] > 0 && this.physics.bodies.length) this.setMode(k);
       return;
     }
+    // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
     if (k === 'wild' && hand.held < 0 && hand.wildFrom != null) {
       hand.held = hand.wildFrom;
       hand.wildFrom = null;
@@ -549,7 +550,8 @@ export class Game {
   startBlend() {
     if (!this.rewards.pw.blend || this.blend || this.party || this.shock || this.over || !this.playing || this.paused)
       return;
-    // your biggest fruit is kept safe (see specials/blender.js)
+    // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
+    // Blender never costs you the big fruit you're building towards a Mega splash (see specials/blender.js)
     const keep = this.physics.bodies
         .filter(b => b.t >= 0)
         .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),

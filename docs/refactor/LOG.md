@@ -245,3 +245,11 @@ Checkpoint first: the full browser suite on Phase 4's final commit (346150f): **
   render, core, the layout, controls and frame loop → every game suite), words for css/ lines, index.html's head and
   stamps → meta. The unit tests always run. Checked with --dry against several bases.
 - Parity after all of this (stamped page, HUD dead-code removal): all sessions identical.
+
+### Comment audit (every comment of the original script, looked for in src/)
+
+- 244 comments in the original script; 58 not found word for word. Triaged by a distinctive phrase each: all but two
+  were reworded or rewrapped into a module or class header, or were section banners dropped on purpose (the modules
+  are the sections now). Two had been lost when code moved, both rationale worth keeping: why the Blender keeps your
+  biggest fruit safe (so it never costs you a Mega splash), and what tapping Rainbow again does. Both restored.
+- The check is a one-off script (not a test: comments are free to change from here on).
