@@ -75,3 +75,16 @@ test('the tab icon, home-screen icon and app manifest are there and the right si
   for (const i of m.icons) { const [w, h] = png(i.src); assert.equal(`${w}x${h}`, i.sizes, i.src); }
   assert.ok(m.icons.some(i => i.purpose === 'maskable'), 'a maskable icon for Android');
 });
+
+test('the deploy copies every file and folder the page loads', () => {
+  const yml = fs.readFileSync(path.join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
+  const copied = yml.match(/cp -r (.*) _site\//)[1].split(/\s+/);
+  const manifest = fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8');
+  const text = html + manifest;
+  // quoted paths into a folder of the site ('music/', "icons/x.png"; not MIME types such as 'image/png'), and quoted files at its top
+  const folders = [...text.matchAll(/["'`](?:\.\/)?([a-z][\w-]*)\/(?!\/)/g)].map(m => m[1]).filter(f => !/^(image|audio|video|text|application|font)$/.test(f));
+  const files = [...text.matchAll(/["'`]([\w-]+\.(?:png|ico|webmanifest|webp|mp3|json))["'`?]/g)].map(m => m[1]);
+  const local = [...new Set([...folders, ...files])];
+  assert.ok(local.includes('styles') && local.includes('music') && local.includes('og.png'), `found ${local.join(', ')}`);
+  for (const u of local) assert.ok(copied.includes(u), `${u} is loaded by the page but not deployed`);
+});
