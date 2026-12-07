@@ -83,7 +83,7 @@ test('the Fredoka font ships with the game, so every player and test measures th
   for (const f of ['fredoka-latin.woff2', 'fredoka-latin-ext.woff2']) {
     const b = fs.readFileSync(path.join(ROOT, 'fonts', f));
     assert.equal(b.subarray(0, 4).toString('latin1'), 'wOF2', f);
-    assert.ok(css.includes(`url("../fonts/${f}")`), `${f} is in an @font-face (relative to css/)`);
+    assert.ok(new RegExp(`url\\((["'])\\.\\./fonts/${f}\\1\\)`).test(css), `${f} is in an @font-face (relative to css/)`);
   }
   // the preloaded file is the one the stylesheet asks for, or the browser fetches it twice
   assert.ok(html.includes('<link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>'));
