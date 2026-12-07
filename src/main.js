@@ -24,14 +24,15 @@ import { mix } from './core/color.js';
 import { $ } from './core/dom.js';
 import { clamp, rnd, ss } from './core/math.js';
 import { store } from './core/storage.js';
+import { Fruit } from './game/fruit.js';
 import { FruitShapes } from './physics/shapes.js';
-import { G, HEAD, JH, JW } from './physics/units.js';
+import { HEAD, JH, JW } from './physics/units.js';
+import { PhysicsWorld } from './physics/world.js';
 import { encodeGif } from './replay/gif.js';
 import { encodeWebp } from './replay/webp.js';
 
 const input = {};
 const ui = {};
-const world = {};
 const view = {};
 const snd = {};
 const specials = {};
@@ -49,6 +50,55 @@ art.style = undefined;
 art.sheet = null;
 // each fruit's shape in the current style
 const shapes = new FruitShapes();
+// the jar's physics, and how the game takes part in it (see physics/world.js)
+const physics = new PhysicsWorld({
+  shapeOf: b => shapes.of(b.t),
+  listener: {
+    // the Magnet: each fruit is pulled towards the nearest one like it
+    beforeStep(h) {
+      if (clock.time >= specials.magnetT) return;
+      for (const a of physics.bodies) {
+        a.mag = null;
+        if (a.t < 0) continue;
+        let bd = 1e9;
+        for (const b of physics.bodies) {
+          if (b === a || b.t !== a.t) continue;
+          const d = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+          if (d < bd) {
+            bd = d;
+            a.mag = b;
+          }
+        }
+        if (a.mag) {
+          const d = Math.sqrt(bd) || 1;
+          a.vx += ((a.mag.x - a.x) / d) * 2000 * h;
+          a.vy += ((a.mag.y - a.y) / d) * 2000 * h;
+        }
+      }
+    },
+    // matching fruit merge the moment they touch, anywhere, up above the line too
+    touched(a, b) {
+      if (!game.over && !game.noMerge && !a.doom && !b.doom && ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)) {
+        merge(a, b);
+        return true;
+      }
+      return false;
+    },
+    impact(a, b, vn, nx, ny) {
+      const ang = Math.atan2(ny, nx);
+      scrunch(a, b, vn, ang);
+      scrunch(b, a, vn, ang);
+      sBonk(-vn, Math.min(a.t, b.t) < 0 ? 3 : Math.min(a.t, b.t));
+    },
+    landed(b, vn) {
+      b.hit = clock.time + 0.25 + Math.min(0.2, -vn / 3500);
+      b.sqT = clock.time;
+      b.sqK = Math.min(0.14, -vn / 4000);
+      b.sqA = Math.PI / 2;
+      sBonk(-vn, Math.max(0, b.t));
+    },
+  },
+});
 // each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
 // out of it by position, so a picture of another size (an older one, say, kept by the browser) is no use: it would
 // draw pieces of the wrong fruit
@@ -88,7 +138,7 @@ function useStyle(id) {
 }
 // the jar's fruit take on the current style's shapes, where they are (a switch from the menu, mid-game)
 function reshape() {
-  for (const b of contents.balls) prep(b);
+  for (const b of physics.bodies) prep(b);
   artChanged();
 }
 // draws fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
@@ -132,7 +182,6 @@ applyScene();
 const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));
 
 // ---------- state ----------
-contents.balls = [];
 fx.parts = [];
 fx.texts = [];
 scores.score = 0;
@@ -224,7 +273,7 @@ function reset() {
   scores.bestStars0 = scores.bestStars;
   scores.stars = 0;
   hand.wildFrom = null;
-  contents.balls = [];
+  physics.bodies = [];
   fx.parts = [];
   fx.texts = [];
   fx.stageFree = 0;
@@ -594,241 +643,27 @@ for (const ev of ['resize', 'orientationchange'])
   });
 if (window.visualViewport) visualViewport.addEventListener('resize', fitCheck);
 
-// ---------- physics: rigid ovals and two-lobed fruit ----------
-// Each fruit is a rigid body that can slide, roll and tip over, made of one or two parts: an oval fruit is one
-// exact ellipse; an apple or a plum is two overlapping circles, so it sits on both lobes and a small fruit can
-// settle into the dip between them. Contacts come from the separating-axis test on each pair of parts' support
-// functions, so what you see is what collides.
+// fits a fruit's body to the shape of its tier in the current style
 function prep(b) {
-  b.c = Math.cos(b.a);
-  b.s = Math.sin(b.a);
-  const H = shapes.of(b.t),
-    Q = H.parts,
-    r = b.r;
-  if (Q.length === 1 && !Q[0][0] && !Q[0][1]) {
-    b.multi = 0;
-    b.hx = r * Q[0][2];
-    b.hy = r * Q[0][3];
-    b.round = Q[0][2] === Q[0][3];
-    b.i = 0;
-    if (!b.P || b.P[0] !== b) b.P = [b];
-  } else {
-    b.multi = 1;
-    if (!b.P || b.P.o !== b || b.P.length !== Q.length) (b.P = Q.map((q, i) => ({ i }))).o = b;
-    b.P.forEach((p, i) => {
-      const q = Q[i];
-      p.ox = q[0] * r;
-      p.oy = q[1] * r;
-      p.hx = q[2] * r;
-      p.hy = q[3] * r;
-      p.round = q[2] === q[3];
-    });
-    place(b);
-  }
-  const m = r * r * H.M;
-  b.im = 1 / m;
-  b.ii = 1 / (m * r * r * H.rho2);
-  b.e = r * H.e;
-}
-// a fruit's parts follow its middle and angle; returns the fruit's parts
-function place(b) {
-  const P = b.P;
-  if (b.multi)
-    for (const p of P) {
-      p.x = b.x + p.ox * b.c - p.oy * b.s;
-      p.y = b.y + p.ox * b.s + p.oy * b.c;
-      p.c = b.c;
-      p.s = b.s;
-    }
-  return P;
-}
-// half-width of part b (one oval or circle) measured along unit direction (nx,ny)
-function ext(b, nx, ny) {
-  const u = nx * b.c + ny * b.s,
-    v = ny * b.c - nx * b.s;
-  return Math.sqrt(b.hx * b.hx * u * u + b.hy * b.hy * v * v);
-}
-// the point of part b's outline furthest along (nx,ny), relative to its centre
-function SP(b, nx, ny) {
-  const u = nx * b.c + ny * b.s,
-    v = ny * b.c - nx * b.s,
-    h = Math.sqrt(b.hx * b.hx * u * u + b.hy * b.hy * v * v) || 1,
-    px = (b.hx * b.hx * u) / h,
-    py = (b.hy * b.hy * v) / h;
-  return [px * b.c - py * b.s, px * b.s + py * b.c];
-}
-const topOf = b => {
-    let m = 1e9;
-    for (const p of place(b)) m = Math.min(m, p.y - ext(p, 0, 1));
-    return m;
-  },
-  inPart = (p, x, y, pad) => {
-    const dx = x - p.x,
-      dy = y - p.y,
-      u = dx * p.c + dy * p.s,
-      v = dy * p.c - dx * p.s;
-    return (u / (p.hx + pad)) ** 2 + (v / (p.hy + pad)) ** 2 < 1;
-  },
-  inside = (b, x, y, pad) => place(b).some(p => inPart(p, x, y, pad));
-// overlap of parts a and b (each one ellipse or circle): [nx,ny,depth] with the normal pointing from a to b, or null if apart
-function contact(a, b) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y;
-  if (a.round && b.round) {
-    const rs = a.hx + b.hx,
-      d2 = dx * dx + dy * dy;
-    if (d2 >= rs * rs) return null;
-    const d = Math.sqrt(d2) || 0.01;
-    return [dx / d, dy / d, rs - d];
-  }
-  const f = th => {
-    const c = Math.cos(th),
-      s = Math.sin(th);
-    return ext(a, c, s) + ext(b, c, s) - dx * c - dy * s;
-  };
-  const t0 = Math.atan2(dy, dx),
-    st = Math.PI / 8;
-  let bt = t0,
-    bv = f(t0);
-  if (bv <= 0) return null;
-  for (let k = 1; k <= 4; k++)
-    for (const sg of [-1, 1]) {
-      const th = t0 + sg * k * st,
-        v = f(th);
-      if (v <= 0) return null;
-      if (v < bv) {
-        bv = v;
-        bt = th;
-      }
-    }
-  let lo = bt - st,
-    hi = bt + st,
-    x1 = hi - 0.618034 * (hi - lo),
-    x2 = lo + 0.618034 * (hi - lo),
-    f1 = f(x1),
-    f2 = f(x2);
-  for (let i = 0; i < 14; i++) {
-    if (f1 < f2) {
-      hi = x2;
-      x2 = x1;
-      f2 = f1;
-      x1 = hi - 0.618034 * (hi - lo);
-      f1 = f(x1);
-    } else {
-      lo = x1;
-      x1 = x2;
-      f1 = f2;
-      x2 = lo + 0.618034 * (hi - lo);
-      f2 = f(x2);
-    }
-  }
-  const th = (lo + hi) / 2,
-    v = f(th);
-  return v > 0 ? [Math.cos(th), Math.sin(th), v] : null;
-}
-const WALL = { im: 0, ii: 0, x: 0, y: 0, vx: 0, vy: 0, w: 0 };
-world.ROLL = 0.98; // rolling resistance: fruit in contact stop rocking and rolling instead of see-sawing forever
-// Contacts are gathered once per substep, pushed apart, then their impulses are solved together over a few passes
-// (accumulated and clamped), so a fruit wedged between others rests still instead of being spun by friction.
-// Each contact also starts from the impulse it needed last substep (warm start), so tall stacks converge and hold still.
-// Fruit-on-fruit overlap is pushed out gently (40% a substep): a hard shove there makes a squeezed small fruit creep
-// through its neighbours, and with two-lobed fruit about it would then drop into a dip.
-world.CT = [];
-world.WS = new Map();
-function addContact(A, B, nx, ny, pen, px, py, e, mu, corr, key) {
-  const ims = A.im + B.im,
-    k = (Math.max(0, pen - 0.02) * corr) / ims;
-  A.x -= nx * k * A.im;
-  A.y -= ny * k * A.im;
-  B.x += nx * k * B.im;
-  B.y += ny * k * B.im;
-  A.touch = B.touch = 1;
-  const rax = px - A.x,
-    ray = py - A.y,
-    rbx = px - B.x,
-    rby = py - B.y,
-    ran = rax * ny - ray * nx,
-    rbn = rbx * ny - rby * nx,
-    rat = rax * nx + ray * ny,
-    rbt = rbx * nx + rby * ny;
-  const vn = (B.vx - B.w * rby - A.vx + A.w * ray) * nx + (B.vy + B.w * rbx - A.vy - A.w * rax) * ny;
-  const c = {
-    A,
-    B,
-    nx,
-    ny,
-    rax,
-    ray,
-    rbx,
-    rby,
-    mu,
-    key,
-    kn: ims + A.ii * ran * ran + B.ii * rbn * rbn,
-    kt: ims + A.ii * rat * rat + B.ii * rbt * rbt,
-    jn: 0,
-    jt: 0,
-    tgt: vn < -150 ? -e * vn : 0,
-  };
-  world.CT.push(c);
-  const old = world.WS.get(key);
-  if (old && !c.tgt) {
-    c.jn = old[0] * 0.95;
-    c.jt = clamp(old[1] * 0.95, -mu * c.jn, mu * c.jn);
-    push(c, nx * c.jn - ny * c.jt, ny * c.jn + nx * c.jt);
-  }
-  return vn;
-}
-function push(c, jx, jy) {
-  const { A, B } = c;
-  A.vx -= jx * A.im;
-  A.vy -= jy * A.im;
-  A.w -= A.ii * (c.rax * jy - c.ray * jx);
-  B.vx += jx * B.im;
-  B.vy += jy * B.im;
-  B.w += B.ii * (c.rbx * jy - c.rby * jx);
-}
-function solveContacts(passes) {
-  for (let it = 0; it < passes; it++)
-    for (const c of world.CT) {
-      const { A, B, nx, ny } = c;
-      let rx = B.vx - B.w * c.rby - A.vx + A.w * c.ray,
-        ry = B.vy + B.w * c.rbx - A.vy - A.w * c.rax;
-      const jn = Math.max(0, c.jn + (c.tgt - (rx * nx + ry * ny)) / c.kn),
-        dn = jn - c.jn;
-      c.jn = jn;
-      if (dn) push(c, nx * dn, ny * dn);
-      rx = B.vx - B.w * c.rby - A.vx + A.w * c.ray;
-      ry = B.vy + B.w * c.rbx - A.vy - A.w * c.rax;
-      const jt = clamp(c.jt + (ny * rx - nx * ry) / c.kt, -c.mu * jn, c.mu * jn),
-        dt = jt - c.jt;
-      c.jt = jt;
-      if (dt) push(c, -ny * dt, nx * dt);
-    }
+  b.fit(shapes.of(b.t));
 }
 
 function spawn(t, x, y, vx, vy, r0, a) {
-  const b = {
+  const b = new Fruit({
     id: contents.uid++,
     t,
     x,
     y,
     vx: vx || 0,
     vy: vy || 0,
-    w: 0,
     R: rad(t),
     r: r0 || rad(t),
     a: a == null ? rnd(-0.04, 0.04) : a,
     born: clock.time,
-    mood: 'happy',
-    moodT: clock.time + 0.7,
     blink: rnd(1, 4),
-    hit: 0,
-    sqT: -9,
-    sqK: 0,
-    sqA: 0,
-  };
+  });
   prep(b);
-  contents.balls.push(b);
+  physics.bodies.push(b);
   if (t > scores.seen) {
     scores.seen = t;
     ui.legDirty = true;
@@ -856,7 +691,7 @@ function drop() {
     hx = r * shapes.halfWidth(hand.held);
   hand.aimX = clamp(hand.aimX, hx, JW - hx);
   history.snap = {
-    balls: contents.balls.map(b => ({ ...b })),
+    balls: physics.bodies.map(b => ({ ...b })),
     score: scores.score,
     stars: scores.stars,
     held: hand.held,
@@ -971,7 +806,7 @@ function megaSplash(x, y) {
     flyStar(x, y);
   }
   let end = clock.time + 0.1;
-  for (const o of contents.balls) {
+  for (const o of physics.bodies) {
     if (o.dead || o.doom) continue;
     o.doom = clock.time + 0.12 + Math.hypot(o.x - x, o.y - y) / WAVE;
     o.mood = 'worry';
@@ -1032,7 +867,7 @@ function flyStar(wx, wy) {
 }
 function shockTick() {
   let popped = false;
-  for (const o of contents.balls) {
+  for (const o of physics.bodies) {
     if (!o.doom || o.dead || clock.time < o.doom) continue;
     o.dead = true;
     popped = true;
@@ -1048,7 +883,7 @@ function shockTick() {
     }
   }
   if (popped) {
-    contents.balls = contents.balls.filter(b => !b.dead);
+    physics.bodies = physics.bodies.filter(b => !b.dead);
     hud();
   }
   if (clock.time >= specials.shock.end) {
@@ -1070,130 +905,6 @@ function scrunch(q, o, vn, ang) {
     q.sqT = clock.time;
     q.sqK = k2;
     q.sqA = ang;
-  }
-}
-// every part of a against every part of b: the first touch merges a matching pair, otherwise each touching
-// pair of parts gets its own contact (each remembered under its own key for the warm start)
-function touchPair(a, b) {
-  let first = true;
-  const key = (a.id * 65536 + b.id) * 64;
-  for (const pa of a.P)
-    for (const pb of b.P) {
-      place(a);
-      place(b);
-      const c = contact(pa, pb);
-      if (!c) continue;
-      if (first) {
-        first = false;
-        if (!game.over && !game.noMerge && !a.doom && !b.doom && ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)) {
-          merge(a, b);
-          return true;
-        }
-      } // matching fruit merge anywhere, up above the line too
-      const [nx, ny, pen] = c,
-        sa = SP(pa, nx, ny),
-        sb = SP(pb, nx, ny),
-        px = (pa.x + sa[0] + pb.x - sb[0]) / 2,
-        py = (pa.y + sa[1] + pb.y - sb[1]) / 2;
-      const vn = addContact(a, b, nx, ny, pen, px, py, 0.06, 0.4, 0.4, key + pa.i * 8 + pb.i);
-      if (vn < -170) {
-        const ang = Math.atan2(ny, nx);
-        scrunch(a, b, vn, ang);
-        scrunch(b, a, vn, ang);
-        sBonk(-vn, Math.min(a.t, b.t) < 0 ? 3 : Math.min(a.t, b.t));
-      }
-    }
-  return false;
-}
-function step(h) {
-  if (clock.time < specials.magnetT) {
-    for (const a of contents.balls) {
-      a.mag = null;
-      if (a.t < 0) continue;
-      let bd = 1e9;
-      for (const b of contents.balls) {
-        if (b === a || b.t !== a.t) continue;
-        const d = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-        if (d < bd) {
-          bd = d;
-          a.mag = b;
-        }
-      }
-      if (a.mag) {
-        const d = Math.sqrt(bd) || 1;
-        a.vx += ((a.mag.x - a.x) / d) * 2000 * h;
-        a.vy += ((a.mag.y - a.y) / d) * 2000 * h;
-      }
-    }
-  }
-  // gravity first, then contacts settle the velocities, then everything moves: resting fruit never sink, so nothing needs shoving back out
-  for (const b of contents.balls) {
-    if (b.ghost) {
-      prep(b);
-      continue;
-    }
-    b.vy += G * h;
-    b.vx *= 0.9995;
-    b.vy *= 0.9995;
-    b.w = clamp(b.w * (b.touch ? world.ROLL : 0.999), -20, 20);
-    b.touch = 0;
-    b.r += (b.R - b.r) * Math.min(1, h * 14);
-    prep(b);
-  }
-  const n = contents.balls.length;
-  world.CT = [];
-  for (let i = 0; i < n; i++) {
-    const a = contents.balls[i];
-    if (a.dead || a.ghost) continue;
-    for (let j = i + 1; j < n; j++) {
-      const b = contents.balls[j];
-      if (b.dead || b.ghost) continue;
-      const dx = b.x - a.x,
-        dy = b.y - a.y,
-        rs = a.e + b.e;
-      if (dx * dx + dy * dy >= rs * rs) continue;
-      if (touchPair(a, b)) break;
-    }
-  }
-  // jar walls and floor, part by part (a fruit can rest on more than one of its parts)
-  for (const b of contents.balls) {
-    if (b.dead || b.ghost) continue;
-    for (const p of b.P) {
-      place(b);
-      const k = -1 - (b.id * 8 + p.i) * 3,
-        hw = ext(p, 1, 0);
-      if (p.x - hw < 0) {
-        const q = SP(p, -1, 0);
-        addContact(b, WALL, -1, 0, hw - p.x, p.x + q[0], p.y + q[1], 0.12, 0.35, 1, k);
-      }
-      if (p.x + hw > JW) {
-        const q = SP(p, 1, 0);
-        addContact(b, WALL, 1, 0, p.x + hw - JW, p.x + q[0], p.y + q[1], 0.12, 0.35, 1, k - 1);
-      }
-      const hh = ext(p, 0, 1);
-      if (p.y + hh > JH) {
-        const q = SP(p, 0, 1),
-          vn = addContact(b, WALL, 0, 1, p.y + hh - JH, p.x + q[0], p.y + q[1], 0.08, 0.5, 1, k - 2);
-        if (vn < -200) {
-          b.hit = clock.time + 0.25 + Math.min(0.2, -vn / 3500);
-          b.sqT = clock.time;
-          b.sqK = Math.min(0.14, -vn / 4000);
-          b.sqA = Math.PI / 2;
-          sBonk(-vn, Math.max(0, b.t));
-        }
-      }
-    }
-  }
-  solveContacts(12);
-  world.WS = new Map();
-  for (const c of world.CT) world.WS.set(c.key, [c.jn, c.jt]);
-  world.CT = [];
-  if (contents.balls.some(b => b.dead)) contents.balls = contents.balls.filter(b => !b.dead);
-  for (const b of contents.balls) {
-    if (b.ghost) continue;
-    b.x += b.vx * h;
-    b.y += b.vy * h;
-    b.a += b.w * h;
   }
 }
 
@@ -1226,16 +937,16 @@ game.showShapes = false; // showShapes: outline what collides (tests and tuning 
 // building a demo jar: run the physics on its own for a while, and make sure no two matching fruits touch (or they'd
 // merge the moment play starts) by turning one of each such pair into a fruit none of its neighbours is
 const settle = sec => {
-    for (let i = 0; i < sec * 240; i++) step(1 / 240);
+    for (let i = 0; i < sec * 240; i++) physics.step(1 / 240);
   },
   closeTo = (a, b, pad) => Math.hypot(a.x - b.x, a.y - b.y) < a.e + b.e + pad;
 function unmatch(pad, sec, lo = STRAW, hi = COCO) {
   for (let pass = 0; pass < 8; pass++) {
     let fixed = 0;
-    for (const a of contents.balls)
-      for (const b of contents.balls) {
+    for (const a of physics.bodies)
+      for (const b of physics.bodies) {
         if (a === b || a.t !== b.t || a.t > hi || !closeTo(a, b, pad)) continue;
-        const near = contents.balls.filter(o => o !== b && closeTo(o, b, 12)).map(o => o.t);
+        const near = physics.bodies.filter(o => o !== b && closeTo(o, b, 12)).map(o => o.t);
         const alt = [b.t - 1, b.t + 1, b.t - 2, b.t + 2, b.t - 3, b.t + 3].find(
           x => x >= lo && x <= hi && !near.includes(x),
         );
@@ -1251,7 +962,7 @@ function unmatch(pad, sec, lo = STRAW, hi = COCO) {
   }
 }
 function demoStill() {
-  for (const b of contents.balls) {
+  for (const b of physics.bodies) {
     b.vx = b.vy = b.w = 0;
     b.born = clock.time - 5;
     b.moodT = 0;
@@ -1260,7 +971,7 @@ function demoStill() {
   }
 }
 function seedPile() {
-  contents.balls = [];
+  physics.bodies = [];
   fx.parts = [];
   fx.texts = [];
   fx.stageFree = 0;
@@ -1270,7 +981,7 @@ function seedPile() {
   danger.lastDrop = 0;
   game.demo = true;
   game.noMerge = true;
-  const top = () => Math.min(JH, ...contents.balls.map(topOf));
+  const top = () => Math.min(JH, ...physics.bodies.map(b => b.top()));
   for (let round = 0; round < 5; round++) {
     for (let k = 0; k < 40 && top() > 62; k++) {
       const t = STRAW + Math.floor(Math.random() * (top() < 200 ? 5 : COCO)),
@@ -1279,7 +990,7 @@ function seedPile() {
       spawn(t, rnd(hx, JW - hx), -r * shapes.below(t) - 10, 0, 0, 0, rnd(-0.3, 0.3));
       settle(0.6);
     }
-    contents.balls = contents.balls.filter(b => topOf(b) > 8);
+    physics.bodies = physics.bodies.filter(b => b.top() > 8);
     unmatch(4, 0.5);
     if (top() < 90) break;
   }
@@ -1288,7 +999,7 @@ function seedPile() {
   for (let k = 0; k < 6; k++) {
     unmatch(6, 0.4);
     if (top() >= 20) break;
-    contents.balls = contents.balls.filter(b => topOf(b) >= 20);
+    physics.bodies = physics.bodies.filter(b => b.top() >= 20);
     settle(0.5);
   }
   game.noMerge = false;
@@ -1312,7 +1023,7 @@ function seedPartyDemo() {
 // your hand. Drop it on the other one: they make a second pumpkin, which lands on the first, two pumpkins burst in a
 // MEGA SPLASH, and its shockwave bursts the small fruit
 function seedMegaDemo() {
-  contents.balls = [];
+  physics.bodies = [];
   fx.parts = [];
   fx.texts = [];
   fx.stageFree = 0;
@@ -1385,9 +1096,9 @@ const PARTY_MAX = 10; // a party's combo tops out here, so it pays two or three 
 const CONF = ['#ff4d6d', '#ffd93b', '#4fd067', '#4cc9f0', '#a77bff', '#ff9a3c'];
 function partyPair() {
   let best = null;
-  for (const a of contents.balls) {
+  for (const a of physics.bodies) {
     if (a.t < 0 || a.dead || a.doom || a.ghost) continue;
-    for (const b of contents.balls) {
+    for (const b of physics.bodies) {
       if (b === a || b.t !== a.t || b.dead || b.doom || b.ghost) continue;
       const d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
       if (!best || a.t < best.t || (a.t === best.t && d < best.d)) best = { a, b, t: a.t, d };
@@ -1434,7 +1145,7 @@ function startParty() {
   announce('Fruit Party!', 40, '#ffd93b', { hold: 1.4 });
   sParty();
   confetti(JW / 2, 20, 50, JW / 2 - 20);
-  for (const b of contents.balls) {
+  for (const b of physics.bodies) {
     b.mood = 'happy';
     b.moodT = clock.time + 1.5;
   }
@@ -1494,8 +1205,8 @@ function updateParty(dt) {
   m.mood = an.mood = 'happy';
   m.moodT = an.moodT = clock.time + 1;
   tone(620 + Math.min(12, P.n) * 40, 0.1, 'triangle', 0.08, 1.6);
-  contents.balls = contents.balls.filter(b => b !== m);
-  contents.balls.push(m); // drawn on top while it hops
+  physics.bodies = physics.bodies.filter(b => b !== m);
+  physics.bodies.push(m); // drawn on top while it hops
   P.hop = {
     m,
     an,
@@ -1542,15 +1253,15 @@ function startBlend() {
     return;
   // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
   // Blender never costs you the big fruit you're building towards a Mega splash
-  const keep = contents.balls
+  const keep = physics.bodies
       .filter(b => b.t >= 0)
       .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),
-    go = contents.balls.filter(b => b !== keep);
+    go = physics.bodies.filter(b => b !== keep);
   if (!go.length) {
     say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
     return;
   }
-  contents.balls = go;
+  physics.bodies = go;
   rewards.pw.blend--;
   clipPower('blend');
   history.snap = null;
@@ -1561,17 +1272,17 @@ function startBlend() {
     rgb = [0, 0, 0],
     pts = 0;
   const cols = [];
-  contents.balls.forEach((b, i) => {
+  physics.bodies.forEach((b, i) => {
     b.order = i;
   });
-  for (const b of contents.balls) {
+  for (const b of physics.bodies) {
     const a = b.r * b.r,
       c = b.t < 0 ? '#ff7ab0' : T[b.t][2];
     A += a;
     [1, 3, 5].forEach((i, j) => (rgb[j] += parseInt(c.slice(i, i + 2), 16) * a));
     pts += b.t < 0 ? 10 : (b.t + 1) * (b.t + 2) * 3;
     if (b.t >= 0 && !cols.includes(LIGHT[b.t])) cols.push(LIGHT[b.t]);
-    b.pa = (b.order / contents.balls.length) * Math.PI * 2 + rnd(-0.3, 0.3);
+    b.pa = (b.order / physics.bodies.length) * Math.PI * 2 + rnd(-0.3, 0.3);
     b.lift = 0.25 + ((b.order * 0.618) % 1) * 0.7;
     b.pr = clamp(Math.abs(b.x - CX) + 20, 20, CX - b.r);
     b.py = b.y;
@@ -1650,7 +1361,7 @@ function updateBlend(dt) {
     const shrink = 1 - ss(0.62, 1, e),
       bottom = JH - 50,
       lift = e < 0.42;
-    for (const b of contents.balls) {
+    for (const b of physics.bodies) {
       b.pa += B.w * dt * (1 + 30 / (b.pr + 30));
       const ty = lift ? JH - b.lift * B.maxL * 1.05 : bottom;
       b.py += (ty - b.py) * Math.min(1, dt * (lift ? 3.2 : 0.8 + e * 3));
@@ -1681,7 +1392,7 @@ function updateBlend(dt) {
     }
   } else if (!B.done) {
     B.done = true;
-    contents.balls = [];
+    physics.bodies = [];
     scores.score += B.pts;
     checkPowers();
     hud();
@@ -1732,7 +1443,7 @@ function updateBlend(dt) {
       b.born = clock.time;
       b.moodT = clock.time + 1.2;
       prep(b);
-      contents.balls.push(b);
+      physics.bodies.push(b);
       ring(b.x, b.y, K.rk * 1.5, '#fff');
       burst(b.x, b.y, '#fff', 14);
       tone(1250, 0.14, 'sine', 0.12, 0.6);
@@ -1896,17 +1607,18 @@ function undo() {
   const u = rewards.pw.undo - 1,
     sn = history.snap;
   history.snap = null;
-  contents.balls = sn.balls.map(b => ({
-    ...b,
-    P: null,
-    hit: 0,
-    sqT: clock.time,
-    sqK: 0.12,
-    sqA: -Math.PI / 2,
-    mood: 'happy',
-    moodT: clock.time + 0.7,
-  }));
-  contents.balls.forEach(prep);
+  physics.bodies = sn.balls.map(b =>
+    Fruit.restore(b, {
+      P: null,
+      hit: 0,
+      sqT: clock.time,
+      sqK: 0.12,
+      sqA: -Math.PI / 2,
+      mood: 'happy',
+      moodT: clock.time + 0.7,
+    }),
+  );
+  physics.bodies.forEach(prep);
   ({
     score: scores.score,
     held: hand.held,
@@ -2572,7 +2284,7 @@ function moodOf(b) {
   if (game.paused) return 'sleep';
   if (clock.time < b.hit) return 'ouch';
   if (clock.time < b.moodT) return b.mood;
-  if (topOf(b) < 10 && clock.time - b.born > 1) return 'worry';
+  if (b.top() < 10 && clock.time - b.born > 1) return 'worry';
   return 'normal';
 }
 
@@ -2708,7 +2420,7 @@ function drawBall(b) {
     ctx.save();
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#ff0';
-    for (const p of place(b)) {
+    for (const p of b.place()) {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, p.hx, p.hy, b.a, 0, 7);
       ctx.stroke();
@@ -2729,7 +2441,7 @@ function draw() {
   ctx.setTransform(view.dpr * view.S, 0, 0, view.dpr * view.S, view.dpr * (view.OX + sx), view.dpr * (view.OY + sy));
   jar(ctx);
   if (specials.blend) {
-    const bk = contents.balls.filter(b => b.depth < 0).sort((a, b) => a.depth - b.depth);
+    const bk = physics.bodies.filter(b => b.depth < 0).sort((a, b) => a.depth - b.depth);
     for (const b of bk) drawBall(b);
   }
   drawSmoothie(ctx);
@@ -2772,8 +2484,8 @@ function draw() {
   ctx.roundRect(0, -JH * 3, JW, JH * 4, [0, 0, 26, 26]);
   ctx.clip();
   for (const b of specials.blend
-    ? contents.balls.filter(b => b.depth >= 0).sort((a, b) => a.depth - b.depth)
-    : contents.balls)
+    ? physics.bodies.filter(b => b.depth >= 0).sort((a, b) => a.depth - b.depth)
+    : physics.bodies)
     drawBall(b);
   ctx.restore();
   if (specials.blend && specials.blend.keep) drawKeep(specials.blend.keep);
@@ -2782,7 +2494,7 @@ function draw() {
     ctx.lineWidth = 4;
     ctx.setLineDash([3, 9]);
     ctx.lineCap = 'round';
-    for (const a of contents.balls)
+    for (const a of physics.bodies)
       if (a.mag && (a.mag.mag !== a || a.id < a.mag.id)) {
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -2879,7 +2591,7 @@ function frame(now) {
     if (specials.blend) updateBlend(dt);
     else {
       const n = Math.ceil(dt / (1 / 240));
-      for (let i = 0; i < n; i++) step(dt / n);
+      for (let i = 0; i < n; i++) physics.step(dt / n);
       if (specials.party) updateParty(dt);
       if (specials.shock) shockTick();
     }
@@ -2916,11 +2628,9 @@ function frame(now) {
   // Too full? No countdown: the player gets one last drop. Once that drop (and any merges it sets off) settles,
   // the jar is judged: still over the line ends the game, back under it and play goes on.
   if (game.playing && !game.over && !specials.blend && !specials.party) {
-    const risky = contents.balls.some(
-      b => !b.doom && topOf(b) < 0 && clock.time - b.born > 1.2 && Math.abs(b.vy) < 120,
-    );
+    const risky = physics.bodies.some(b => !b.doom && b.top() < 0 && clock.time - b.born > 1.2 && Math.abs(b.vy) < 120);
     if (danger.lastDrop === 2) {
-      const calm = clock.time - danger.judgeT > 1.3 && contents.balls.every(b => Math.hypot(b.vx, b.vy) < 90);
+      const calm = clock.time - danger.judgeT > 1.3 && physics.bodies.every(b => Math.hypot(b.vx, b.vy) < 90);
       if (calm || clock.time - danger.judgeT > 5) {
         if (risky) gameOver();
         else {
@@ -3599,10 +3309,10 @@ cv.addEventListener('pointerdown', e => {
   if (!game.playing || game.over || game.paused) return;
   const p = toWorld(e);
   if (game.mode === 'pop') {
-    const b = contents.balls.find(b => inside(b, p.x, p.y, 6));
+    const b = physics.bodies.find(b => b.contains(p.x, p.y, 6));
     if (b) {
       b.dead = true;
-      contents.balls = contents.balls.filter(x => !x.dead);
+      physics.bodies = physics.bodies.filter(x => !x.dead);
       burst(b.x, b.y, b.t < 0 ? '#fff' : T[b.t][2], 24);
       ring(b.x, b.y, b.r, '#fff');
       sPop(2, 1);
@@ -3613,7 +3323,7 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (game.mode === 'grow') {
-    const b = contents.balls.find(b => inside(b, p.x, p.y, 6));
+    const b = physics.bodies.find(b => b.contains(p.x, p.y, 6));
     if (b) {
       if (b.t < 0 || b.t >= MAX) {
         say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
@@ -3707,7 +3417,7 @@ function usePower(k) {
   if (game.over || !game.playing || game.paused || specials.blend || specials.party) return;
   if (k === 'pop' || k === 'grow') {
     if (game.mode === k) setMode('');
-    else if (rewards.pw[k] > 0 && contents.balls.length) setMode(k);
+    else if (rewards.pw[k] > 0 && physics.bodies.length) setMode(k);
     return;
   }
   // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
@@ -3723,7 +3433,7 @@ function usePower(k) {
   }
   if (!rewards.pw[k]) return;
   if (k === 'shake') {
-    for (const b of contents.balls) {
+    for (const b of physics.bodies) {
       b.vy -= rnd(450, 750) * Math.min(1.4, 60 / b.R + 0.5);
       b.vx += rnd(-260, 260);
       b.w += rnd(-5, 5);
@@ -3750,7 +3460,7 @@ function usePower(k) {
   }
   if (k === 'magnet') {
     specials.magnetT = clock.time + 3;
-    for (const b of contents.balls) {
+    for (const b of physics.bodies) {
       b.mood = 'happy';
       b.moodT = clock.time + 3;
     }
@@ -4355,8 +4065,8 @@ if (window.__FS_TEST__)
         recent: [...rewards.recent],
         pw: { ...rewards.pw },
         pending: { ...ui.pending },
-        n: contents.balls.length,
-        tiers: contents.balls.map(b => b.t),
+        n: physics.bodies.length,
+        tiers: physics.bodies.map(b => b.t),
         nextPower: rewards.nextPower,
         powerFrom: rewards.powerFrom,
         blend: !!specials.blend,
@@ -4389,7 +4099,7 @@ if (window.__FS_TEST__)
       return snd.ac;
     },
     balls: () =>
-      contents.balls.map(b => ({
+      physics.bodies.map(b => ({
         t: b.t,
         x: b.x,
         y: b.y,
@@ -4398,10 +4108,10 @@ if (window.__FS_TEST__)
         w: b.w,
         vx: b.vx,
         vy: b.vy,
-        top: topOf(b),
+        top: b.top(),
         hx: b.hx,
         hy: b.hy,
-        parts: place(b).map(p => ({ x: p.x, y: p.y, hx: p.hx, hy: p.hy })),
+        parts: b.place().map(p => ({ x: p.x, y: p.y, hx: p.hx, hy: p.hy })),
         sq: squash(b),
       })),
     icon: (g, t, cx, cy, w, h, mood) => icon(g, t, cx, cy, w, h, mood),
@@ -4422,7 +4132,7 @@ if (window.__FS_TEST__)
     },
     tier: name => T.findIndex(f => f[0] === name),
     clear: () => {
-      contents.balls = [];
+      physics.bodies = [];
     },
     give: (k, n) => {
       rewards.pw[k] = (rewards.pw[k] || 0) + (n || 1);
@@ -4436,7 +4146,7 @@ if (window.__FS_TEST__)
       game.showShapes = v;
     },
     set roll(v) {
-      world.ROLL = v;
+      physics.roll = v;
     },
     setScore: v => {
       scores.score = v;
