@@ -1,10 +1,11 @@
-// Makes og.png, the 1200x630 picture shown when someone shares a link to the game, from the game itself:
-// its sky, hills and picnic cloth, a jar of happy fruit on the right, and the start card on the left.
+// Makes og.png, the 1200x630 picture shown when someone shares a link to the game, from the game itself in its
+// default (Cartoon) style: its sky, hills and picnic cloth, a jar of happy fruit on the right, and on the left the
+// start card, with a tagline and a "free, in your browser" line in place of its rules and Play button.
 // Run: npm run og   (writes og.png beside index.html)
 const fs = require('fs');
-const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
+const serve = require('./serve.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'og.png');
@@ -20,7 +21,9 @@ const CSS = `
 #start .card h1{font-size:72px!important}
 #start .card p{font-size:21px!important;line-height:1.4!important}
 #start .card .ladder{height:84px!important;margin:14px 0 6px!important}
-#start .card .go{height:66px!important;font-size:28px!important;margin-top:16px!important}
+#start .card .go{height:66px!important;font-size:26px!important;margin-top:18px!important}
+#start .card .tiles{display:none!important}
+#start .card .tag{font-size:27px!important;font-weight:600;color:var(--ink)!important;margin:12px 0 4px!important}
 `;
 
 // a pleasant pile, biggest at the bottom: [fruit, x, y] in the jar's own units (380 wide, 560 tall)
@@ -31,21 +34,16 @@ const PILE = [
 ];
 
 (async () => {
-  const server = http.createServer((req, res) => {
-    if (req.url.split('?')[0] !== '/index.html') { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(fs.readFileSync(path.join(ROOT, 'index.html')));
-  });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const site = await serve();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
     await page.addInitScript(css => {
-      window.__FS_TEST__ = true;
+      window.__FS_TEST__ = true; localStorage.clear();
       document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); });
     }, CSS);
-    await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
-    await page.waitForFunction(() => window.__fs && document.fonts.status === 'loaded');
+    await page.goto(site.url);
+    await page.waitForFunction(() => window.__fs && window.__fs.style.loaded && document.fonts.status === 'loaded');
     await page.waitForTimeout(500); // the start card's fruit ladder is drawn at its final size
     await page.click('#play');
     await page.evaluate(pile => {
@@ -53,12 +51,19 @@ const PILE = [
       for (const [name, x, y] of pile) f.spawn(f.tier(name), x, y, 0);
     }, PILE);
     await page.waitForTimeout(3500); // let the pile settle
-    await page.evaluate(() => { document.getElementById('start').hidden = false; });
+    await page.evaluate(() => {
+      const card = document.querySelector('#start .card'), [rules, from] = card.querySelectorAll('p');
+      rules.className = 'tag'; rules.textContent = 'The squishy fruit-merging game';
+      from.textContent = 'Squish two of a kind into the next one up, from blueberry all the way to pumpkin';
+      from.style.cssText = 'font-size:21px;margin:0;line-height:1.35';
+      document.getElementById('play').textContent = 'Free to play in your browser';
+      document.getElementById('start').hidden = false;
+    });
     await page.waitForTimeout(400);
     await page.screenshot({ path: OUT, scale: 'css', type: 'png' });
   } finally {
     await browser.close();
-    server.close();
+    site.close();
   }
   console.log(`wrote ${path.relative(ROOT, OUT)} (${fs.statSync(OUT).size} bytes)`);
 })();

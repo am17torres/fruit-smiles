@@ -5,12 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1fb2c9">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fruit Smiles">
+<meta name="application-name" content="Fruit Smiles">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Fruit Smiles</title>
+<title>Fruit Smiles – a squishy fruit-merging game</title>
 <meta name="description" content="A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://am17torres.github.io/fruit-smiles/">
+<!-- icons: a smiling orange from the game's own art, made by tools/icons.cjs -->
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <!-- how a shared link looks: the picture is og.png, made from the game by tools/og-image.cjs -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fruit Smiles">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="Fruit Smiles">
 <meta property="og:description" content="A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.">
 <meta property="og:url" content="https://am17torres.github.io/fruit-smiles/">
@@ -18,11 +28,13 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Fruit Smiles: a jar of smiling fruit on a picnic cloth, beside the game's start card">
+<meta property="og:image:alt" content="Fruit Smiles, the squishy fruit-merging game: a jar of smiling fruit on a picnic cloth, beside the game's title card">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Fruit Smiles">
 <meta name="twitter:description" content="A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.">
 <meta name="twitter:image" content="https://am17torres.github.io/fruit-smiles/og.png">
+<meta name="twitter:image:alt" content="Fruit Smiles, the squishy fruit-merging game: a jar of smiling fruit on a picnic cloth, beside the game's title card">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Fruit Smiles","url":"https://am17torres.github.io/fruit-smiles/","image":"https://am17torres.github.io/fruit-smiles/og.png","description":"A squishy fruit-merging game. Drop fruit in the jar, squish two of a kind into the next one up, and grow your way to a giant pumpkin.","genre":["Puzzle","Casual"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","playMode":"SinglePlayer","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="artifact-thumbnail" href="og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1617,7 +1629,7 @@ if(window.__FS_TEST__)window.__fs={
  get s(){return{score,best,stars,bestStars,recent:[...recent],pw:{...pw},pending:{...pending},n:balls.length,tiers:balls.map(b=>b.t),nextPower,powerFrom,blend:!!blend,party:!!party,shock:!!shock,combo,snap:!!snap,over,paused,playing,musicOn:musicOn(),muted,vol,musOn:mus.on,track:skinOf('music').id,musAt:mus.el?mus.el.currentTime:0,page,jar:jarSkin().id,scene:skinOf('scene').id,acState:ac?ac.state:'none',held,next,mode,last:lastDrop,cancelling:pressing&&cancelAim,shake:shakeAmp}},
  get ac(){return ac},
  balls:()=>balls.map(b=>({t:b.t,x:b.x,y:b.y,r:b.r,a:b.a,w:b.w,vx:b.vx,vy:b.vy,top:topOf(b),hx:b.hx,hy:b.hy,parts:place(b).map(p=>({x:p.x,y:p.y,hx:p.hx,hy:p.hy})),sq:squash(b)})),
- pickStyle,STYLES,GEO,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
+ icon:(g,t,cx,cy,w,h,mood)=>icon(g,t,cx,cy,w,h,mood),pickStyle,STYLES,GEO,get style(){return{id:Object.keys(STYLES).find(k=>STYLES[k]===style),loaded:!!sheet,shapes:SHAPE,fruit:style.fruit||null,img:style.img||null}},
  spawn:(t,x,y,a)=>{spawn(t,x,y,0,0,0,a)},tier:name=>T.findIndex(f=>f[0]===name),clear:()=>{balls=[]},give:(k,n)=>{pw[k]=(pw[k]||0)+(n||1);hud()},T,set noMerge(v){noMerge=v},set shapes(v){showShapes=v},set roll(v){ROLL=v},
  setScore:v=>{score=v;checkPowers();hud()},setStars:n=>{stars=n;hud()},
  toScreen:(x,y)=>({x:OX+x*S,y:OY+y*S}),JW,JH,MAX,WM,

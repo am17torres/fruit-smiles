@@ -43,3 +43,35 @@ test("Claude's artifact page uses the same picture as its thumbnail", () => {
 test('GitHub Pages serves the files as they are', () => {
   assert.ok(fs.existsSync(path.join(ROOT, '.nojekyll')));
 });
+
+const png = f => { const b = fs.readFileSync(path.join(ROOT, f)); assert.equal(b.subarray(1, 4).toString('latin1'), 'PNG', f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+const link = rel => { const m = head.match(new RegExp(`<link rel="${rel}"[^>]*href="([^"]*)"`)); return m && m[1]; };
+
+test('search engines get a canonical address and structured data for the game', () => {
+  assert.equal(link('canonical'), SITE);
+  const ld = head.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
+  assert.ok(ld, 'JSON-LD is there');
+  const j = JSON.parse(ld[1]);
+  assert.equal(j['@type'], 'VideoGame');
+  assert.equal(j.url, SITE);
+  assert.equal(j.image, SITE + 'og.png');
+  assert.equal(j.description, meta('name', 'description'));
+  assert.equal(meta('name', 'twitter:image:alt'), meta('property', 'og:image:alt'));
+});
+
+test('the tab icon, home-screen icon and app manifest are there and the right sizes', () => {
+  assert.equal(link('icon'), 'favicon.ico');
+  const ico = fs.readFileSync(path.join(ROOT, 'favicon.ico'));
+  assert.deepEqual([ico.readUInt16LE(0), ico.readUInt16LE(2)], [0, 1], 'an icon file');
+  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico.readUInt8(6 + 16 * i));
+  assert.deepEqual(sizes.sort((a, b) => a - b), [16, 32, 48]);
+  assert.deepEqual(png('icons/favicon-32.png'), [32, 32]);
+  assert.equal(link('apple-touch-icon'), 'icons/apple-touch-icon.png');
+  assert.deepEqual(png('icons/apple-touch-icon.png'), [180, 180]);
+  assert.equal(link('manifest'), 'manifest.webmanifest');
+  const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(m.name, 'Fruit Smiles');
+  assert.equal(m.start_url, './');
+  for (const i of m.icons) { const [w, h] = png(i.src); assert.equal(`${w}x${h}`, i.sizes, i.src); }
+  assert.ok(m.icons.some(i => i.purpose === 'maskable'), 'a maskable icon for Android');
+});
