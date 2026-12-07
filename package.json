@@ -9,6 +9,7 @@
     "og": "node tools/og-image.cjs",
     "style": "python3 tools/fit-sprites.py",
     "template": "python3 tools/make-template.py",
-    "icons": "node tools/icons.cjs"
+    "icons": "node tools/icons.cjs",
+    "parity": "node tools/parity.cjs"
   }
 }
