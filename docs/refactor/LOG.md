@@ -105,3 +105,8 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   the canvas, the painter, the layout); nothing imports main.js. Made with a new codemod (functions to methods, deps
   injected); lint caught the one thing it got wrong (a dep in a parameter default), and the codemod now refuses that
   case. Parity identical.
+- Instant replay becomes one class, `InstantReplay` (`replay/instant-replay.js`): the recording, its badges, the
+  dialog and saving. Its state object (`clip`) became its own documented fields; play pausing while the dialog shows
+  is a pair of hooks the page passes in, so the replay doesn't reach into input or the music. Its setup (canvas size,
+  the save capability, badge icons taken from the tray's buttons) runs in the constructor, made where it was before,
+  after main.js has built the tray. Parity identical (the replay session compares the saved files' hashes).

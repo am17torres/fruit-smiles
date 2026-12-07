@@ -14,8 +14,7 @@ import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
 import { FruitPainter } from './render/fruit-painter.js';
 import { JarRenderer } from './render/jar-renderer.js';
-import { encodeGif } from './replay/gif.js';
-import { encodeWebp } from './replay/webp.js';
+import { CL_H, CL_K, CL_W, CL_X0, CL_Y0, InstantReplay, canWebp, clipIcons } from './replay/instant-replay.js';
 
 const input = {};
 const ui = {};
@@ -77,8 +76,8 @@ game.events
     musicSync();
   })
   .on('gameOver', () => showGameOver())
-  .on('powerUsed', k => clipPower(k))
-  .on('powerReturned', k => clipPowerBack(k));
+  .on('powerUsed', k => replay.power(k))
+  .on('powerReturned', k => replay.powerBack(k));
 // each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
 // out of it by position, so a picture of another size (an older one, say, kept by the browser) is no use: it would
 // draw pieces of the wrong fruit
@@ -189,7 +188,7 @@ for (const ev of ['pointerup', 'touchend', 'click', 'keydown'])
 // picked in the Store.
 function musicSync() {
   const tr = skinOf('music'),
-    want = sound.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !clip.open));
+    want = sound.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !replay.open));
   music.sync(want, tr.id);
 }
 
@@ -436,7 +435,7 @@ function frame(now) {
   game.step(dt);
   if (ui.legDirty) drawLegend();
   renderer.draw();
-  clipGrab();
+  replay.grab();
   requestAnimationFrame(frame);
 }
 
@@ -981,7 +980,7 @@ function rsAsk(on) {
   if (on) $('oRestartNo').focus({ preventScroll: true });
 }
 function setPause(p) {
-  if (ui.page || (p && (!game.playing || game.over || clip.open))) return;
+  if (ui.page || (p && (!game.playing || game.over || replay.open))) return;
   game.paused = p;
   input.pressing = false;
   $('pause').hidden = !p;
@@ -1012,7 +1011,7 @@ function optLabels() {
 }
 // the game is over: the final score, the best, and a moment later the game-over card
 function showGameOver() {
-  clip.overT = clock.time;
+  replay.overT = clock.time;
   hud();
   musicSync();
   $('fScore').textContent = scores.score.toLocaleString();
@@ -1036,7 +1035,7 @@ function start() {
   sound.wake();
   game.demo = false;
   game.newGame();
-  clipClear();
+  replay.clear();
   game.playing = true;
   game.paused = false;
   $('start').hidden = true;
@@ -1094,8 +1093,8 @@ cv.addEventListener('pointercancel', () => {
   input.cancelAim = false;
 });
 addEventListener('keydown', e => {
-  if (clip.open) {
-    if (e.key === 'Escape') clipClose();
+  if (replay.open) {
+    if (e.key === 'Escape') replay.closeDialog();
     return;
   }
   if (ui.page) {
@@ -1117,7 +1116,7 @@ addEventListener('keydown', e => {
   hand.aimX = Math.max(0, Math.min(JW, hand.aimX));
 });
 addEventListener('keydown', e => {
-  if ((e.key === 'z' || e.key === 'Z') && game.playing && !game.paused && !clip.open) {
+  if ((e.key === 'z' || e.key === 'Z') && game.playing && !game.paused && !replay.open) {
     e.preventDefault();
     undo();
   }
@@ -1262,458 +1261,31 @@ addEventListener('hashchange', () => {
   const d = demoLink();
   if (d && game.playing && !game.over && !game.blend && !game.party) d[1]();
 });
-// ---------- instant replay ----------
-// While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
-// pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
-// or a WebP where the browser can make one, and offers the file to save or share.
-const CLIP_SEC = 5,
-  CLIP_FPS = 15,
-  CLIP_HOLD = 0.5,
-  CLIP_MIN = 8,
-  CL_W = 240,
-  CL_X0 = -40,
-  CL_Y0 = -HEAD - 6,
-  CL_K = CL_W / (JW - 2 * CL_X0),
-  CL_JH = Math.round((JH + 40 - CL_Y0) * CL_K),
-  CL_FOOT = 34,
-  CL_H = CL_JH + CL_FOOT;
-const clip = {
-  frames: [],
-  pool: [],
-  events: [],
-  bg: null,
-  ver: 0,
-  cost: 0,
-  grabs: 0,
-  overT: 0,
-  open: false,
-  busy: false,
-  from: '',
-  shown: [],
-  shownVer: -1,
-  files: {},
-  made: 0,
-  raf: 0,
-  url: '',
-  dl: undefined,
-};
-const canWebp = (() => {
-  try {
-    const c = document.createElement('canvas');
-    c.width = c.height = 1;
-    return c.toDataURL('image/webp').startsWith('data:image/webp');
-  } catch (e) {
-    return false;
-  }
-})();
-$('clipC').width = CL_W;
-$('clipC').height = CL_H;
-// saving a file goes through the viewer (in the Claude app on a phone that is the share sheet); null where it can't
-// on a plain web page of its own (such as GitHub Pages) the browser saves the file itself: the share sheet on a phone, a download elsewhere.
-// Inside Claude's viewer (a frame, with window.claude) only the downloads capability can save.
-const plainPage = !window.claude && window.top === window;
-const plainSaver = {
-  async save({ filename, data }) {
-    const file = new File([data], filename, { type: data.type });
-    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        return { status: 'shared' };
-      } catch (e) {
-        const n = e && e.name;
-        if (n === 'AbortError' || n === 'NotAllowedError')
-          throw Object.assign(new Error(n), {
-            code: n === 'AbortError' ? 'declined' : 'needs_tap',
-          });
-      }
-    }
-    const a = document.createElement('a'),
-      u = URL.createObjectURL(data);
-    a.href = u;
-    a.download = filename;
-    a.hidden = true;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 60000);
-    return { status: 'saved' };
-  },
-};
-(async () => {
-  let d = null;
-  try {
-    const c = window.claude;
-    d = c && typeof c.use === 'function' ? await c.use('downloads') : null;
-  } catch (e) {
-    d = null;
-  }
-  clip.dl = d || (plainPage ? plainSaver : null);
-  clipUI();
-})();
-try {
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    clip.bg = null;
-  });
-} catch (e) {}
-new MutationObserver(() => {
-  clip.bg = null;
-}).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['data-theme', 'data-scene', 'class'],
-});
 
-function cssColor(v) {
-  const e = document.createElement('i');
-  e.style.color = `var(${v})`;
-  document.body.appendChild(e);
-  const c = getComputedStyle(e).color;
-  e.remove();
-  return c;
-}
-// what the page shows behind the jar (sky, hills, picnic cloth), with a strip along the bottom for the name and score
-function clipBackdrop() {
-  const c = document.createElement('canvas');
-  c.width = CL_W;
-  c.height = CL_H;
-  const g = c.getContext('2d'),
-    fy = Math.round((JH + 8 - CL_Y0) * CL_K);
-  const sky = g.createLinearGradient(0, 0, 0, fy);
-  sky.addColorStop(0, cssColor('--sky1'));
-  sky.addColorStop(0.75, cssColor('--sky2'));
-  g.fillStyle = sky;
-  g.fillRect(0, 0, CL_W, fy);
-  const hh = Math.round(CL_JH * 0.3);
-  g.save();
-  g.translate(-CL_W * 0.2, fy - hh);
-  g.scale(CL_W / 700, hh / 260);
-  g.fillStyle = cssColor('--h1');
-  g.fill(new Path2D('M0 120C180 30 380 40 560 110S920 20 1200 90V260H0Z'));
-  g.fillStyle = cssColor('--h2');
-  g.fill(new Path2D('M0 190C220 110 470 150 660 185S1010 120 1200 170V260H0Z'));
-  g.restore();
-  g.fillStyle = cssColor('--cloth');
-  g.fillRect(0, fy, CL_W, CL_JH - fy);
-  g.fillStyle = cssColor('--check');
-  for (let x = 0; x < CL_W; x += 24) g.fillRect(x, fy, 12, CL_JH - fy);
-  for (let y = fy; y < CL_JH; y += 24) g.fillRect(0, y, CL_W, Math.min(12, CL_JH - y));
-  g.fillStyle = '#fff';
-  g.fillRect(0, CL_JH, CL_W, CL_FOOT);
-  g.fillStyle = 'rgba(29,43,79,.12)';
-  g.fillRect(0, CL_JH, CL_W, 2);
-  g.font = '700 18px Fredoka,system-ui,sans-serif';
-  g.textBaseline = 'middle';
-  g.textAlign = 'left';
-  const y = CL_JH + CL_FOOT / 2 + 1;
-  g.fillStyle = '#ff4d6d';
-  g.fillText('Fruit', 12, y);
-  g.fillStyle = '#ff9a26';
-  g.fillText('Smiles', 12 + g.measureText('Fruit ').width, y);
-  return c;
-}
-// after each drawn frame: keep a copy of the jar's part of the screen, at most 15 a second, the last 5 seconds' worth
-function clipGrab() {
-  if (!game.playing || game.paused || clip.open || (game.over && clock.time - clip.overT > 1.2)) return;
-  const lastF = clip.frames[clip.frames.length - 1];
-  if (lastF && clock.time - lastF.t < 1 / CLIP_FPS - 0.002) return;
-  const t0 = performance.now();
-  while (clip.frames.length && clip.frames[0].t <= clock.time - CLIP_SEC) clip.pool.push(clip.frames.shift());
-  let f = clip.pool.pop();
-  if (!f) {
-    const c = document.createElement('canvas');
-    c.width = CL_W;
-    c.height = CL_H;
-    f = { c, g: c.getContext('2d') };
-  }
-  if (!clip.bg) clip.bg = clipBackdrop();
-  const g = f.g;
-  g.drawImage(clip.bg, 0, 0);
-  // the source stays inside the screen's canvas: Safari draws nothing for a rectangle that runs off it
-  let sx = view.dpr * (view.OX + CL_X0 * view.S),
-    sy = view.dpr * (view.OY + CL_Y0 * view.S),
-    sw = (view.dpr * view.S * CL_W) / CL_K,
-    sh = (view.dpr * view.S * CL_JH) / CL_K,
-    dx = 0,
-    dy = 0,
-    dw = CL_W,
-    dh = CL_JH;
-  const kx = dw / sw,
-    ky = dh / sh;
-  if (sx < 0) {
-    dx -= sx * kx;
-    dw += sx * kx;
-    sw += sx;
-    sx = 0;
-  }
-  if (sy < 0) {
-    dy -= sy * ky;
-    dh += sy * ky;
-    sh += sy;
-    sy = 0;
-  }
-  if (sx + sw > cv.width) {
-    const o = sx + sw - cv.width;
-    sw -= o;
-    dw -= o * kx;
-  }
-  if (sy + sh > cv.height) {
-    const o = sy + sh - cv.height;
-    sh -= o;
-    dh -= o * ky;
-  }
-  if (sw > 1 && sh > 1) g.drawImage(cv, sx, sy, sw, sh, dx, dy, dw, dh);
-  g.font = '700 18px Fredoka,system-ui,sans-serif';
-  g.textAlign = 'right';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#1d2b4f';
-  g.fillText(scores.score.toLocaleString(), CL_W - 12, CL_JH + CL_FOOT / 2 + 1);
-  for (const e of clip.events) {
-    const a = clock.time - e.t;
-    if (a >= 0 && a < BADGE && !(e.end && clock.time - e.end >= 0.25)) clipBadge(g, e, a);
-  }
-  f.t = clock.time;
-  f.score = scores.score;
-  clip.frames.push(f);
-  clip.ver++;
-  clip.cost += performance.now() - t0;
-  clip.grabs++;
-  if (clip.frames.length === CLIP_MIN) clipUI();
-}
-// a power-up used while recording gets a badge in the replay: its icon and name pop in at the top left (clear of
-// the fruit you're holding, most of the time), hold,
-// then fade. Badges used close together stack, up to three.
-const BADGE = 1.8,
-  BFONT = '700 16px Fredoka,system-ui,sans-serif',
-  BNAME = { ...PNAME, blend: 'Blender', party: 'Fruit Party' },
-  clipIcons = {},
-  bctx = document.createElement('canvas').getContext('2d');
-// each icon as an image, from the button it lives on (power-up tray, Undo, Blender)
-for (const [k, sel] of [
-  ...PW.map(([k]) => [k, '#p_' + k + ' svg']),
-  ['undo', '#pUndo svg'],
-  ['blend', '#blendB svg'],
-  ['party', '#partyB svg'],
-]) {
-  const sv = document.querySelector(sel);
-  if (!sv) continue;
-  const c = sv.cloneNode(true);
-  c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  c.setAttribute('width', '48');
-  c.setAttribute('height', '48');
-  c.setAttribute('style', 'color:#1d2b4f');
-  const im = new Image();
-  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
-  clipIcons[k] = im;
-}
-function clipPower(k) {
-  const used = new Set(clip.events.filter(e => clock.time - e.t < BADGE && !e.end).map(e => e.slot));
-  let slot = 0;
-  while (used.has(slot) && slot < 2) slot++;
-  clip.events.push({ k, t: clock.time, slot, end: 0 });
-}
-// a Rainbow taken back before it drops wasn't used after all: its badge goes
-function clipPowerBack(k) {
-  for (const e of clip.events) if (e.k === k && !e.end && clock.time - e.t < BADGE) e.end = clock.time;
-}
-function badgeBox(e) {
-  bctx.font = BFONT;
-  const w = Math.round(8 + 22 + 6 + bctx.measureText(BNAME[e.k]).width + 12),
-    h = 32;
-  return { x: 10, y: 8 + e.slot * 38, w, h };
-}
-function clipBadge(g, e, a) {
-  const b = badgeBox(e),
-    k = Math.min(1, a / 0.4),
-    f = 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2,
-    s = 0.4 + 0.6 * f;
-  const al =
-    Math.min(1, a / 0.12) *
-    (a > BADGE - 0.35 ? (BADGE - a) / 0.35 : 1) *
-    (e.end ? Math.max(0, 1 - (clock.time - e.end) / 0.25) : 1);
-  if (al <= 0) return;
-  g.save();
-  g.globalAlpha = al;
-  g.translate(b.x + b.w / 2, b.y + b.h / 2);
-  g.scale(s, s);
-  g.translate(-b.w / 2, -b.h / 2);
-  g.fillStyle = 'rgba(0,40,60,.25)';
-  g.beginPath();
-  g.roundRect(0, 3, b.w, b.h, b.h / 2);
-  g.fill();
-  g.fillStyle = '#fff';
-  g.beginPath();
-  g.roundRect(0, 0, b.w, b.h, b.h / 2);
-  g.fill();
-  const im = clipIcons[e.k];
-  if (im && im.complete && im.naturalWidth) g.drawImage(im, 8, 5, 22, 22);
-  g.font = BFONT;
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#1d2b4f';
-  g.fillText(BNAME[e.k], 36, b.h / 2 + 1);
-  g.restore();
-}
-function clipClear() {
-  clip.pool.push(...clip.frames);
-  clip.frames = [];
-  clip.events = [];
-  clip.ver++;
-  clipUI();
-}
-function clipUI() {
-  const ok = clip.frames.length >= CLIP_MIN;
-  $('clipB').disabled = !ok;
-  $('oClip').hidden = !ok;
-  clipLabels();
-}
-function clipLabels() {
-  const v = clip.dl ? 'Save' : 'Make';
-  $('clipGif').textContent = v + ' GIF';
-  $('clipWebp').textContent = v + ' WebP';
-  $('clipGif').disabled = $('clipWebp').disabled = clip.busy;
-  $('clipWebp').hidden = !canWebp;
-  $('clipBtns').classList.toggle('one', !canWebp);
-}
-function clipMsg(t) {
-  $('clipMsg').textContent = t;
-}
-// when each frame starts (seconds from the first) and how long the clip runs: the last frame lingers a moment
-function clipTimes(fr) {
-  const t = fr.map(f => f.t - fr[0].t);
-  return { t, end: t[t.length - 1] + 1 / CLIP_FPS + CLIP_HOLD };
-}
-function clipDurs(fr) {
-  const { t, end } = clipTimes(fr);
-  return t.map((x, i) => (i + 1 < t.length ? t[i + 1] : end) - x);
-}
-function clipOpen(from) {
-  if (clip.open || clip.frames.length < CLIP_MIN) return;
-  clip.open = true;
-  clip.from = from;
-  if (from === 'play') {
+// ---------- instant replay (see replay/instant-replay.js) ----------
+const replay = new InstantReplay({
+  game,
+  view,
+  canvas: cv,
+  pause: () => {
     game.paused = true;
     input.pressing = false;
     game.setMode('');
     musicSync();
-  }
-  clip.shown = clip.frames.slice();
-  clip.shownVer = clip.ver;
-  clipMsg('');
-  clipShow(null);
-  clipLabels();
-  $('clip').hidden = false;
-  clip.ret = document.activeElement;
-  $('clip').querySelector('.card').focus({ preventScroll: true });
-  const { t, end } = clipTimes(clip.shown),
-    g = $('clipC').getContext('2d'),
-    t0 = performance.now();
-  let cur = -1;
-  const tick = now => {
-    if (!clip.open) return;
-    const e = ((now - t0) / 1000) % end;
-    let i = 0;
-    while (i + 1 < t.length && t[i + 1] <= e) i++;
-    if (i !== cur) {
-      g.drawImage(clip.shown[i].c, 0, 0);
-      cur = i;
-    }
-    clip.raf = requestAnimationFrame(tick);
-  };
-  tick(t0);
-}
-function clipClose() {
-  if (!clip.open) return;
-  clip.open = false;
-  cancelAnimationFrame(clip.raf);
-  $('clip').hidden = true;
-  if (clip.ret && clip.ret.focus) clip.ret.focus({ preventScroll: true });
-  if (clip.from === 'play') {
+  },
+  resume: () => {
     game.paused = false;
     musicSync();
-  }
-}
-// the preview becomes the file itself once it's made, so what you see is what you send (and can be pressed and held)
-function clipShow(blob) {
-  if (clip.url) {
-    URL.revokeObjectURL(clip.url);
-    clip.url = '';
-  }
-  const im = $('clipImg');
-  if (blob) {
-    clip.url = URL.createObjectURL(blob);
-    im.src = clip.url;
-  } else im.removeAttribute('src');
-  im.hidden = !blob;
-  $('clipC').hidden = !!blob;
-}
-async function clipSave(fmt) {
-  if (clip.busy || !clip.open) return;
-  const name = fmt === 'gif' ? 'GIF' : 'WebP';
-  clip.busy = true;
-  clipLabels();
-  let made = false;
-  try {
-    let f = clip.files[fmt];
-    if (!f || f.ver !== clip.shownVer) {
-      clipMsg(`Making your ${name}…`);
-      const prog = p => clipMsg(`Making your ${name}… ${Math.round(p * 100)}%`);
-      const how = { width: CL_W, height: CL_H, durations: clipDurs(clip.shown), onProgress: prog },
-        blob = fmt === 'gif' ? await encodeGif(clip.shown, how) : await encodeWebp(clip.shown, how);
-      f = clip.files[fmt] = { ver: clip.shownVer, blob };
-      clip.made++;
-    }
-    made = true;
-    if (!clip.open) return;
-    clipShow(f.blob);
-    if (!clip.dl) {
-      clipMsg('Saving files isn’t available here. Press and hold the replay (or right-click it) to keep it.');
-      return;
-    }
-    clipMsg('');
-    const r = await clip.dl.save({
-      filename: `fruit-smiles-${clip.shown[clip.shown.length - 1].score}.${fmt}`,
-      data: f.blob,
-    });
-    clipMsg(r && r.status === 'shared' ? 'Shared! Make another any time.' : 'Saved! Now send it to a friend.');
-  } catch (e) {
-    const c = e && e.code;
-    if (!made) clipMsg(`Couldn’t make the ${name}.`);
-    else {
-      clipMsg(
-        c === 'declined'
-          ? 'Not saved.'
-          : c === 'needs_tap'
-            ? `Your ${name} is ready. Tap Save ${name} again to share it.`
-            : c === 'rate_limited'
-              ? 'One moment, then try again.'
-              : c === 'too_large'
-                ? 'That file is too big to save here.'
-                : c === 'host_unavailable'
-                  ? 'This app can’t save files. Open the game in a browser to save your replay.'
-                  : 'Couldn’t save it here. Press and hold the replay (or right-click it) to keep it.',
-      );
-      if (
-        c === 'host_unavailable' ||
-        c === 'unavailable' ||
-        c === 'not_granted' ||
-        c === 'capability_disabled' ||
-        c === 'capability_removed'
-      )
-        clip.dl = null;
-    }
-  } finally {
-    clip.busy = false;
-    clipLabels();
-  }
-}
+  },
+});
 $('clipB').onclick = () => {
   sound.wake();
-  clipOpen('play');
+  replay.openDialog('play');
 };
-$('oClip').onclick = () => clipOpen('over');
-$('clipBack').onclick = clipClose;
-$('clipGif').onclick = () => clipSave('gif');
-$('clipWebp').onclick = () => clipSave('webp');
-clipUI();
+$('oClip').onclick = () => replay.openDialog('over');
+$('clipBack').onclick = () => replay.closeDialog();
+$('clipGif').onclick = () => replay.save('gif');
+$('clipWebp').onclick = () => replay.save('webp');
 
 if (window.__FS_TEST__)
   window.__fs = {
@@ -1825,9 +1397,9 @@ if (window.__FS_TEST__)
     WM,
     gameOver: () => game.end(),
     get clip() {
-      const f = clip.frames;
+      const f = replay.frames;
       return {
-        events: clip.events.map(e => ({
+        events: replay.events.map(e => ({
           k: e.k,
           t: e.t,
           end: e.end,
@@ -1837,22 +1409,22 @@ if (window.__FS_TEST__)
         n: f.length,
         span: f.length ? f[f.length - 1].t - f[0].t : 0,
         last: f.length ? f[f.length - 1].t : 0,
-        open: clip.open,
-        busy: clip.busy,
-        cost: clip.grabs ? clip.cost / clip.grabs : 0,
+        open: replay.open,
+        busy: replay.busy,
+        cost: replay.grabs ? replay.cost / replay.grabs : 0,
         webp: canWebp,
-        dl: clip.dl === undefined ? 'pending' : clip.dl ? 'ok' : 'none',
-        made: clip.made,
+        dl: replay.dl === undefined ? 'pending' : replay.dl ? 'ok' : 'none',
+        made: replay.made,
         W: CL_W,
         H: CL_H,
-        overT: clip.overT,
+        overT: replay.overT,
       };
     },
-    clipBadgeBox: (k, slot) => badgeBox({ k, slot: slot || 0 }),
+    clipBadgeBox: (k, slot) => replay.badgeBox({ k, slot: slot || 0 }),
     clipIconsReady: () =>
       Object.fromEntries(Object.entries(clipIcons).map(([k, im]) => [k, im.complete && im.naturalWidth > 0])),
     clipCanvas: i => {
-      const f = clip.open ? clip.shown : clip.frames;
+      const f = replay.open ? replay.shown : replay.frames;
       return f[i < 0 ? f.length + i : i].c;
     },
     toClip: (x, y) => ({ x: (x - CL_X0) * CL_K, y: (y - CL_Y0) * CL_K }),
@@ -1895,7 +1467,7 @@ requestAnimationFrame(frame);
 preloadStyles();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   layout();
-  clip.bg = null;
+  replay.bg = null;
   ladder($('lad1'));
   drawNext();
 });
