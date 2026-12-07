@@ -25,6 +25,8 @@ import { $ } from './core/dom.js';
 import { clamp, rnd, ss } from './core/math.js';
 import { store } from './core/storage.js';
 import { G, HEAD, JH, JW } from './physics/units.js';
+import { encodeGif } from './replay/gif.js';
+import { encodeWebp } from './replay/webp.js';
 
 const input = {};
 const ui = {};
@@ -3960,7 +3962,7 @@ addEventListener('hashchange', () => {
 // While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
 // pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
 // or a WebP where the browser can make one, and offers the file to save or share.
-const CLIP_SEC = 5,
+export const CLIP_SEC = 5,
   CLIP_FPS = 15,
   CLIP_HOLD = 0.5,
   CLIP_MIN = 8,
@@ -4275,7 +4277,7 @@ function clipTimes(fr) {
   const t = fr.map(f => f.t - fr[0].t);
   return { t, end: t[t.length - 1] + 1 / CLIP_FPS + CLIP_HOLD };
 }
-function clipDurs(fr) {
+export function clipDurs(fr) {
   const { t, end } = clipTimes(fr);
   return t.map((x, i) => (i + 1 < t.length ? t[i + 1] : end) - x);
 }
@@ -4339,7 +4341,6 @@ function clipShow(blob) {
   im.hidden = !blob;
   $('clipC').hidden = !!blob;
 }
-const idle = () => new Promise(r => setTimeout(r, 0));
 async function clipSave(fmt) {
   if (clip.busy || !clip.open) return;
   const name = fmt === 'gif' ? 'GIF' : 'WebP';
@@ -4351,7 +4352,8 @@ async function clipSave(fmt) {
     if (!f || f.ver !== clip.shownVer) {
       clipMsg(`Making your ${name}…`);
       const prog = p => clipMsg(`Making your ${name}… ${Math.round(p * 100)}%`);
-      const blob = fmt === 'gif' ? await makeGif(clip.shown, prog) : await makeWebp(clip.shown, prog);
+      const how = { width: CL_W, height: CL_H, durations: clipDurs(clip.shown), onProgress: prog },
+        blob = fmt === 'gif' ? await encodeGif(clip.shown, how) : await encodeWebp(clip.shown, how);
       f = clip.files[fmt] = { ver: clip.shownVer, blob };
       clip.made++;
     }
@@ -4398,408 +4400,6 @@ async function clipSave(fmt) {
     clip.busy = false;
     clipLabels();
   }
-}
-
-// a growing byte buffer
-function Bytes() {
-  let a = new Uint8Array(1 << 16),
-    n = 0;
-  const room = k => {
-    if (n + k > a.length) {
-      const b = new Uint8Array(Math.max(a.length * 2, n + k));
-      b.set(a.subarray(0, n));
-      a = b;
-    }
-  };
-  const o = {
-    byte(v) {
-      room(1);
-      a[n++] = v;
-    },
-    bytes(v) {
-      room(v.length);
-      a.set(v, n);
-      n += v.length;
-    },
-    u16(v) {
-      room(2);
-      a[n++] = v & 255;
-      a[n++] = (v >> 8) & 255;
-    },
-    u32(v) {
-      o.u16(v & 65535);
-      o.u16(v >>> 16);
-    },
-    str(t) {
-      for (let i = 0; i < t.length; i++) o.byte(t.charCodeAt(i));
-    },
-    out: () => a.subarray(0, n),
-  };
-  return o;
-}
-// GIF: one palette for the whole clip, from a median cut over every frame's colours
-function medianCut(cnt, sr, sg, sb, n) {
-  const mk = bins => {
-    const lo = [31, 31, 31],
-      hi = [0, 0, 0];
-    let c = 0;
-    for (const b of bins) {
-      const v = [b >> 10, (b >> 5) & 31, b & 31];
-      for (let j = 0; j < 3; j++) {
-        if (v[j] < lo[j]) lo[j] = v[j];
-        if (v[j] > hi[j]) hi[j] = v[j];
-      }
-      c += cnt[b];
-    }
-    const rg = [hi[0] - lo[0], (hi[1] - lo[1]) * 1.2, (hi[2] - lo[2]) * 0.8],
-      ax = rg.indexOf(Math.max(...rg));
-    return { bins, c, ax, score: c * rg[ax] };
-  };
-  const all = [];
-  for (let b = 0; b < 32768; b++) if (cnt[b]) all.push(b);
-  const boxes = [mk(all)];
-  while (boxes.length < n) {
-    let bi = -1,
-      best = 0;
-    for (let i = 0; i < boxes.length; i++)
-      if (boxes[i].bins.length > 1 && boxes[i].score > best) {
-        best = boxes[i].score;
-        bi = i;
-      }
-    if (bi < 0) break;
-    const B = boxes[bi],
-      sh = [10, 5, 0][B.ax],
-      s = B.bins.slice().sort((a, b) => ((a >> sh) & 31) - ((b >> sh) & 31));
-    let acc = 0,
-      cut = s.length - 1;
-    for (let i = 0; i < s.length - 1; i++) {
-      acc += cnt[s[i]];
-      if (acc >= B.c / 2) {
-        cut = i + 1;
-        break;
-      }
-    }
-    boxes.splice(bi, 1, mk(s.slice(0, cut)), mk(s.slice(cut)));
-  }
-  return boxes.map(B => {
-    let c = 0,
-      r = 0,
-      g = 0,
-      b = 0;
-    for (const x of B.bins) {
-      c += cnt[x];
-      r += sr[x];
-      g += sg[x];
-      b += sb[x];
-    }
-    return [Math.round(r / c), Math.round(g / c), Math.round(b / c)];
-  });
-}
-// GIF's LZW for 8-bit pixels: codes go out low bit first, in blocks of up to 255 bytes
-let lzwCode = null,
-  lzwSeen = null,
-  lzwGen = 0;
-function lzw(px, o) {
-  if (!lzwCode) {
-    lzwCode = new Int16Array(1 << 20);
-    lzwSeen = new Int32Array(1 << 20);
-  }
-  o.byte(8);
-  let size = 9,
-    next = 258,
-    acc = 0,
-    nb = 0,
-    bl = 0;
-  const blk = new Uint8Array(255);
-  lzwGen++;
-  const out = v => {
-    blk[bl++] = v;
-    if (bl === 255) {
-      o.byte(255);
-      o.bytes(blk);
-      bl = 0;
-    }
-  };
-  const put = c => {
-    acc |= c << nb;
-    nb += size;
-    while (nb >= 8) {
-      out(acc & 255);
-      acc >>>= 8;
-      nb -= 8;
-    }
-  };
-  put(256);
-  let w = px[0];
-  for (let i = 1; i < px.length; i++) {
-    const k = px[i],
-      key = (w << 8) | k;
-    if (lzwSeen[key] === lzwGen) {
-      w = lzwCode[key];
-      continue;
-    }
-    put(w);
-    if (next === 4096) {
-      put(256);
-      size = 9;
-      next = 258;
-      lzwGen++;
-    } else {
-      if (next >= 1 << size) size++;
-      lzwCode[key] = next++;
-      lzwSeen[key] = lzwGen;
-    }
-    w = k;
-  }
-  put(w);
-  put(257);
-  if (nb > 0) out(acc & 255);
-  if (bl) {
-    o.byte(bl);
-    o.bytes(blk.subarray(0, bl));
-  }
-  o.byte(0);
-}
-// each frame after the first keeps only the pixels that changed (the rest are see-through), and a frame with no
-// change adds its time to the one before, so a 5-second clip stays small
-async function makeGif(fr, tick) {
-  const n = fr.length,
-    px = CL_W * CL_H,
-    cnt = new Uint32Array(32768),
-    sr = new Float64Array(32768),
-    sg = new Float64Array(32768),
-    sb = new Float64Array(32768),
-    data = [];
-  for (let k = 0; k < n; k++) {
-    const d = fr[k].g.getImageData(0, 0, CL_W, CL_H).data;
-    data.push(d);
-    for (let j = 0; j < d.length; j += 4) {
-      const b = ((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3);
-      cnt[b]++;
-      sr[b] += d[j];
-      sg[b] += d[j + 1];
-      sb[b] += d[j + 2];
-    }
-    if (k % 8 === 7) {
-      tick((0.2 * k) / n);
-      await idle();
-    }
-  }
-  const pal = medianCut(cnt, sr, sg, sb, 255),
-    map = new Uint8Array(32768);
-  for (let b = 0; b < 32768; b++)
-    if (cnt[b]) {
-      const r = sr[b] / cnt[b],
-        g = sg[b] / cnt[b],
-        bl = sb[b] / cnt[b];
-      let best = 1e18,
-        m = 0;
-      for (let j = 0; j < pal.length; j++) {
-        const p = pal[j],
-          dr = p[0] - r,
-          dg = p[1] - g,
-          db = p[2] - bl,
-          e = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-        if (e < best) {
-          best = e;
-          m = j;
-        }
-      }
-      map[b] = m;
-    }
-  const ds = clipDurs(fr),
-    idx = [],
-    cs = [];
-  let acc = 0,
-    sent = 0;
-  for (let k = 0; k < n; k++) {
-    const d = data[k],
-      q = new Uint8Array(px);
-    data[k] = null;
-    for (let i = 0, j = 0; i < px; i++, j += 4)
-      q[i] = map[((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3)];
-    acc += ds[k];
-    const c = Math.round(acc * 100) - sent;
-    sent += c;
-    const p = idx[idx.length - 1];
-    let same = !!p;
-    if (p)
-      for (let i = 0; i < px; i++)
-        if (p[i] !== q[i]) {
-          same = false;
-          break;
-        }
-    if (same) cs[cs.length - 1] += c;
-    else {
-      idx.push(q);
-      cs.push(c);
-    }
-    if (k % 8 === 7) {
-      tick(0.2 + (0.2 * k) / n);
-      await idle();
-    }
-  }
-  const o = Bytes();
-  o.str('GIF89a');
-  o.u16(CL_W);
-  o.u16(CL_H);
-  o.byte(0xf7);
-  o.byte(0);
-  o.byte(0);
-  for (let i = 0; i < 256; i++) {
-    const p = pal[i] || [0, 0, 0];
-    o.byte(p[0]);
-    o.byte(p[1]);
-    o.byte(p[2]);
-  }
-  o.bytes([0x21, 0xff, 11]);
-  o.str('NETSCAPE2.0');
-  o.bytes([3, 1, 0, 0, 0]);
-  for (let k = 0; k < idx.length; k++) {
-    const q = idx[k],
-      p = idx[k - 1];
-    let x0 = 0,
-      y0 = 0,
-      x1 = CL_W - 1,
-      y1 = CL_H - 1,
-      pix = q;
-    if (p) {
-      x0 = CL_W;
-      y0 = CL_H;
-      x1 = -1;
-      y1 = -1;
-      for (let y = 0, i = 0; y < CL_H; y++)
-        for (let x = 0; x < CL_W; x++, i++)
-          if (q[i] !== p[i]) {
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
-            if (y < y0) y0 = y;
-            if (y > y1) y1 = y;
-          }
-      const w = x1 - x0 + 1,
-        h = y1 - y0 + 1;
-      pix = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++)
-        for (let x = 0, i = (y0 + y) * CL_W + x0; x < w; x++, i++) pix[y * w + x] = q[i] === p[i] ? 255 : q[i];
-    }
-    o.bytes([0x21, 0xf9, 4, p ? 5 : 4]);
-    o.u16(Math.max(2, cs[k]));
-    o.byte(255);
-    o.byte(0);
-    o.byte(0x2c);
-    o.u16(x0);
-    o.u16(y0);
-    o.u16(x1 - x0 + 1);
-    o.u16(y1 - y0 + 1);
-    o.byte(0);
-    lzw(pix, o);
-    tick(0.4 + (0.6 * (k + 1)) / idx.length);
-    await idle();
-  }
-  o.byte(0x3b);
-  return new Blob([o.out()], { type: 'image/gif' });
-}
-// WebP: the browser encodes each frame, and they are packed into one animated WebP. As in the GIF, a frame after the
-// first holds only the rectangle that changed, and a frame with no change adds its time to the one before.
-function riffChunks(u) {
-  const out = [];
-  let p = 12;
-  while (p + 8 <= u.length) {
-    const id = String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]),
-      sz = (u[p + 4] | (u[p + 5] << 8) | (u[p + 6] << 16) | (u[p + 7] << 24)) >>> 0,
-      end = p + 8 + sz + (sz & 1);
-    out.push({ id, raw: u.subarray(p, Math.min(end, u.length)) });
-    p = end;
-  }
-  return out;
-}
-async function makeWebp(fr, tick) {
-  const ds = clipDurs(fr),
-    fs = [],
-    tmp = document.createElement('canvas'),
-    tg = tmp.getContext('2d');
-  let alpha = false,
-    prev = null;
-  for (let k = 0; k < fr.length; k++) {
-    const cur = new Uint32Array(fr[k].g.getImageData(0, 0, CL_W, CL_H).data.buffer);
-    let x0 = 0,
-      y0 = 0,
-      x1 = CL_W - 1,
-      y1 = CL_H - 1;
-    if (prev) {
-      x0 = CL_W;
-      y0 = CL_H;
-      x1 = -1;
-      y1 = -1;
-      for (let y = 0, i = 0; y < CL_H; y++)
-        for (let x = 0; x < CL_W; x++, i++)
-          if (cur[i] !== prev[i]) {
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
-            if (y < y0) y0 = y;
-            if (y > y1) y1 = y;
-          }
-    }
-    prev = cur;
-    if (x1 < 0) {
-      fs[fs.length - 1].s += ds[k];
-      tick((k + 1) / fr.length);
-      continue;
-    }
-    x0 &= ~1;
-    y0 &= ~1;
-    const w = x1 - x0 + 1,
-      h = y1 - y0 + 1;
-    tmp.width = w;
-    tmp.height = h;
-    tg.drawImage(fr[k].c, x0, y0, w, h, 0, 0, w, h);
-    const blob = await new Promise(r => tmp.toBlob(r, 'image/webp', 0.85));
-    if (!blob || blob.type !== 'image/webp') throw new Error('no webp');
-    const ch = riffChunks(new Uint8Array(await blob.arrayBuffer())).filter(
-      c => c.id === 'VP8 ' || c.id === 'VP8L' || c.id === 'ALPH',
-    );
-    if (!ch.length) throw new Error('no webp');
-    if (ch.some(c => c.id === 'ALPH')) alpha = true;
-    fs.push({ ch, x0, y0, w, h, s: ds[k] });
-    tick((k + 1) / fr.length);
-  }
-  const o = Bytes(),
-    u24 = v => {
-      o.byte(v & 255);
-      o.byte((v >> 8) & 255);
-      o.byte((v >> 16) & 255);
-    };
-  o.str('RIFF');
-  o.u32(0);
-  o.str('WEBP');
-  o.str('VP8X');
-  o.u32(10);
-  o.byte(alpha ? 0x12 : 0x02);
-  o.bytes([0, 0, 0]);
-  u24(CL_W - 1);
-  u24(CL_H - 1);
-  o.str('ANIM');
-  o.u32(6);
-  o.bytes([255, 255, 255, 255, 0, 0]);
-  let acc = 0,
-    sent = 0;
-  for (const f of fs) {
-    acc += f.s;
-    const ms = Math.max(20, Math.round(acc * 1000) - sent);
-    sent += ms;
-    o.str('ANMF');
-    o.u32(16 + f.ch.reduce((a, c) => a + c.raw.length, 0));
-    u24(f.x0 / 2);
-    u24(f.y0 / 2);
-    u24(f.w - 1);
-    u24(f.h - 1);
-    u24(ms);
-    o.byte(2);
-    for (const c of f.ch) o.bytes(c.raw);
-  }
-  const u = o.out();
-  new DataView(u.buffer, u.byteOffset).setUint32(4, u.length - 8, true);
-  return new Blob([u], { type: 'image/webp' });
 }
 $('clipB').onclick = () => {
   audio();
