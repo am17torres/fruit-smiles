@@ -112,3 +112,7 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   after main.js has built the tray. Parity identical (the replay session compares the saved files' hashes).
 - The test API (`window.__fs`) moves to `testing/test-api.js`, its body verbatim: a facade made from the parts it is
   given. Same members, same shapes (the tests and the probe both read it). Parity identical.
+- The look: `ArtStyle` (`render/art-style.js`) is the fruit's style and its sprite sheet, with loading, switching and
+  refitting the jar's fruit; `Skins` (`ui/skins.js`) is the jar, scene and song picked in the Store. The codemod's
+  unbound-method warning caught three skin methods passed as values (to the renderer and the test API); they're
+  wrapped. Parity identical.

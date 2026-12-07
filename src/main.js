@@ -3,7 +3,7 @@ import { MusicPlayer } from './audio/music.js';
 import { Sfx } from './audio/sfx.js';
 import { BLUE, COCO, DRAGON, LIME, MAX, ORANGE, STRAW, T } from './content/fruits.js';
 import { PDESC, PNAME, PW } from './content/powerups.js';
-import { SCENE_VARS, SKINS, owns } from './content/skins.js';
+import { SKINS, owns } from './content/skins.js';
 import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
 import { clamp } from './core/math.js';
@@ -11,22 +11,24 @@ import { store } from './core/storage.js';
 import { Game } from './game/game.js';
 import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
+import { ArtStyle } from './render/art-style.js';
 import { FruitPainter } from './render/fruit-painter.js';
 import { JarRenderer } from './render/jar-renderer.js';
 import { InstantReplay } from './replay/instant-replay.js';
 import { testApi } from './testing/test-api.js';
+import { Skins } from './ui/skins.js';
 
 const input = {};
 const ui = {};
 const view = {};
-const art = {};
-art.style = undefined;
-art.sheet = null;
 // each fruit's shape in the current style
 const shapes = new FruitShapes();
 // the game itself: the jar of fruit and the rules of play (see game/game.js)
 const game = new Game({ shapes, store });
-const { clock, physics, scores, records, hand, rewards, undoHistory } = game;
+const { clock, scores, records, hand, rewards, undoHistory } = game;
+// the fruit's look, and the skins (jar, scene, song) picked in the Store
+const art = new ArtStyle({ shapes, game, artChanged: () => artChanged() });
+const skins = new Skins({ store, musicSync: () => musicSync() });
 // how a fruit is painted, in the current style (see render/fruit-painter.js)
 const painter = new FruitPainter({ art, clock });
 // the sound: the engine everything plays through, the sound effects (they play the game's events themselves), and the
@@ -78,48 +80,6 @@ game.events
   .on('gameOver', () => showGameOver())
   .on('powerUsed', k => replay.power(k))
   .on('powerReturned', k => replay.powerBack(k));
-// each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
-// out of it by position, so a picture of another size (an older one, say, kept by the browser) is no use: it would
-// draw pieces of the wrong fruit
-const sheets = {};
-function loadSheet(st) {
-  return (
-    sheets[st.img] ||
-    (sheets[st.img] = new Promise(ok => {
-      const im = new Image();
-      im.onload = () => {
-        if (st.size && (im.naturalWidth !== st.size[0] || im.naturalHeight !== st.size[1])) return ok(null);
-        st.ready = im;
-        ok(im);
-      };
-      im.onerror = () => ok(null);
-      im.src = st.img;
-    }))
-  );
-}
-function useStyle(id) {
-  art.style = STYLES[id] || STYLES.classic;
-  shapes.use(art.style);
-  art.sheet = art.style.ready || null;
-  if (art.style.img && !art.sheet) {
-    const want = art.style;
-    loadSheet(want).then(im => {
-      if (art.style !== want) return;
-      if (im) {
-        art.sheet = im;
-        artChanged();
-      } else {
-        useStyle('classic');
-        reshape();
-      }
-    });
-  }
-}
-// the jar's fruit take on the current style's shapes, where they are (a switch from the menu, mid-game)
-function reshape() {
-  for (const b of physics.bodies) game.fit(b);
-  artChanged();
-}
 // draws fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
 function icon(g, t, cx, cy, w, h, mood) {
   const V = shapes.of(t).vis,
@@ -132,34 +92,10 @@ function icon(g, t, cx, cy, w, h, mood) {
 }
 const cv = $('c'),
   ctx = cv.getContext('2d');
-const skinOf = kind => {
-  const want = store.get('fs_skin', {}) || {},
-    L = SKINS[kind];
-  return L.find(x => x.id === want[kind] && owns(kind, x.id)) || L[0];
-};
-const jarSkin = () => skinOf('jar');
 // the jar, drawn each frame (see render/jar-renderer.js)
-const renderer = new JarRenderer({ canvas: cv, ctx, game, painter, shapes, view, input, jarSkin });
-const THEME0 = document.querySelector('meta[name=theme-color]').content;
-function applyScene() {
-  const sc = skinOf('scene'),
-    st = document.documentElement.style;
-  for (const v of SCENE_VARS) {
-    if (sc.vars) st.setProperty('--' + v, sc.vars[v]);
-    else st.removeProperty('--' + v);
-  }
-  document.documentElement.dataset.scene = sc.id;
-  document.querySelector('meta[name=theme-color]').content = sc.vars ? sc.vars.sky1 : THEME0;
-}
-function useSkin(kind, id) {
-  if (!owns(kind, id)) return;
-  const want = { ...(store.get('fs_skin', {}) || {}), [kind]: id };
-  store.set('fs_skin', want);
-  if (kind === 'scene') applyScene();
-  if (kind === 'music') musicSync();
-}
+const renderer = new JarRenderer({ canvas: cv, ctx, game, painter, shapes, view, input, jarSkin: () => skins.jar() });
 const musicOn = () => sound.vol > 0;
-applyScene();
+skins.applyScene();
 
 // ---------- state ----------
 ui.pending = {};
@@ -187,7 +123,7 @@ for (const ev of ['pointerup', 'touchend', 'click', 'keydown'])
 // heard as it's picked; it fades out on game over, while a clip plays and while the page is hidden. The song is the one
 // picked in the Store.
 function musicSync() {
-  const tr = skinOf('music'),
+  const tr = skins.of('music'),
     want = sound.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !replay.open));
   music.sync(want, tr.id);
 }
@@ -795,13 +731,12 @@ function styleRows() {
     L.append(b);
     // drawn when its sheet is in (or, if it can't be had, as the drawn-in-code fruit)
     if (!STYLES[id].img) stylePreview(id, c);
-    else loadSheet(STYLES[id]).then(() => stylePreview(id, c));
+    else art.load(STYLES[id]).then(() => stylePreview(id, c));
   }
   return L;
 }
-const styleId = () => Object.keys(STYLES).find(k => STYLES[k] === art.style);
 function styleList() {
-  const cur = styleId();
+  const cur = art.id;
   for (const b of styleRows().children) {
     const on = b.dataset.id === cur;
     b.setAttribute('aria-checked', on);
@@ -810,10 +745,10 @@ function styleList() {
 }
 function pickStyle(id) {
   if (!owns('fruit', id)) return;
-  const was = styleId();
+  const was = art.id;
   store.set('fs_style', id);
-  useStyle(id);
-  reshape();
+  art.use(id);
+  art.refit();
   styleList();
   storeArt();
   if (id !== was) {
@@ -821,10 +756,10 @@ function pickStyle(id) {
   }
 }
 function preloadStyles() {
-  const cur = art.style.img ? loadSheet(art.style) : Promise.resolve();
+  const cur = art.style.img ? art.load(art.style) : Promise.resolve();
   cur
     .then(() => {
-      for (const id of shownStyles()) if (STYLES[id].img) loadSheet(STYLES[id]);
+      for (const id of shownStyles()) if (STYLES[id].img) art.load(STYLES[id]);
     })
     .then(styleRows);
 }
@@ -920,8 +855,8 @@ function storeList() {
       );
     b.onclick = () => {
       sound.wake();
-      if (skinOf(b.dataset.kind).id === b.dataset.id) return;
-      useSkin(b.dataset.kind, b.dataset.id);
+      if (skins.of(b.dataset.kind).id === b.dataset.id) return;
+      skins.use(b.dataset.kind, b.dataset.id);
       storeMarks();
       sfx.picked();
     };
@@ -931,7 +866,7 @@ function storeMarks() {
   for (const b of $('skList').querySelectorAll('.sk')) {
     const k = b.dataset.kind,
       x = SKINS[k].find(x => x.id === b.dataset.id),
-      on = skinOf(k).id === x.id;
+      on = skins.of(k).id === x.id;
     b.setAttribute('aria-pressed', on);
     b.querySelector('em').textContent = on ? 'Using' : owns(k, x.id) ? (x.price ? x.price : 'Free') : x.price;
   }
@@ -1303,15 +1238,15 @@ if (window.__FS_TEST__)
     hud,
     icon,
     pickStyle,
-    skinOf,
-    jarSkin,
+    skinOf: kind => skins.of(kind),
+    jarSkin: () => skins.jar(),
     musicOn,
   });
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
 // a saved choice that is no longer offered (Classic, say) goes back to the default
 {
   const saved = store.get('fs_style', '');
-  useStyle(
+  art.use(
     new URLSearchParams(location.search).get('style') || (STYLES[saved] && !STYLES[saved].hidden ? saved : 'cartoon'),
   );
 }

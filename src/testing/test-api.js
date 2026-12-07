@@ -14,7 +14,6 @@ export function testApi({
   music,
   renderer,
   replay,
-  painter,
   shapes,
   art,
   ui,
