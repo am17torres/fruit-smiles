@@ -18,10 +18,10 @@ async function gameUrl() {
   if (!server) {
     server = http.createServer((req, res) => {
       const u = decodeURIComponent(req.url.split('?')[0]);
-      // the game, its font, the pictures for its fruit styles, and its soundtracks with their covers
+      // the game: its page, styles and modules, its font, the pictures for its fruit styles, and its soundtracks with their covers
       if (u === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(fs.readFileSync(FILE)); return; }
-      const m = /^\/((styles|music)\/[\w-]+\.(webp|mp3)|fonts\/[\w-]+\.woff2)$/.test(u) && path.join(path.dirname(FILE), u);
-      const TYPE = { mp3: 'audio/mpeg', webp: 'image/webp', woff2: 'font/woff2' };
+      const m = /^\/((styles|music)\/[\w-]+\.(webp|mp3)|fonts\/[\w-]+\.woff2|css\/[\w-]+\.css|src\/([\w-]+\/)*[\w-]+\.js)$/.test(u) && path.join(path.dirname(FILE), u);
+      const TYPE = { mp3: 'audio/mpeg', webp: 'image/webp', woff2: 'font/woff2', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' };
       if (m && fs.existsSync(m)) { res.writeHead(200, { 'content-type': TYPE[m.split('.').pop()] }); res.end(fs.readFileSync(m)); return; }
       res.writeHead(404); res.end();
     });

@@ -1,0 +1,10 @@
+# Prettier formats the game's source (src/, css/) and the unit tests. The browser tests, tools and page keep their own
+# hand-set layout.
+tests/*.cjs
+tools/
+docs/
+index.html
+art/
+# written by tools/fit-sprites.py in its own compact layout, which it reads back
+src/content/geometry.js
+src/content/styles.js

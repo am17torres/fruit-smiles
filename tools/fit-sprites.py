@@ -24,8 +24,9 @@ nudges the shapes a little, for every style: that's why every style is made agai
 It writes:
   - art/STYLE-sheet.EXT     the sheet itself, kept so the style can be made again
   - styles/STYLE.webp       each style's fruit, cut out and packed into one picture (the game loads this)
-  - index.html              the shapes (between `// geometry` and `// end geometry`) and each style's data (between
-                            `// style:STYLE` and `// end style:STYLE`), so they show in the Fruit style menu
+  - src/content/geometry.js the shapes (between `// geometry` and `// end geometry`)
+  - src/content/styles.js   each style's data (between `// style:STYLE` and `// end style:STYLE`), so they show in the
+                            Fruit style menu
   - art/STYLE-check.png     for you to look at (not kept in git): each fruit dimmed, the shape it collides with in
                             yellow, red where something is drawn but doesn't collide (should be only stems, leaves,
                             spikes, fuzz), blue where something collides but isn't drawn (should be next to none)
@@ -55,14 +56,17 @@ ap.add_argument('--remove', metavar='STYLE', help='take this style out of the ga
 ap.add_argument('--leafy', default='3,5,6,9,11', help='fruit (0-11) whose green parts are not body')
 ap.add_argument('--keep-geo', action='store_true', help="keep the game's fruit shapes as they are: only cut the pictures and place them on those shapes")
 ap.add_argument('--quorum', type=int, default=1, help='how many styles must cover a spot for it to be fruit (default 1: any)')
-ap.add_argument('--game', default=os.path.join(os.path.dirname(__file__), '..', 'index.html'))
+ap.add_argument('--root', default=os.path.join(os.path.dirname(__file__), '..'), help='the game folder (default: this one)')
 A = ap.parse_args()
 LEAFY = {int(x) for x in A.leafy.split(',') if x}
 NAMES = ['Blueberry', 'Strawberry', 'Lime', 'Plum', 'Kiwi', 'Apple', 'Orange', 'Dragon fruit', 'Coconut', 'Pineapple', 'Watermelon', 'Pumpkin']
-ROOT = os.path.dirname(os.path.abspath(A.game)); ART = os.path.join(ROOT, 'art')
-GAME = open(A.game).read()
+ROOT = os.path.abspath(A.root); ART = os.path.join(ROOT, 'art')
+# the game's data files this writes: generated, in this compact layout, and left out of Prettier
+GEO_FILE = os.path.join(ROOT, 'src', 'content', 'geometry.js'); STYLES_FILE = os.path.join(ROOT, 'src', 'content', 'styles.js')
+GEO_JS = open(GEO_FILE).read(); STYLES_JS = open(STYLES_FILE).read()
 STYLE_PAT = lambda s: re.compile(rf" // style:{re.escape(s)}\n.*? // end style:{re.escape(s)}\n", re.S)
 GEO_PAT = re.compile(r"// geometry\n.*?// end geometry\n", re.S)
+if not GEO_PAT.search(GEO_JS): sys.exit(f'{GEO_FILE}: no `// geometry` ... `// end geometry` block')
 f3 = lambda z: float('%.3g' % z)
 
 def disk(r):
@@ -74,8 +78,8 @@ def sheet_of(style):
 
 # ---- which styles: those in the game (in their order), plus the one being added; each with its sheet, name and flags
 styles = []  # [id, sheet, name, pixel]
-for sid in re.findall(r" // style:(\w+)\n", GAME):
-    blk = STYLE_PAT(sid).search(GAME)[0]
+for sid in re.findall(r" // style:(\w+)\n", STYLES_JS):
+    blk = STYLE_PAT(sid).search(STYLES_JS)[0]
     styles.append([sid, sheet_of(sid), re.search(r"name:'((?:[^'\\]|\\.)*)'", blk)[1].replace("\\'", "'"), 'pixel:true' in blk])
 if A.remove:
     if A.remove not in [s[0] for s in styles]: sys.exit(f'no style {A.remove!r} in the game')
@@ -261,7 +265,7 @@ def place(f, P, at, px):  # move and size a style's picture until its body match
 
 GEO, PLACE, SAME = [], {s[0]: [] for s in styles}, {s[0]: set() for s in styles}
 if A.keep_geo:
-    m = re.search(r"const GEO=(\[.*?\]);\n// end geometry", GAME, re.S)
+    m = re.search(r"const GEO=(\[.*?\]);\n// end geometry", GEO_JS, re.S)
     if not m: sys.exit('--keep-geo: the game has no fruit shapes yet')
     KEPT = json.loads(m[1])
     OLD = {s[0]: np.asarray(Image.open(f).convert('RGBA')) for s in styles for f in [os.path.join(ROOT, 'styles', s[0] + '.webp')] if os.path.exists(f)}
@@ -270,7 +274,7 @@ for k in range(12):
     if A.keep_geo:  # the shapes stay; each picture is moved and sized onto them, from where the game has it now
         same = set()
         for sid in pl:
-            blk = STYLE_PAT(sid).search(GAME)
+            blk = STYLE_PAT(sid).search(STYLES_JS)
             rows = re.findall(r'"src":\[(\d+),(\d+),(\d+),(\d+)\],"at":\[([-\d.]+),([-\d.]+)\],"px":([-\d.]+)', blk[0]) if blk else []
             # a picture with the same outline as the one in the game keeps exactly where it sits; one about the same size
             # starts from where the game has it; a new picture (from a new sheet, or a sheet at another size) starts
@@ -320,7 +324,7 @@ for sid, sheet, name, pixel in styles:
         rows.append(dict(at=[round(cx, 1), round(cy, 1)], px=round(r, 2), face=[f3((fx - cx) / r), f3((fy - cy) / r), f3(col[fy] / r)],
                          vis=[f3(-cx / r), f3(-cy / r), f3((rgba.shape[1] - cx) / r), f3((rgba.shape[0] - cy) / r)]))
         if k in SAME[sid]:  # unchanged: its numbers stay exactly as they were
-            for key in ('face', 'vis'): rows[-1][key] = json.loads(re.findall(rf'"{key}":(\[[^\]]*\])', STYLE_PAT(sid).search(GAME)[0])[k])
+            for key in ('face', 'vis'): rows[-1][key] = json.loads(re.findall(rf'"{key}":(\[[^\]]*\])', STYLE_PAT(sid).search(STYLES_JS)[0])[k])
         sprites.append(rgba)
     G = 4; grid = [sprites[i * 4:i * 4 + 4] for i in range(3)]
     Wt = max(sum(s.shape[1] + G for s in g) for g in grid) + G; Ht = sum(max(s.shape[0] for s in g) + G for g in grid) + G
@@ -354,11 +358,10 @@ geo = ',\n '.join(json.dumps(g, separators=(',', ':')) for g in GEO)
 gblock = ("// geometry\n// Every fruit style collides with these shapes, so switching styles never moves a fruit. Made by tools/fit-sprites.py\n"
           "// from all the styles' pictures together; each style's pictures are moved and sized to sit on them. Per fruit: the circles\n"
           "// its body is made of (x, y, radius, in size units from its middle), its body's bounds, and how its mass spreads (rho2).\n"
-          f"const GEO=[\n {geo}];\n// end geometry\n")
-g = GEO_PAT.sub(lambda _: gblock, GAME) if GEO_PAT.search(GAME) else GAME.replace('const STYLES={', gblock + 'const STYLES={', 1)
+          f"export const GEO=[\n {geo}];\n// end geometry\n")
+open(GEO_FILE, 'w').write(GEO_PAT.sub(lambda _: gblock, GEO_JS))
+g = re.sub(r" // style:(\w+)\n.*? // end style:\1\n", '', STYLES_JS, flags=re.S)
 cls = g.index("classic:{name:'Classic'"); anchor = g.index('\n', cls) + 1  # the styles go after Classic, in order
-g = re.sub(r" // style:(\w+)\n.*? // end style:\1\n", '', g, flags=re.S)
-g = g[:anchor] + ''.join(blocks) + g[anchor:]
-open(A.game, 'w').write(g)
+open(STYLES_FILE, 'w').write(g[:anchor] + ''.join(blocks) + g[anchor:])
 print(f"\ndone: {', '.join(s[2] for s in styles)} in the game's Fruit style menu, all with the same fruit shapes.")
 print(f"look at {', '.join('art/' + s[0] + '-check.png' for s in styles)}, then run npm test")
