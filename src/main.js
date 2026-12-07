@@ -1,3 +1,6 @@
+import { AudioEngine } from './audio/engine.js';
+import { MusicPlayer } from './audio/music.js';
+import { Sfx } from './audio/sfx.js';
 import {
   APPLE,
   BLUE,
@@ -34,7 +37,6 @@ import { encodeWebp } from './replay/webp.js';
 const input = {};
 const ui = {};
 const view = {};
-const snd = {};
 const art = {};
 art.style = undefined;
 art.sheet = null;
@@ -43,25 +45,24 @@ const shapes = new FruitShapes();
 // the game itself: the jar of fruit and the rules of play (see game/game.js)
 const game = new Game({ shapes, store });
 const { clock, physics, scores, records, hand, danger, rewards, undoHistory, particles, announcer, shake } = game;
-// what the game tells the screen and the speakers (see the list of events in game/game.js)
+// the sound: the engine everything plays through, the sound effects (they play the game's events themselves), and the
+// music
+const sound = new AudioEngine({
+  muted: store.get('fs_mute', false),
+  vol: Math.min(100, Math.max(0, +store.get('fs_vol', 80) || 0)),
+  onContext: () => music.lost(),
+  onRunning: () => musicSync(),
+});
+const sfx = new Sfx(sound, game).listen(game.events);
+const music = new MusicPlayer(sound);
+// what the game tells the screen (see the list of events in game/game.js; the sounds listen for themselves)
 game.events
   .on('changed', () => hud())
   .on('handChanged', () => drawNext())
   .on('seen', () => {
     ui.legDirty = true;
   })
-  .on('dropped', () => sDrop())
-  .on('bonk', (v, t) => sBonk(v, t))
-  .on('merged', (t, combo) => sPop(t, combo))
-  .on('cheer', () => sYay())
-  .on('boom', () => sBoom())
   .on('starWon', (x, y) => flyStar(x, y))
-  .on('shockPop', t => {
-    if (clock.time - snd.lastShockPop > 0.045) {
-      snd.lastShockPop = clock.time;
-      sPop(Math.max(0, t), 3);
-    }
-  })
   .on('rewarded', ks => meterAward(ks))
   // the two special power-ups arrive with a flourish at the front of the tray
   .on('unlocked', k => {
@@ -74,7 +75,6 @@ game.events
     void el.offsetWidth;
     el.classList.add('new');
   })
-  .on('partyWon', () => sFanfare())
   .on('mode', m => {
     $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
     $('hint').style.display = m ? 'block' : 'none';
@@ -92,36 +92,8 @@ game.events
     musicSync();
   })
   .on('gameOver', () => showGameOver())
-  .on('warning', () => sWarn())
-  .on('powerUsed', k => {
-    POWER_SOUND[k]?.();
-    clipPower(k);
-  })
-  .on('powerReturned', k => {
-    tone(660, 0.25, 'triangle', 0.1, 0.5);
-    clipPowerBack(k);
-  })
-  .on('partyStarted', () => sParty())
-  .on('partyHop', n => tone(620 + Math.min(12, n) * 40, 0.1, 'triangle', 0.08, 1.6))
-  .on('blendStarted', () => sWhirr())
-  .on('gurgle', () => sGurgle())
-  .on('kept', () => tone(1250, 0.14, 'sine', 0.12, 0.6));
-// the sound of each power-up as it's used (the Blender and a Fruit Party have their own, as they start)
-const POWER_SOUND = {
-  pop: () => sPop(2, 1),
-  grow: () => tone(500, 0.3, 'triangle', 0.14, 2),
-  shake: () => tone(200, 0.4, 'square', 0.06, 2),
-  wild: () => tone(660, 0.3, 'triangle', 0.12, 2),
-  swap: () => {
-    tone(520, 0.14, 'triangle', 0.12, 1.4);
-    setTimeout(() => tone(760, 0.14, 'triangle', 0.12, 0.7), 90);
-  },
-  magnet: () => tone(260, 0.7, 'sine', 0.14, 3),
-  undo: () => {
-    tone(900, 0.35, 'sine', 0.15, 0.35);
-    tone(1300, 0.25, 'triangle', 0.06, 0.4);
-  },
-};
+  .on('powerUsed', k => clipPower(k))
+  .on('powerReturned', k => clipPowerBack(k));
 // each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
 // out of it by position, so a picture of another size (an older one, say, kept by the browser) is no use: it would
 // draw pieces of the wrong fruit
@@ -200,16 +172,12 @@ function useSkin(kind, id) {
   if (kind === 'scene') applyScene();
   if (kind === 'music') musicSync();
 }
-const musicOn = () => snd.vol > 0;
+const musicOn = () => sound.vol > 0;
 applyScene();
 
 // ---------- state ----------
 ui.pending = {};
 ui.legDirty = true;
-snd.muted = store.get('fs_mute', false);
-snd.vol = Math.min(100, Math.max(0, +store.get('fs_vol', 80) || 0));
-snd.lastBonk = 0;
-snd.lastShockPop = 0;
 view.W = 0;
 view.H = 0;
 view.dpr = 1;
@@ -224,164 +192,18 @@ $('tray').insertAdjacentHTML(
   ).join(''),
 );
 
-// ---------- audio ----------
-snd.ac = null;
-snd.master = null; // master: everything the game plays goes through it, at the volume slider's level
-// the slider's 0-100 as a gain: squared, so it feels even to the ear; 80, where it starts, is the game's full level
-const volGain = () => (snd.vol / 80) ** 2;
-function setVol(v) {
-  snd.vol = Math.min(100, Math.max(0, Math.round(+v) || 0));
-  if (snd.master) snd.master.gain.setTargetAtTime(volGain(), snd.ac.currentTime, 0.02);
-}
-function audio() {
-  if (!snd.ac || snd.ac.state === 'closed') {
-    try {
-      try {
-        if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      } catch (e) {}
-      snd.ac = new (window.AudioContext || window.webkitAudioContext)();
-      mus.out = null;
-      mus.on = false;
-      snd.master = snd.ac.createGain();
-      snd.master.gain.value = volGain();
-      snd.master.connect(snd.ac.destination);
-      snd.ac.onstatechange = () => {
-        if (snd.ac.state === 'running') musicSync();
-      };
-    } catch (e) {}
-  }
-  if (!snd.ac) return;
-  if (snd.ac.state !== 'running') snd.ac.resume().catch(() => {});
-  if (!snd.ac.__unlocked) {
-    snd.ac.__unlocked = 1;
-    try {
-      const s = snd.ac.createBufferSource();
-      s.buffer = snd.ac.createBuffer(1, 1, 22050);
-      s.connect(snd.ac.destination);
-      s.start(0);
-    } catch (e) {}
-  }
-}
+// ---------- sound (see audio/) ----------
 // iOS only lets sound start inside a finished tap, so every tap, click or key gives it another chance
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown'])
-  addEventListener(ev, () => audio(), { capture: true, passive: true });
-function tone(f, dur, type, vol, slide) {
-  if (snd.muted || !snd.ac) return;
-  const t = snd.ac.currentTime,
-    o = snd.ac.createOscillator(),
-    g = snd.ac.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f, t);
-  o.frequency.exponentialRampToValueAtTime(f * slide, t + dur * 0.6);
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(snd.master);
-  o.start(t);
-  o.stop(t + dur);
-}
-const sPop = (t, c) => {
-  tone(880 - t * 55 + c * 60, 0.22, 'sine', 0.25, 1.7);
-  tone(440 - t * 25, 0.12, 'triangle', 0.12, 0.6);
-};
-const sDrop = () => tone(300, 0.12, 'sine', 0.12, 0.5);
-const sBoom = () => {
-  tone(160, 0.5, 'sawtooth', 0.12, 0.3);
-  tone(90, 0.6, 'sine', 0.3, 0.4);
-};
-const sYay = () =>
-  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle', 0.12, 1.01), i * 80));
-const sBonk = (v, t) => {
-  if (game.noMerge || clock.time - snd.lastBonk < 0.06) return;
-  snd.lastBonk = clock.time;
-  tone(240 - t * 12, 0.09, 'sine', Math.min(0.16, v / 3000), 0.55);
-};
-
-function sWhirr() {
-  if (snd.muted || !snd.ac) return;
-  const t = snd.ac.currentTime,
-    f = snd.ac.createBiquadFilter(),
-    g = snd.ac.createGain();
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(400, t);
-  f.frequency.linearRampToValueAtTime(2200, t + 3);
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.09, t + 0.3);
-  g.gain.setValueAtTime(0.09, t + 3);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 3.6);
-  f.connect(g).connect(snd.master);
-  for (const d of [0, 7]) {
-    const o = snd.ac.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(60 + d, t);
-    o.frequency.exponentialRampToValueAtTime(210 + d, t + 3.1);
-    o.connect(f);
-    o.start(t);
-    o.stop(t + 3.7);
-  }
-}
-const sParty = () => {
-  [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'square', 0.045, 1.02), i * 55));
-  setTimeout(() => tone(1568, 0.45, 'triangle', 0.1, 1.4), 300);
-};
-const sFanfare = () => {
-  [
-    [523, 0],
-    [659, 120],
-    [784, 240],
-    [1046, 360],
-    [784, 520],
-    [1046, 640],
-  ].forEach(([f, d]) => setTimeout(() => tone(f, d > 500 ? 0.35 : 0.16, 'triangle', 0.13, 1.01), d + 700));
-};
-const sWarn = () => {
-  tone(700, 0.16, 'square', 0.05, 0.85);
-  setTimeout(() => tone(520, 0.3, 'square', 0.05, 0.7), 170);
-};
-const sGurgle = () => {
-  for (let i = 0; i < 9; i++)
-    setTimeout(() => tone(rnd(140, 300) - i * 8, 0.14, 'sine', 0.16, 0.45), i * 150 + rnd(0, 60));
-};
-// ---------- music: six recorded soundtracks, picked in the Store, each played on a loop ----------
-// It runs through the same audio context as the sound effects (a media element source into mus.out, then master), so it
-// follows the volume slider, wakes with the rest of the sound after an
-// interruption, and isn't cut by the iPhone's silent switch. The files are levelled to the same loudness (-16 LUFS).
-// It plays during a game, paused too (so the volume slider can be heard as it moves), and in the Store so a song
-// can be heard as it's picked; it fades out on game over, while a clip plays and while the page is hidden.
-const mus = { on: false, out: null, el: null, ctx: null, id: '', stop: 0 };
+  addEventListener(ev, () => sound.wake(), { capture: true, passive: true });
+// ---------- music (see audio/music.js) ----------
+// It plays during a game, paused too (so the volume slider can be heard as it moves), and in the Store so a song can be
+// heard as it's picked; it fades out on game over, while a clip plays and while the page is hidden. The song is the one
+// picked in the Store.
 function musicSync() {
   const tr = skinOf('music'),
-    want = snd.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !clip.open));
-  if (want) audio();
-  if (!snd.ac) return;
-  // a media element can only ever feed one context, so a new context gets a new element
-  if (!mus.out || mus.ctx !== snd.ac) {
-    if (mus.el) mus.el.pause();
-    mus.ctx = snd.ac;
-    mus.out = snd.ac.createGain();
-    mus.out.gain.value = 0;
-    mus.out.connect(snd.master);
-    mus.el = new Audio();
-    mus.el.loop = true;
-    mus.el.preload = 'auto';
-    mus.id = '';
-    try {
-      snd.ac.createMediaElementSource(mus.el).connect(mus.out);
-    } catch (e) {}
-  }
-  if (mus.id !== tr.id) {
-    mus.id = tr.id;
-    mus.el.src = 'music/' + tr.id + '.mp3';
-  }
-  clearTimeout(mus.stop);
-  mus.on = want;
-  if (want && mus.el.paused) mus.el.play().catch(() => {});
-  // fade, then pause the file so it picks up where it left off
-  if (!want && !mus.el.paused)
-    mus.stop = setTimeout(() => {
-      if (!mus.on) mus.el.pause();
-    }, 500);
-  mus.out.gain.cancelScheduledValues(snd.ac.currentTime);
-  mus.out.gain.setTargetAtTime(want ? 0.5 : 0, snd.ac.currentTime, want ? 0.25 : 0.08);
+    want = sound.vol > 0 && !document.hidden && (ui.page === 'store' || (game.playing && !game.over && !clip.open));
+  music.sync(want, tr.id);
 }
 
 // ---------- layout ----------
@@ -563,8 +385,7 @@ function flyStar(wx, wy) {
     slot.classList.remove('arr', 'got');
     void slot.getBoundingClientRect();
     slot.classList.add('got');
-    tone(1568, 0.18, 'sine', 0.12, 1.3);
-    tone(2093, 0.3, 'triangle', 0.07, 1.2);
+    sfx.star();
   };
   if (reduceMotion) {
     land();
@@ -744,7 +565,7 @@ function drawSmoothie(g) {
 // ---------- undo ----------
 // the Undo buttons (in the tray, and on the game-over card) and the Z key
 function undo() {
-  audio();
+  sound.wake();
   game.undo();
 }
 
@@ -1640,7 +1461,7 @@ function meterAward(ks) {
   f.style.transition = d + ' .2s ease-out';
   f.style[d] = '100%';
   m.classList.add('full');
-  tone(1046, 0.2, 'triangle', 0.1, 1.5);
+  sfx.meterFull();
   setTimeout(() => {
     bd.classList.remove('got');
     void bd.offsetWidth;
@@ -1673,7 +1494,7 @@ function fly(k) {
     btn.classList.remove('got');
     void btn.offsetWidth;
     btn.classList.add('got');
-    tone(1318, 0.12, 'sine', 0.1, 1.3);
+    sfx.landed();
   };
   if (reduceMotion) {
     land();
@@ -1991,8 +1812,7 @@ function pickStyle(id) {
   styleList();
   storeArt();
   if (id !== was) {
-    tone(620, 0.12, 'triangle', 0.1, 1.6);
-    setTimeout(() => tone(930, 0.14, 'triangle', 0.08, 1.2), 80);
+    sfx.picked();
   }
 }
 function preloadStyles() {
@@ -2094,12 +1914,11 @@ function storeList() {
         SKINS.jar.find(x => x.id === b.dataset.id),
       );
     b.onclick = () => {
-      audio();
+      sound.wake();
       if (skinOf(b.dataset.kind).id === b.dataset.id) return;
       useSkin(b.dataset.kind, b.dataset.id);
       storeMarks();
-      tone(620, 0.12, 'triangle', 0.1, 1.6);
-      setTimeout(() => tone(930, 0.14, 'triangle', 0.08, 1.2), 80);
+      sfx.picked();
     };
   }
 }
@@ -2177,8 +1996,8 @@ function optLabels() {
     },
     d = document,
     full = !!(d.fullscreenElement || d.webkitFullscreenElement);
-  $('oVol').value = snd.vol;
-  sw('oSfx', !snd.muted, 'Effects ' + (snd.muted ? 'off' : 'on'));
+  $('oVol').value = sound.vol;
+  sw('oSfx', !sound.muted, 'Effects ' + (sound.muted ? 'off' : 'on'));
   const f = $('oFs');
   f.hidden = !fsOK;
   f.setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen');
@@ -2188,7 +2007,6 @@ function optLabels() {
 // the game is over: the final score, the best, and a moment later the game-over card
 function showGameOver() {
   clip.overT = clock.time;
-  sBoom();
   hud();
   musicSync();
   $('fScore').textContent = scores.score.toLocaleString();
@@ -2209,7 +2027,7 @@ function showGameOver() {
   }, 900);
 }
 function start() {
-  audio();
+  sound.wake();
   game.demo = false;
   game.newGame();
   clipClear();
@@ -2232,7 +2050,7 @@ input.pressing = false;
 input.pressArm = false;
 input.cancelAim = false;
 cv.addEventListener('pointerdown', e => {
-  audio();
+  sound.wake();
   if (!game.playing || game.over || game.paused) return;
   const p = toWorld(e);
   if (game.tap(p.x, p.y)) return;
@@ -2259,7 +2077,7 @@ cv.addEventListener('pointerup', e => {
   input.pressing = false;
   input.cancelAim = false;
   if (input.pressArm && p.y < 0) {
-    tone(360, 0.14, 'sine', 0.1, 0.7);
+    sfx.cancel();
     return;
   }
   hand.aimX = p.x;
@@ -2301,7 +2119,7 @@ addEventListener('keydown', e => {
 
 for (const [k] of PW)
   $('p_' + k).onclick = () => {
-    audio();
+    sound.wake();
     game.usePower(k);
   };
 $('pUndo').onclick = $('oUndo').onclick = undo;
@@ -2317,16 +2135,16 @@ for (const sv of document.querySelectorAll('.pw svg')) {
   } catch (e) {}
 }
 $('blendB').onclick = () => {
-  audio();
+  sound.wake();
   game.startBlend();
 };
 $('partyB').onclick = () => {
-  audio();
+  sound.wake();
   game.startParty();
 };
 for (const b of document.querySelectorAll('.pgt'))
   b.onclick = () => {
-    audio();
+    sound.wake();
     const from = b.closest('.ov').id;
     ({ guide: openGuide, powers: openPowers, store: openStore })[b.dataset.page](from);
   };
@@ -2347,7 +2165,7 @@ $('play').onclick = start;
 $('again').onclick = start;
 const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $('pauseB').onclick = () => {
-  audio();
+  sound.wake();
   setPause(!game.paused);
 };
 $('resume').onclick = () => setPause(false);
@@ -2361,20 +2179,20 @@ $('oRestartYes').onclick = () => {
   start();
 };
 $('oVol').oninput = e => {
-  audio();
-  setVol(e.target.value);
+  sound.wake();
+  sound.setVol(e.target.value);
   musicSync();
 };
 $('oVol').onchange = e => {
-  setVol(e.target.value);
-  store.set('fs_vol', snd.vol);
-  if (!snd.muted) tone(620, 0.12, 'triangle', 0.1, 1.6);
+  sound.setVol(e.target.value);
+  store.set('fs_vol', sound.vol);
+  if (!sound.muted) sfx.tick();
 };
 $('oSfx').onclick = () => {
-  snd.muted = !snd.muted;
-  store.set('fs_mute', snd.muted);
+  sound.muted = !sound.muted;
+  store.set('fs_mute', sound.muted);
   optLabels();
-  audio();
+  sound.wake();
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) setPause(true);
@@ -2882,7 +2700,7 @@ async function clipSave(fmt) {
   }
 }
 $('clipB').onclick = () => {
-  audio();
+  sound.wake();
   clipOpen('play');
 };
 $('oClip').onclick = () => clipOpen('over');
@@ -2915,15 +2733,15 @@ if (window.__FS_TEST__)
         paused: game.paused,
         playing: game.playing,
         musicOn: musicOn(),
-        muted: snd.muted,
-        vol: snd.vol,
-        musOn: mus.on,
+        muted: sound.muted,
+        vol: sound.vol,
+        musOn: music.on,
         track: skinOf('music').id,
-        musAt: mus.el ? mus.el.currentTime : 0,
+        musAt: music.el ? music.el.currentTime : 0,
         page: ui.page,
         jar: jarSkin().id,
         scene: skinOf('scene').id,
-        acState: snd.ac ? snd.ac.state : 'none',
+        acState: sound.ac ? sound.ac.state : 'none',
         held: hand.held,
         next: hand.next,
         mode: game.mode,
@@ -2933,7 +2751,7 @@ if (window.__FS_TEST__)
       };
     },
     get ac() {
-      return snd.ac;
+      return sound.ac;
     },
     balls: () =>
       physics.bodies.map(b => ({

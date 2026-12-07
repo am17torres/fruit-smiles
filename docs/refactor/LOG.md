@@ -89,3 +89,14 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
 - The codemod had two bugs, both caught before anything was committed (a syntax error, then an overlap it refused):
   references nested in a dropped declaration were checked against only the nearest one, and a comment trailing code
   on its line was taken for the next declaration's. Both fixed.
+
+## Phase 4: presentation
+
+- The full suite at "specials, power-ups, undo and the frame step" (7b64c3a): 147 of 147 passed.
+- Sound becomes `AudioEngine` (the context, master volume and `tone`), `Sfx` (every effect by name; it subscribes to the
+  game's events itself) and `MusicPlayer` (`src/audio/`). The page's own sounds are named too (`sfx.picked()`,
+  `sfx.cancel()`...), not loose `tone()` calls.
+- **The probe now hears.** Until now it compared state, pixels, markup and storage, but not sound, so a sound effect
+  broken by the move would have passed. It now logs every audio node the game makes and every value set on one, in
+  order, as a running hash in each sample. Checked both ways: identical against the base, and a pop pitched 1 Hz
+  higher is caught at the first merge.

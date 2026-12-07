@@ -58,6 +58,7 @@ async function SAMPLE(opts) {
   const root = document.documentElement, { cost, ...clip } = f.clip;
   const out = {
     s, balls: f.balls(), texts: f.texts, time: f.time, clip,
+    audio: window.__audio ? `${window.__audio.n}:${window.__audio.h.toString(16)}` : null,
     px: { c: pix('c'), nextC: pix('nextC'), legC: pix('legC'), lad1: pix('lad1'), lad2: pix('lad2'), clipC: pix('clipC') },
     root: { style: root.getAttribute('style'), cls: root.className, scene: root.dataset.scene || null },
     dom: body.outerHTML.replace(/blob:[^"']+/g, 'blob:'),

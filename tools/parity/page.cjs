@@ -4,6 +4,8 @@
 //  - time is virtual: performance.now() moves only when the probe advances a frame, requestAnimationFrame callbacks run
 //    only then, and setTimeout callbacks run in order of their due time on the same clock
 //  - the window.__fs test API is turned on and saved data starts empty
+//  - every sound the game makes is logged: each audio node made and each value set on it, in order, folded into a
+//    running hash (window.__audio), as the probe can't hear (values only: the audio clock runs in real time)
 // The probe drives it through window.__vt (see below) and reads the game through window.__fs and the page itself.
 
 function deterministicPage(seed) {
@@ -45,6 +47,21 @@ function deterministicPage(seed) {
       now = Math.max(now, next.at);
       next.cb(...next.args);
     }
+  }
+
+  window.__audio = { n: 0, h: 2166136261 };
+  const note = x => {
+    const a = window.__audio, u = String(x);
+    a.n++;
+    for (let i = 0; i < u.length; i++) { a.h ^= u.charCodeAt(i); a.h = Math.imul(a.h, 16777619) >>> 0; }
+  };
+  if (window.BaseAudioContext && window.AudioParam) {
+    for (const k of ['createOscillator', 'createGain', 'createBiquadFilter', 'createBufferSource'])
+      BaseAudioContext.prototype[k] = (f => function (...a) { note(k); return f.apply(this, a); })(BaseAudioContext.prototype[k]);
+    for (const k of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime'])
+      AudioParam.prototype[k] = (f => function (v, t) { note(k[0] + (+v).toPrecision(8)); return f.call(this, v, t); })(AudioParam.prototype[k]);
+    const type = Object.getOwnPropertyDescriptor(OscillatorNode.prototype, 'type');
+    Object.defineProperty(OscillatorNode.prototype, 'type', { ...type, set(v) { note(v); type.set.call(this, v); } });
   }
 
   window.__vt = {
