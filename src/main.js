@@ -27,6 +27,7 @@ import { clamp, rnd, ss } from './core/math.js';
 import { store } from './core/storage.js';
 import { Announcer, CONF, Particles, Shake } from './game/effects.js';
 import { Fruit } from './game/fruit.js';
+import { RecordBook, Scoreboard } from './game/scores.js';
 import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
 import { PhysicsWorld } from './physics/world.js';
@@ -43,7 +44,7 @@ const rewards = {};
 const danger = {};
 const game = {};
 const hand = {};
-const scores = {};
+const scores = new Scoreboard();
 const contents = {};
 const art = {};
 const clock = new Clock();
@@ -187,36 +188,9 @@ applyScene();
 const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));
 
 // ---------- state ----------
-scores.score = 0;
-scores.stars = 0;
-scores.best = 0;
-scores.bestStars = 0;
-scores.combo = 0;
-scores.topCombo = 0;
-scores.lastMerge = -9;
-scores.biggest = -1;
 hand.wildFrom = null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
-// The best game is the one with the most MEGA SPLASH stars; between games with as many stars, the most points.
-// It is saved as one record, so its stars and points always belong to the same game. A copy of the game from before
-// stars kept only its points (fs_best): those count as a game with no stars, and fs_best still holds the most points
-// any game made, for those copies to read.
-function beats(s1, p1, s2, p2) {
-  return s1 > s2 || (s1 === s2 && p1 > p2);
-}
-function readRecord() {
-  let r = { score: 0, stars: 0 };
-  const j = store.get('fs_record', null);
-  if (j && typeof j === 'object')
-    r = {
-      score: Math.max(0, +j.score || 0),
-      stars: Math.min(3, Math.max(0, +j.stars || 0)),
-    };
-  const old = +store.get('fs_best', 0) || 0;
-  return beats(0, old, r.stars, r.score) ? { score: old, stars: 0 } : r;
-}
-({ score: scores.best, stars: scores.bestStars } = readRecord());
-scores.best0 = scores.best;
-scores.bestStars0 = scores.bestStars;
+// the best game there has been
+const records = new RecordBook(store);
 hand.held = 0;
 hand.next = 0;
 hand.aimX = JW / 2;
@@ -230,7 +204,6 @@ rewards.powerFrom = 0;
 rewards.recent = [];
 contents.uid = 0;
 ui.pending = {};
-scores.seen = -1;
 ui.legDirty = true;
 danger.lastDrop = 0;
 danger.judgeT = 0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
@@ -270,18 +243,12 @@ $('tray').insertAdjacentHTML(
 );
 
 function reset() {
-  scores.best0 = scores.best;
-  scores.bestStars0 = scores.bestStars;
-  scores.stars = 0;
+  records.newGame();
   hand.wildFrom = null;
   physics.bodies = [];
   particles.clear();
   announcer.clear();
-  scores.score = 0;
-  scores.combo = 0;
-  scores.topCombo = 0;
-  scores.biggest = -1;
-  scores.seen = -1;
+  scores.reset();
   ui.legDirty = true;
   hand.held = randTier();
   hand.next = randTier();
@@ -664,10 +631,7 @@ function spawn(t, x, y, vx, vy, r0, a) {
   });
   prep(b);
   physics.bodies.push(b);
-  if (t > scores.seen) {
-    scores.seen = t;
-    ui.legDirty = true;
-  }
+  if (scores.see(t)) ui.legDirty = true;
   return b;
 }
 function setTier(b, t) {
@@ -729,10 +693,7 @@ function merge(a, b) {
     wb = b.R * b.R,
     x = (a.x * wa + b.x * wb) / (wa + wb),
     y = (a.y * wa + b.y * wb) / (wa + wb);
-  scores.combo = clock.time - scores.lastMerge < 1.1 ? scores.combo + 1 : 1;
-  if (specials.party) scores.combo = Math.min(scores.combo, PARTY_MAX);
-  scores.lastMerge = clock.time;
-  scores.topCombo = Math.max(scores.topCombo, scores.combo);
+  scores.merged(clock.time, specials.party ? PARTY_MAX : Infinity);
   const base = (((t + 1) * (t + 2)) / 2) * 2;
   let gain = base * scores.combo;
   if (t === MAX) {
@@ -2677,20 +2638,15 @@ function fly(k) {
 }
 function hud() {
   meter();
-  if (!game.demo && beats(scores.stars, scores.score, scores.bestStars, scores.best)) saveBest();
+  if (!game.demo && records.beatenBy(scores.stars, scores.score)) records.save(scores.stars, scores.score);
   const st = scores.score.toLocaleString(),
     L = st.length;
   $('score').textContent = st;
-  $('best').textContent = scores.best.toLocaleString();
+  $('best').textContent = records.score.toLocaleString();
   starRow($('curS'), scores.stars);
-  starRow($('bestS'), scores.bestStars);
+  starRow($('bestS'), records.stars);
   // past the best you came in with, and still the record (another copy may have saved a better one): the crown says so, rather than a second copy of the same number
-  const nb =
-    !game.demo &&
-    scores.score > 0 &&
-    beats(scores.stars, scores.score, scores.bestStars0, scores.best0) &&
-    scores.score === scores.best &&
-    scores.stars === scores.bestStars;
+  const nb = !game.demo && scores.score > 0 && records.isNewBest(scores.stars, scores.score);
   $('tBest').classList.toggle('nb', nb);
   $('bestL').textContent = nb ? 'New best!' : 'Best';
   // each side steps down only as far as it must to fit: Best inside its 35% first, then the score in the rest
@@ -2755,23 +2711,10 @@ function starRow(el, n) {
     el.removeAttribute('aria-label');
   }
 }
-function saveBest() {
-  let rec = readRecord();
-  if (beats(scores.bestStars, scores.best, rec.stars, rec.score)) rec = { score: scores.best, stars: scores.bestStars };
-  if (beats(scores.stars, scores.score, rec.stars, rec.score)) rec = { score: scores.score, stars: scores.stars };
-  scores.best = rec.score;
-  scores.bestStars = rec.stars;
-  store.set('fs_record', rec);
-  store.set('fs_best', Math.max(+store.get('fs_best', 0) || 0, scores.best));
-}
+// another copy of the game saved a better record
 addEventListener('storage', e => {
   if (e.key !== 'fs_best' && e.key !== 'fs_record') return;
-  const r = readRecord();
-  if (beats(r.stars, r.score, scores.bestStars, scores.best)) {
-    scores.best = r.score;
-    scores.bestStars = r.stars;
-    hud();
-  }
+  if (records.reload()) hud();
 });
 function drawNext() {
   const c = $('nextC'),
@@ -3151,8 +3094,8 @@ function gameOver() {
   hud();
   musicSync();
   $('fScore').textContent = scores.score.toLocaleString();
-  $('fBest').textContent = scores.best.toLocaleString();
-  starRow($('fBestS'), scores.bestStars);
+  $('fBest').textContent = records.score.toLocaleString();
+  starRow($('fBestS'), records.stars);
   const fs = $('fStars');
   fs.hidden = !scores.stars;
   fs.innerHTML = [0, 1, 2].map(i => (i < scores.stars ? STAR : STAR.replace('<svg', '<svg class="no"'))).join('');
@@ -3215,10 +3158,7 @@ cv.addEventListener('pointerdown', e => {
         announcer.say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
       } else {
         setTier(b, b.t + 1);
-        if (b.t > scores.seen) {
-          scores.seen = b.t;
-          ui.legDirty = true;
-        }
+        if (scores.see(b.t)) ui.legDirty = true;
         b.mood = 'happy';
         b.moodT = clock.time + 1;
         b.sqT = clock.time;
@@ -3945,9 +3885,9 @@ if (window.__FS_TEST__)
     get s() {
       return {
         score: scores.score,
-        best: scores.best,
+        best: records.score,
         stars: scores.stars,
-        bestStars: scores.bestStars,
+        bestStars: records.stars,
         recent: [...rewards.recent],
         pw: { ...rewards.pw },
         pending: { ...ui.pending },
