@@ -27,7 +27,11 @@ import { clamp, rnd, ss } from './core/math.js';
 import { store } from './core/storage.js';
 import { Announcer, CONF, Particles, Shake } from './game/effects.js';
 import { Fruit } from './game/fruit.js';
+import { Hand } from './game/hand.js';
+import { OverflowJudge } from './game/overflow.js';
+import { Rewards } from './game/rewards.js';
 import { RecordBook, Scoreboard } from './game/scores.js';
+import { UndoHistory } from './game/undo.js';
 import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
 import { PhysicsWorld } from './physics/world.js';
@@ -39,11 +43,7 @@ const ui = {};
 const view = {};
 const snd = {};
 const specials = {};
-const history = {};
-const rewards = {};
-const danger = {};
 const game = {};
-const hand = {};
 const scores = new Scoreboard();
 const contents = {};
 const art = {};
@@ -188,27 +188,21 @@ applyScene();
 const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));
 
 // ---------- state ----------
-hand.wildFrom = null; // the fruit a Rainbow replaced, while that rainbow is still waiting to drop
 // the best game there has been
 const records = new RecordBook(store);
-hand.held = 0;
-hand.next = 0;
-hand.aimX = JW / 2;
-hand.cool = 0;
+// the fruit in your hand and the next one; the judge of a too-full jar
+const hand = new Hand(scores),
+  danger = new OverflowJudge();
+// the power-ups in hand, and the score that earns the next
+const rewards = new Rewards();
+// the last drop, kept for Undo
+const undoHistory = new UndoHistory();
 game.over = false;
 game.playing = false;
-danger.dangerT = 0;
 game.mode = '';
-rewards.nextPower = 500;
-rewards.powerFrom = 0;
-rewards.recent = [];
 contents.uid = 0;
 ui.pending = {};
 ui.legDirty = true;
-danger.lastDrop = 0;
-danger.judgeT = 0; // lastDrop: 0 fine, 1 jar too full so one last drop is allowed, 2 that drop is settling
-rewards.pw = {};
-history.snap = null;
 specials.blend = null;
 specials.party = null;
 specials.shock = null;
@@ -223,17 +217,6 @@ view.dpr = 1;
 view.S = 1;
 view.OX = 0;
 view.OY = 0;
-function randTier() {
-  const top = Math.max(2, Math.min(4, scores.biggest - 1));
-  const w = [5, 5, 4, 3, 2].slice(0, top + 1);
-  let s = w.reduce((a, b) => a + b),
-    r = Math.random() * s;
-  for (let i = 0; i < w.length; i++) {
-    r -= w[i];
-    if (r <= 0) return i;
-  }
-  return 0;
-}
 $('tray').insertAdjacentHTML(
   'beforeend',
   PW.map(
@@ -244,35 +227,18 @@ $('tray').insertAdjacentHTML(
 
 function reset() {
   records.newGame();
-  hand.wildFrom = null;
   physics.bodies = [];
   particles.clear();
   announcer.clear();
   scores.reset();
   ui.legDirty = true;
-  hand.held = randTier();
-  hand.next = randTier();
-  hand.cool = 0;
+  hand.newGame();
   game.over = false;
-  danger.dangerT = 0;
-  danger.lastDrop = 0;
+  danger.clear();
   game.mode = '';
-  rewards.nextPower = 500;
-  rewards.powerFrom = 0;
-  rewards.recent = [];
+  rewards.newGame();
   ui.pending = {};
-  rewards.pw = {
-    pop: 0,
-    grow: 0,
-    swap: 0,
-    magnet: 0,
-    shake: 0,
-    wild: 0,
-    undo: 0,
-    blend: 0,
-    party: 0,
-  };
-  history.snap = null;
+  undoHistory.forget();
   specials.blend = null;
   specials.party = null;
   specials.shock = null;
@@ -641,45 +607,23 @@ function setTier(b, t) {
 }
 
 function drop() {
-  if (
-    game.over ||
-    !game.playing ||
-    hand.cool > 0 ||
-    game.mode ||
-    specials.blend ||
-    specials.party ||
-    danger.lastDrop === 2
-  )
+  if (game.over || !game.playing || hand.cool > 0 || game.mode || specials.blend || specials.party || danger.settling)
     return;
   const r = rad(hand.held),
     hx = r * shapes.halfWidth(hand.held);
   hand.aimX = clamp(hand.aimX, hx, JW - hx);
-  history.snap = {
-    balls: physics.bodies.map(b => ({ ...b })),
-    score: scores.score,
-    stars: scores.stars,
-    held: hand.held,
-    next: hand.next,
-    biggest: scores.biggest,
-    topCombo: scores.topCombo,
-    nextPower: rewards.nextPower,
-    powerFrom: rewards.powerFrom,
-    pw: { ...rewards.pw },
-    wildFrom: hand.wildFrom,
-    recent: [...rewards.recent],
-  };
+  undoHistory.keep({
+    fruit: physics.bodies.map(b => ({ ...b })),
+    scores: scores.snapshot(),
+    hand: hand.snapshot(),
+    rewards: rewards.snapshot(),
+  });
   spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60);
-  hand.held = hand.next;
-  hand.wildFrom = null;
-  hand.next = randTier();
-  hand.cool = 0.5;
+  hand.passOn();
   sDrop();
   drawNext();
   hud();
-  if (danger.lastDrop === 1) {
-    danger.lastDrop = 2;
-    danger.judgeT = clock.time;
-  }
+  danger.dropped(clock.time);
 }
 
 const SHOUT = {
@@ -935,9 +879,8 @@ function seedPile() {
   particles.clear();
   announcer.clear();
   specials.shock = null;
-  history.snap = null;
-  danger.dangerT = 0;
-  danger.lastDrop = 0;
+  undoHistory.forget();
+  danger.clear();
   game.demo = true;
   game.noMerge = true;
   const top = () => Math.min(JH, ...physics.bodies.map(b => b.top()));
@@ -986,9 +929,8 @@ function seedMegaDemo() {
   particles.clear();
   announcer.clear();
   specials.shock = null;
-  history.snap = null;
-  danger.dangerT = 0;
-  danger.lastDrop = 0;
+  undoHistory.forget();
+  danger.clear();
   game.demo = true;
   game.noMerge = true;
   const hb = t => T[t][1] * shapes.below(t),
@@ -1008,7 +950,7 @@ function seedMegaDemo() {
   game.noMerge = false;
   demoStill();
   hand.held = WM;
-  hand.next = randTier();
+  hand.next = hand.deal();
   hand.wildFrom = null;
   scores.biggest = PUMP;
   drawNext();
@@ -1016,34 +958,10 @@ function seedMegaDemo() {
   t.life = t.max = 3;
   hud();
 }
-// Rewards are random, but a power-up given recently is less likely to come straight back: the one just given is a fifth
-// as likely as usual, the one before that half, the one before that 80%, then back to normal. Repeats still happen, less often.
-// Each game starts with no history.
-const RECENT = [0.2, 0.5, 0.8];
-function pickPower() {
-  const ks = Object.keys(PNAME),
-    w = ks.map(k => {
-      const i = rewards.recent.lastIndexOf(k);
-      return i < 0 ? 1 : (RECENT[rewards.recent.length - 1 - i] ?? 1);
-    });
-  let r = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < ks.length; i++) {
-    r -= w[i];
-    if (r < 0) return ks[i];
-  }
-  return ks[ks.length - 1];
-}
+// the rewards the score has earned: each announced, then flown into the tray
 function checkPowers() {
-  const got = [];
-  while (scores.score >= rewards.nextPower) {
-    rewards.powerFrom = rewards.nextPower;
-    rewards.nextPower += Math.round(rewards.nextPower * 0.45 + 350);
-    const k = pickPower();
-    rewards.recent = [...rewards.recent, k].slice(-RECENT.length);
-    rewards.pw[k]++;
-    announcer.announce('Bonus: +1 ' + PNAME[k], 24, '#fff');
-    got.push(k);
-  }
+  const got = rewards.earn(scores.score);
+  for (const k of got) announcer.announce('Bonus: +1 ' + PNAME[k], 24, '#fff');
   if (got.length) meterAward(got);
 }
 // ---------- Fruit Party: every matching pair in the jar hops together and squishes, one after another ----------
@@ -1082,7 +1000,7 @@ function startParty() {
   }
   rewards.pw.party--;
   clipPower('party');
-  history.snap = null;
+  undoHistory.forget();
   setMode('');
   specials.magnetT = 0;
   specials.party = { n: 0, pts: scores.score, wait: 0.5, hop: null, bump: -9 };
@@ -1208,9 +1126,8 @@ function startBlend() {
   physics.bodies = go;
   rewards.pw.blend--;
   clipPower('blend');
-  history.snap = null;
-  danger.lastDrop = 0;
-  danger.dangerT = 0;
+  undoHistory.forget();
+  danger.clear();
   setMode('');
   let A = 0,
     rgb = [0, 0, 0],
@@ -1376,8 +1293,7 @@ function updateBlend(dt) {
     const K = B.keep;
     specials.blend = null;
     hand.cool = 0;
-    danger.dangerT = 0;
-    danger.lastDrop = 0;
+    danger.clear();
     // the bubble pops and the kept fruit drops back into the clean jar, growing back to its size on the way down
     if (K) {
       const b = K.b;
@@ -1547,11 +1463,10 @@ function drawSmoothie(g) {
 // ---------- undo ----------
 function undo() {
   audio();
-  if (!history.snap || !rewards.pw.undo || specials.blend || specials.party || !game.playing || game.paused) return;
+  if (!undoHistory.ready || !rewards.pw.undo || specials.blend || specials.party || !game.playing || game.paused) return;
   const u = rewards.pw.undo - 1,
-    sn = history.snap;
-  history.snap = null;
-  physics.bodies = sn.balls.map(b =>
+    m = undoHistory.take();
+  physics.bodies = m.fruit.map(b =>
     Fruit.restore(b, {
       P: null,
       hit: 0,
@@ -1563,26 +1478,16 @@ function undo() {
     }),
   );
   physics.bodies.forEach(prep);
-  ({
-    score: scores.score,
-    held: hand.held,
-    next: hand.next,
-    biggest: scores.biggest,
-    topCombo: scores.topCombo,
-    nextPower: rewards.nextPower,
-    powerFrom: rewards.powerFrom,
-  } = sn);
-  scores.stars = sn.stars || 0;
-  rewards.recent = [...(sn.recent || [])];
-  hand.wildFrom = sn.wildFrom ?? null;
-  rewards.pw = { ...sn.pw, undo: u };
+  scores.restore(m.scores);
+  hand.restore(m.hand);
+  rewards.restore(m.rewards);
+  rewards.pw.undo = u;
   ui.pending = {};
   scores.combo = 0;
   particles.clear();
   announcer.clear();
   specials.shock = null;
-  danger.dangerT = 0;
-  danger.lastDrop = 0;
+  danger.clear();
   hand.cool = 0.25;
   specials.magnetT = 0;
   clipPower('undo');
@@ -2467,40 +2372,17 @@ function frame(now) {
       if (specials.shock) shockTick();
     }
   }
-  hand.cool = Math.max(0, hand.cool - dt);
+  hand.update(dt);
   shake.update();
   particles.update(dt);
   announcer.update(dt);
   if (ui.legDirty) drawLegend();
-  // Too full? No countdown: the player gets one last drop. Once that drop (and any merges it sets off) settles,
-  // the jar is judged: still over the line ends the game, back under it and play goes on.
+  // a jar too full: one last drop, then the jar is judged (see game/overflow.js)
   if (game.playing && !game.over && !specials.blend && !specials.party) {
-    const risky = physics.bodies.some(b => !b.doom && b.top() < 0 && clock.time - b.born > 1.2 && Math.abs(b.vy) < 120);
-    if (danger.lastDrop === 2) {
-      const calm = clock.time - danger.judgeT > 1.3 && physics.bodies.every(b => Math.hypot(b.vx, b.vy) < 90);
-      if (calm || clock.time - danger.judgeT > 5) {
-        if (risky) gameOver();
-        else {
-          danger.lastDrop = 0;
-          danger.dangerT = 0;
-          announcer.say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
-        }
-      }
-    } else if (danger.lastDrop === 1) {
-      if (!risky) {
-        danger.dangerT -= dt;
-        if (danger.dangerT <= 0) {
-          danger.lastDrop = 0;
-          danger.dangerT = 0;
-        }
-      } else danger.dangerT = 0.6;
-    } else {
-      danger.dangerT = risky ? danger.dangerT + dt : Math.max(0, danger.dangerT - dt * 2);
-      if (danger.dangerT >= 0.6) {
-        danger.lastDrop = 1;
-        sWarn();
-      }
-    }
+    const verdict = danger.judge(dt, clock.time, physics.bodies);
+    if (verdict === 'over') gameOver();
+    else if (verdict === 'safe') announcer.say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
+    else if (verdict === 'warning') sWarn();
   }
   draw();
   clipGrab();
@@ -2677,7 +2559,7 @@ function hud() {
   }
   const u = $('pUndo');
   moved = show(u, rewards.pw.undo, false) || moved;
-  u.disabled = !rewards.pw.undo || !history.snap;
+  u.disabled = !rewards.pw.undo || !undoHistory.ready;
   const bb = $('blendB'),
     had = !bb.hidden;
   moved = show(bb, rewards.pw.blend, false) || moved;
@@ -3088,8 +2970,7 @@ function optLabels() {
 function gameOver() {
   game.over = true;
   clip.overT = clock.time;
-  danger.dangerT = 0;
-  danger.lastDrop = 0;
+  danger.clear();
   sBoom();
   hud();
   musicSync();
@@ -3103,7 +2984,7 @@ function gameOver() {
   $('fBig').textContent = scores.biggest >= 0 ? T[scores.biggest][0] : '–';
   $('fCombo').textContent = '×' + scores.topCombo;
   const ou = $('oUndo');
-  ou.hidden = !(history.snap && rewards.pw.undo);
+  ou.hidden = !(undoHistory.ready && rewards.pw.undo);
   ou.textContent = 'Undo last drop (' + rewards.pw.undo + ' left)';
   setTimeout(() => {
     $('over').hidden = false;
@@ -3899,7 +3780,7 @@ if (window.__FS_TEST__)
         party: !!specials.party,
         shock: !!specials.shock,
         combo: scores.combo,
-        snap: !!history.snap,
+        snap: undoHistory.ready,
         over: game.over,
         paused: game.paused,
         playing: game.playing,

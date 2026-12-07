@@ -37,3 +37,36 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   `specials`, `snd`, `view`, `world`, `ui`, `input`), with a scope-aware codemod rather than search and replace (it
   handles shorthand properties, destructuring, and the locals that shadow globals, such as `S` in `shockTick`).
   Checked first that none of the new names shadows a browser global the script uses. Parity: identical.
+
+## Phase 2: leaf modules
+
+- Data to `src/content/` (fruit table, styles, skins, power-ups), helpers to `src/core/` (maths, colour, storage, the
+  DOM lookup), the world's size to `src/physics/units.js`. Dead code removed: `SX`, `SY`, `GIFT`.
+- The shapes (`geometry.js`) and styles (`styles.js`) are written by `tools/fit-sprites.py`. Prettier had already
+  reformatted them in phase 1, which broke the tool's patterns; they are restored to the tool's compact layout and
+  left out of Prettier. Both art tools now read and write those files. Checked by running the old tool on the base and
+  the new one on the branch, each in a scratch copy with `--keep-geo`: byte-identical shapes, styles and all six
+  pictures; `make-template.py`'s pictures identical, its JSON differing only in the source label it records. (scipy
+  installed for this.)
+- The GIF and WebP encoders take their inputs as arguments (`src/replay/`), with a `ByteWriter` class and the LZW
+  dictionary as an object. Parity hashes the files made: identical.
+- **Decision: browser baseline.** The new classes use private fields and methods and `??=`: Safari 15, Chrome 84,
+  Firefox 90 (2021). The original already needed Safari 13.4 / Chrome 80 (optional chaining). Every iPhone that ran
+  iOS 13.4 or 14 can update to 15, so the cost is players who haven't updated in five years.
+
+## Phase 3: the domain
+
+- `FruitShapes`, then physics as its own layer: part maths, `Body`, `Fruit extends Body`, `PhysicsWorld` with a
+  contact listener. Frame time on the packed-jar benchmark: 2.83 ms against 2.78 ms on the base (noise is ±0.3 ms).
+- Effects (`Particles`, `Announcer`, `Shake`), `Clock`, `Scoreboard` and `RecordBook`, `Hand`, `OverflowJudge`,
+  `Rewards`, `UndoHistory` with snapshots (Memento). Parity identical after each.
+- **Flaky tests, measured (not regressions).** The full suite on the branch (at "Scoreboard and RecordBook") failed one
+  test: "the store's Fruit section switches the look mid-game without moving a single fruit" (a fruit moved 7.76
+  units; the limit is 2). The same full suite on the untouched base `912521b`, run the same way right after, failed
+  the same test (16.07 units) and also "tapping the title 5 times starts a nearly full jar with a Blender ready"
+  (pile top at 177, line at 0). Run alone, the style test passed 5 of 5 on both. Cause: these tests give the physics a
+  fixed amount of *real* time (7 s) to settle a pile dropped from far above the jar; the full suite runs two files at
+  once, frames get slow, the game clock caps each frame's step, so less game time passes and the pile is still
+  moving. Options for you: (a) leave as is (fails now and then under load, on main too); (b) have those tests wait
+  until the pile is still, or step the game clock rather than wait on the wall clock (more robust, a small test
+  change); (c) loosen the limit (hides real shifts; not recommended). I've left the tests unchanged.

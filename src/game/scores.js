@@ -39,6 +39,17 @@ export class Scoreboard {
     this.seen = t;
     return true;
   }
+
+  // for Undo (see undo.js): what a drop can change
+  snapshot() {
+    return { score: this.score, stars: this.stars, biggest: this.biggest, topCombo: this.topCombo };
+  }
+  restore(m) {
+    this.score = m.score;
+    this.biggest = m.biggest;
+    this.topCombo = m.topCombo;
+    this.stars = m.stars || 0;
+  }
 }
 
 // The best game, kept in storage as one record, so its stars and points always belong to the same game. A copy of the
