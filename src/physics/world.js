@@ -1,8 +1,10 @@
 // The jar as a physics world: rigid bodies under gravity, in a box open at the top (walls at x = 0 and x = width, the
 // floor at y = height), touching one another. It knows nothing of the game: a listener takes part instead.
 //   beforeStep(h)        before each step of h seconds, to add forces (the Magnet's pull)
-//   touched(a, b)        the first time a step finds a and b touching; returns true when it took the pair out of the
-//                        step (merged them), and the solver then leaves them be
+//   near(a, b)           how close a and b must come for touched(a, b) to be asked: 0 for touching, more to ask about
+//                        two bodies that are nearly touching (optional)
+//   touched(a, b)        the first time a step finds a and b touching (or as near as near() says); returns true when it
+//                        took the pair out of the step (merged them), and the solver then leaves them be
 //   impact(a, b, vn, nx, ny)  two bodies knocked together, closing at vn (< 0) along the normal (nx, ny) from a to b
 //   landed(b, vn)        a body hit the floor, closing at vn (< 0)
 // Contacts are gathered once per step, pushed apart, then their impulses are solved together over a few passes
@@ -65,7 +67,8 @@ export class PhysicsWorld {
       b.r += (b.R - b.r) * Math.min(1, h * 14);
       b.fit(this.#shapeOf(b));
     }
-    const n = this.bodies.length;
+    const n = this.bodies.length,
+      L = this.#listener;
     this.#contacts = [];
     for (let i = 0; i < n; i++) {
       const a = this.bodies[i];
@@ -73,11 +76,12 @@ export class PhysicsWorld {
       for (let j = i + 1; j < n; j++) {
         const b = this.bodies[j];
         if (b.dead || b.ghost) continue;
-        const dx = b.x - a.x,
+        const pad = L.near ? L.near(a, b) : 0,
+          dx = b.x - a.x,
           dy = b.y - a.y,
-          rs = a.e + b.e;
+          rs = a.e + b.e + pad;
         if (dx * dx + dy * dy >= rs * rs) continue;
-        if (this.#touchPair(a, b)) break;
+        if (this.#touchPair(a, b, pad)) break;
       }
     }
     // walls and floor, part by part (a body can rest on more than one of its parts)
@@ -116,22 +120,25 @@ export class PhysicsWorld {
     }
   }
 
-  // every part of a against every part of b: the listener hears of the first touch (and may take the pair), then
-  // each touching pair of parts gets its own contact, remembered under its own key for the warm start
-  #touchPair(a, b) {
+  // every part of a against every part of b: the listener hears of the first touch, or of the first pair of parts
+  // less than pad apart (and may take the pair), then each touching pair of parts gets its own contact, remembered
+  // under its own key for the warm start
+  #touchPair(a, b, pad) {
     let first = true;
     const key = (a.id * 65536 + b.id) * 64;
     for (const pa of a.P)
       for (const pb of b.P) {
         a.place();
         b.place();
-        const c = overlap(pa, pb);
+        const c = overlap(pa, pb, pad);
         if (!c) continue;
         if (first) {
           first = false;
           if (this.#listener.touched(a, b)) return true;
         }
-        const [nx, ny, pen] = c,
+        if (c[2] <= pad) continue; // near, not touching
+        const [nx, ny] = c,
+          pen = c[2] - pad,
           sa = supportPoint(pa, nx, ny),
           sb = supportPoint(pb, nx, ny),
           px = (pa.x + sa[0] + pb.x - sb[0]) / 2,

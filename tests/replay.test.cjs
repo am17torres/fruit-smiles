@@ -1,4 +1,5 @@
-// Instant replay: the last 5 seconds of play are always kept, and the camera turns them into a GIF or WebP to share.
+// Instant replay: your last two drops are always kept (a wait with nothing moving cut short), and the camera turns them
+// into a GIF or WebP to share.
 // Saving goes through a stand-in for the platform's downloads capability (fake-downloads.cjs); every file the game
 // offers is decoded here with the browser's own ImageDecoder, so these tests check the real file.
 const { test, describe, after } = require('node:test');
@@ -36,18 +37,43 @@ async function savedFile(g, i, at) {
 }
 
 describe('recording', () => {
-  test('the last 5 seconds of play are always kept, 15 frames a second, and no more', async () => {
+  test('the replay keeps your last two drops, from just before the one before last, 15 frames a second', async () => {
     const g = await openGame();
     assert.equal(await g.page.evaluate(() => document.getElementById('clipB').disabled), true, 'nothing to show yet');
     await playFor(g, 1);
     assert.equal(await g.page.evaluate(() => document.getElementById('clipB').disabled), false, 'the camera is ready after a moment');
-    await playFor(g, 4.9);
-    await g.page.waitForTimeout(1500);
+    for (const x of [100, 280, 190]) {
+      await g.tapWorld(x, 200);
+      await g.page.waitForTimeout(1200);
+    }
     const c = await clipOf(g);
-    assert.ok(c.span <= 5 && c.span > 4.7, `holds ${c.span.toFixed(2)}s`);
-    const fps = (c.n - 1) / c.span;
+    assert.equal(c.drops.length, 2, 'the last two drops');
+    const lead = c.drops[0] - c.ts[0];
+    assert.ok(lead > 0.4 && lead < 0.7, `starts ${lead.toFixed(2)}s before the drop before last`);
+    const gaps = c.ts.slice(1).map((t, i) => t - c.ts[i]).sort((a, b) => a - b),
+      fps = 1 / gaps[gaps.length >> 1];
     assert.ok(fps > 13 && fps < 15.5, `${fps.toFixed(1)} frames a second`);
     assert.ok(c.cost < 10, `each frame kept costs ${c.cost.toFixed(2)}ms`);
+    assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('a wait with nothing moving is cut to a moment before the next drop', async () => {
+    const g = await openGame();
+    await g.tapWorld(190, 200);
+    // the jar settles, then sits still for a few seconds
+    await g.page.waitForFunction(() => window.__fs.clip.idle >= 8, null, { timeout: 15000 });
+    await g.page.waitForTimeout(3000);
+    const c = await clipOf(g);
+    assert.ok(c.idle <= 0.6 * 15 + 1, `${c.idle} frames of the wait kept`);
+    assert.ok(c.span - c.dur > 2.5, `plays ${c.dur.toFixed(1)}s of ${c.span.toFixed(1)}s`);
+    // the next drop: the moment before it stays, as its lead-in
+    await g.tapWorld(100, 200);
+    await g.page.waitForTimeout(400);
+    const d = await clipOf(g),
+      drop = d.drops[d.drops.length - 1],
+      before = d.ts.filter(t => t < drop && t > drop - 0.7).length;
+    assert.ok(before >= 7, `${before} frames of the lead-in`);
     assert.deepEqual(g.errors, []);
     await g.close();
   });
@@ -63,7 +89,7 @@ describe('recording', () => {
     assert.equal(b.last, a.last);
     await g.page.tap('#resume');
     await g.page.waitForTimeout(600);
-    assert.ok((await clipOf(g)).n > a.n, 'recording carries on');
+    assert.ok((await clipOf(g)).last > a.last, 'recording carries on');
     await g.close();
   });
 
@@ -124,13 +150,13 @@ describe('the replay screen', () => {
     await g.page.waitForTimeout(500);
     assert.equal(await balls(), b0, 'the fruit wait');
     assert.notEqual(await sig(), p0, 'the replay moves');
-    const n = (await clipOf(g)).n;
+    const last = (await clipOf(g)).last;
     await g.page.waitForTimeout(300);
-    assert.equal((await clipOf(g)).n, n, 'nothing is recorded while it is open');
+    assert.equal((await clipOf(g)).last, last, 'nothing is recorded while it is open');
     await g.page.tap('#clipBack');
     assert.equal((await g.state()).paused, false);
     await g.page.waitForTimeout(500);
-    assert.ok((await clipOf(g)).n > n || (await clipOf(g)).span > 1.5);
+    assert.ok((await clipOf(g)).last > last, 'recording carries on');
     assert.deepEqual(g.errors, []);
     await g.close();
   });
@@ -181,7 +207,7 @@ describe('saving', () => {
     assert.deepEqual([f.w, f.h], [c.W, c.H]);
     assert.ok(f.frames >= 2 && f.frames <= c.n, `${f.frames} frames of ${c.n}`);
     assert.equal(f.forever, true, 'it loops');
-    const want = (c.span + 1 / 15 + 0.5) * 1000;
+    const want = (c.dur + 1 / 15 + 0.5) * 1000;
     assert.ok(Math.abs(f.ms - want) < 40, `runs ${f.ms}ms, want ${want.toFixed(0)}`);
     assert.ok(f.err < 4, `colours off by ${f.err.toFixed(2)} on average`);
     assert.ok(f.spot[0] > 150 && f.spot[0] > f.spot[1] && f.spot[1] > f.spot[2], `the pumpkin is where it should be: ${f.spot}`);
@@ -212,7 +238,7 @@ describe('saving', () => {
     assert.deepEqual([f.w, f.h], [c.W, c.H]);
     assert.ok(f.frames >= 2 && f.frames <= c.n, `${f.frames} frames of ${c.n}`);
     assert.equal(f.forever, true, 'it loops');
-    const want = (c.span + 1 / 15 + 0.5) * 1000;
+    const want = (c.dur + 1 / 15 + 0.5) * 1000;
     assert.ok(Math.abs(f.ms - want) < 40, `runs ${f.ms}ms, want ${want.toFixed(0)}`);
     assert.ok(f.err < 6, `colours off by ${f.err.toFixed(2)} on average`);
     assert.ok(f.spot[0] > 150 && f.spot[0] > f.spot[1] && f.spot[1] > f.spot[2], `the pumpkin is where it should be: ${f.spot}`);

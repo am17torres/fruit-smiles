@@ -6,7 +6,7 @@ import { MAX, T, WM } from '../content/fruits.js';
 import { GEO } from '../content/geometry.js';
 import { STYLES } from '../content/styles.js';
 import { JH, JW } from '../physics/units.js';
-import { CL_H, CL_K, CL_W, CL_X0, CL_Y0, canWebp, clipIcons } from '../replay/instant-replay.js';
+import { CLIP_FPS, CLIP_HOLD, CL_H, CL_K, CL_W, CL_X0, CL_Y0, canWebp, clipIcons } from '../replay/instant-replay.js';
 
 export function testApi({
   game,
@@ -147,6 +147,9 @@ export function testApi({
         ts: f.map(x => x.t),
         n: f.length,
         span: f.length ? f[f.length - 1].t - f[0].t : 0,
+        dur: replay.durations(f).reduce((a, d) => a + d, 0) - (f.length ? 1 / CLIP_FPS + CLIP_HOLD : 0), // as it plays
+        idle: f.length - 1 - f.findLastIndex(x => !x.idle), // frames of the wait going on now (see InstantReplay.grab)
+        drops: replay.drops.slice(),
         last: f.length ? f[f.length - 1].t : 0,
         open: replay.open,
         busy: replay.busy,

@@ -1,5 +1,5 @@
-// Instant replay: the last five seconds of play, kept as small pictures of the jar (15 a second), each with the score
-// and a badge for any power-up used; a dialog that plays them on a loop; and saving them as an animated GIF or WebP
+// Instant replay: your last two drops, kept as small pictures of the jar (15 a second), each with the score and a
+// badge for any power-up used; a dialog that plays them on a loop; and saving them as an animated GIF or WebP
 // (src/replay/gif.js, webp.js), through the viewer's downloads capability or the browser's own.
 
 import { PNAME, PW } from '../content/powerups.js';
@@ -9,11 +9,18 @@ import { encodeGif } from './gif.js';
 import { encodeWebp } from './webp.js';
 
 // ---------- instant replay ----------
-// While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
-// pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
-// or a WebP where the browser can make one, and offers the file to save or share.
-export const CLIP_SEC = 5,
+// While you play, a small copy of the jar is kept 15 times a second (game time, so a pause doesn't eat into it), from
+// just before the drop before last: the clip is your last two moves, and whatever they set off. Time spent aiming with
+// nothing moving is cut: once the jar has been still for a moment, only the last moment of the wait is kept, as the
+// lead-in to the next drop. The clip never runs longer than CLIP_MAX seconds; past that its start goes. The camera
+// button, or Save replay at game over, turns those frames into a looping GIF, or a WebP where the browser can make one,
+// and offers the file to save or share.
+export const CLIP_MOVES = 2, // drops kept
+  CLIP_LEAD = 0.6, // seconds kept of the wait before a drop (and of the jar sitting still, before any)
+  CLIP_SETTLE = 0.8, // seconds kept of the jar sitting still after it comes to rest
+  CLIP_MAX = 12,
   CLIP_FPS = 15,
+  CLIP_GAP = 1.5 / CLIP_FPS, // a frame shows for at most this long: where a wait was cut, the clip runs straight on
   CLIP_HOLD = 0.5,
   CLIP_MIN = 8,
   CL_W = 240,
@@ -80,8 +87,19 @@ export const BADGE = 1.8,
   clipIcons = {},
   bctx = document.createElement('canvas').getContext('2d');
 
+// the jar is still: no fruit moving faster than STILL_V (units/s) or turning, nothing popping, no words on show, no
+// special under way
+const STILL_V = 20;
+function still(game) {
+  if (game.party || game.blend || game.shock || game.over || game.particles.list.length) return false;
+  if (game.announcer.texts.length || game.shake.amp) return false;
+  return game.physics.bodies.every(b => Math.abs(b.vx) + Math.abs(b.vy) < STILL_V && Math.abs(b.w) < 0.5);
+}
+
 export class InstantReplay {
-  frames = []; // the last few seconds, oldest first: { c (a canvas), g (its context), t (game time), score }
+  frames = []; // the clip so far, oldest first: { c (a canvas), g (its context), t (game time), score, idle }
+  drops = []; // game times of the last few drops (CLIP_MOVES of them)
+  stillT = null; // game time the jar came to rest, or null while something moves
   pool = []; // frames dropped off the front, their canvases kept to draw new frames on
   events = []; // power-ups used while recording, for their badges: { k, t, slot (stacked 0-2), end (taken back at) }
   bg = null; // the backdrop, drawn once (again after the scene or the theme changes)
@@ -100,6 +118,7 @@ export class InstantReplay {
   url = ''; // the object URL of the file shown
   dl = undefined; // how a file is saved: the viewer's downloads capability, the browser's (plainSaver), or null if it can't be; undefined until known
   ret; // what had focus before the dialog opened
+  #ready = false; // enough frames for a clip (the camera is on)
   #game;
   #view;
   #canvas;
@@ -201,7 +220,8 @@ export class InstantReplay {
     return c;
   }
 
-  // after each drawn frame: keep a copy of the jar's part of the screen, at most 15 a second, the last 5 seconds' worth
+  // after each drawn frame: keep a copy of the jar's part of the screen, at most 15 a second, from just before the drop
+  // before last; a still jar's frames past its first moment at rest are cut to the last CLIP_LEAD seconds of them
   grab() {
     const game = this.#game,
       view = this.#view,
@@ -211,8 +231,21 @@ export class InstantReplay {
     if (!game.playing || game.paused || this.open || (game.over && clock.time - this.overT > 1.2)) return;
     const lastF = this.frames[this.frames.length - 1];
     if (lastF && clock.time - lastF.t < 1 / CLIP_FPS - 0.002) return;
-    const t0 = performance.now();
-    while (this.frames.length && this.frames[0].t <= clock.time - CLIP_SEC) this.pool.push(this.frames.shift());
+    const t0 = performance.now(),
+      now = clock.time;
+    // a badge on show counts as something happening: a Swap moves nothing in the jar
+    if (!still(game) || this.events.some(e => now - e.t < BADGE)) this.stillT = null;
+    else if (this.stillT == null) this.stillT = now;
+    const idle = this.stillT != null && now - this.stillT > CLIP_SETTLE,
+      from = this.drops.length >= CLIP_MOVES ? this.drops[this.drops.length - CLIP_MOVES] - CLIP_LEAD : -Infinity;
+    while (this.frames.length && (this.frames[0].t < from || this.frames.length >= CLIP_MAX * CLIP_FPS))
+      this.pool.push(this.frames.shift());
+    // a wait: only its last CLIP_LEAD seconds stay
+    if (idle) {
+      let i = this.frames.length;
+      while (i > 0 && this.frames[i - 1].idle) i--;
+      if (i < this.frames.length && this.frames[i].t <= now - CLIP_LEAD) this.pool.push(...this.frames.splice(i, 1));
+    }
     let f = this.pool.pop();
     if (!f) {
       const c = document.createElement('canvas');
@@ -268,17 +301,27 @@ export class InstantReplay {
     }
     f.t = clock.time;
     f.score = scores.score;
+    f.idle = idle;
     this.frames.push(f);
     this.ver++;
     this.cost += performance.now() - t0;
     this.grabs++;
-    if (this.frames.length === CLIP_MIN) this.#refresh();
+    if (this.frames.length >= CLIP_MIN !== this.#ready) this.#refresh();
   }
 
-  // a power-up used, or given back, shows in the clip as a badge (see power, powerBack)
+  // a power-up used, or given back, shows in the clip as a badge (see power, powerBack); each drop starts a move
   listen(events) {
-    events.on('powerUsed', k => this.power(k)).on('powerReturned', k => this.powerBack(k));
+    events
+      .on('powerUsed', k => this.power(k))
+      .on('powerReturned', k => this.powerBack(k))
+      .on('dropped', () => this.dropped());
     return this;
+  }
+
+  // a fruit was dropped: the clip now starts just before the drop CLIP_MOVES back
+  dropped() {
+    this.drops.push(this.#game.clock.time);
+    if (this.drops.length > CLIP_MOVES) this.drops.shift();
   }
 
   power(k) {
@@ -340,12 +383,14 @@ export class InstantReplay {
     this.pool.push(...this.frames);
     this.frames = [];
     this.events = [];
+    this.drops = [];
+    this.stillT = null;
     this.ver++;
     this.#refresh();
   }
 
   #refresh() {
-    const ok = this.frames.length >= CLIP_MIN;
+    const ok = (this.#ready = this.frames.length >= CLIP_MIN);
     $('clipB').disabled = !ok;
     $('oClip').hidden = !ok;
     this.#labels();
@@ -364,15 +409,17 @@ export class InstantReplay {
     $('clipMsg').textContent = t;
   }
 
-  // when each frame starts (seconds from the first) and how long the clip runs: the last frame lingers a moment
-  #times(fr) {
-    const t = fr.map(f => f.t - fr[0].t);
-    return { t, end: t[t.length - 1] + 1 / CLIP_FPS + CLIP_HOLD };
+  // how long each frame shows: until the next one (no longer than CLIP_GAP, so a cut wait isn't a pause), and the
+  // last one lingers a moment
+  durations(fr) {
+    return fr.map((f, i) => (i + 1 < fr.length ? Math.min(fr[i + 1].t - f.t, CLIP_GAP) : 1 / CLIP_FPS + CLIP_HOLD));
   }
 
-  #durations(fr) {
-    const { t, end } = this.#times(fr);
-    return t.map((x, i) => (i + 1 < t.length ? t[i + 1] : end) - x);
+  // when each frame starts (seconds from the first) and how long the clip runs
+  #times(fr) {
+    let end = 0;
+    const t = this.durations(fr).map(d => (end += d) - d);
+    return { t, end };
   }
 
   // the dialog: the replay on a loop, and buttons to save it as a GIF or a WebP
@@ -442,7 +489,7 @@ export class InstantReplay {
       if (!f || f.ver !== this.shownVer) {
         this.#say(`Making your ${name}…`);
         const prog = p => this.#say(`Making your ${name}… ${Math.round(p * 100)}%`);
-        const how = { width: CL_W, height: CL_H, durations: this.#durations(this.shown), onProgress: prog },
+        const how = { width: CL_W, height: CL_H, durations: this.durations(this.shown), onProgress: prog },
           blob = fmt === 'gif' ? await encodeGif(this.shown, how) : await encodeWebp(this.shown, how);
         f = this.files[fmt] = { ver: this.shownVer, blob };
         this.made++;

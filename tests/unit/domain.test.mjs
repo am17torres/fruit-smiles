@@ -1,5 +1,5 @@
 // The small parts of the rules, one at a time: events, the scoreboard and record book, rewards, Undo's memento, the
-// overflow judge, the magnet, and the helpers they use.
+// overflow judge, the magnet, the physics' near touches, and the helpers they use.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -11,6 +11,9 @@ import { Rewards } from '../../src/game/rewards.js';
 import { RecordBook, Scoreboard, beats, juice } from '../../src/game/scores.js';
 import { Magnet } from '../../src/game/specials/magnet.js';
 import { UndoHistory } from '../../src/game/undo.js';
+import { Body } from '../../src/physics/body.js';
+import { overlap } from '../../src/physics/parts.js';
+import { PhysicsWorld } from '../../src/physics/world.js';
 import { ByteWriter } from '../../src/replay/bytes.js';
 import { memoryStore, withSeed } from './support.mjs';
 
@@ -150,6 +153,43 @@ test('Magnet: pulls for 3 seconds of game time', () => {
   m.start(20);
   m.stop();
   assert.ok(!m.active(20.5));
+});
+
+test('overlap: with a pad, parts less than the pad apart count, the depth counting the pad', () => {
+  const circle = (x, k) => ({ x, y: 0, hx: k, hy: k, c: 1, s: 0, round: true }),
+    oval = (x, a) => ({ x, y: 0, hx: 10, hy: 6, c: Math.cos(a), s: Math.sin(a), round: false });
+  assert.equal(overlap(circle(0, 10), circle(21, 10)), null, 'circles 1 apart');
+  assert.deepEqual(overlap(circle(0, 10), circle(21, 10), 2), [1, 0, 1]);
+  assert.equal(overlap(circle(0, 10), circle(23, 10), 2), null, '3 apart is more than the pad');
+  assert.equal(overlap(oval(0, 0), oval(21, 0)), null, 'ovals end to end, 1 apart');
+  const [nx, , d] = overlap(oval(0, 0), oval(21, 0), 2);
+  assert.ok(Math.abs(nx - 1) < 1e-3 && Math.abs(d - 1) < 1e-3, `[${nx}, ${d}]`);
+});
+
+test('PhysicsWorld: near() says how close two bodies must come to be asked about; nearly touching is not pushed', () => {
+  const H = { parts: [[0, 0, 1, 1]], M: 1, rho2: 0.5, e: 1 };
+  for (const pad of [0, 2]) {
+    const asked = [],
+      world = new PhysicsWorld({
+        shapeOf: () => H,
+        gravity: 0,
+        listener: {
+          beforeStep() {},
+          near: () => pad,
+          touched: (a, b) => asked.push([a.id, b.id]) && false,
+          impact() {},
+          landed() {},
+        },
+      });
+    const [a, b] = [100, 121].map((x, id) => Object.assign(new Body(), { id, x, y: 100, r: 10, R: 10 }));
+    for (const o of [a, b]) {
+      o.fit(H);
+      world.add(o);
+    }
+    world.step(1 / 240);
+    assert.deepEqual(asked, pad ? [[0, 1]] : [], `pad ${pad}`);
+    assert.deepEqual([a.x, b.x, a.vx, b.vx], [100, 121, 0, 0], 'not pushed apart');
+  }
 });
 
 test('helpers: clamp, colour mix, little-endian bytes', () => {
