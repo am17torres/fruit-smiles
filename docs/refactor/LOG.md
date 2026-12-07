@@ -80,3 +80,12 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
 - Caught by parity, not by lint: renaming `prep` to the method `game.fit` turned `bodies.forEach(prep)` into
   `forEach(game.fit)`, which loses its `this` (Undo broke). The codemod now warns whenever a function used as a value
   becomes a method.
+- The specials become classes, each a small state machine the game steps and ends: `FruitParty`, `Blender`, `Magnet`
+  (`game/specials/`), and `Demos` builds the demo jars. Power-ups, the Pop and Grow taps, Undo, a new game, game over
+  and the frame's step (`game.step(dt)`) move into `Game`. main.js now only turns clicks and keys into calls on the
+  game (after waking the audio, as before) and turns the game's events into sound, HUD and replay badges. The probe
+  covers every path that moved: each power-up, Undo by both buttons and the Z key (and after game over), the three
+  demos and game over. Parity identical.
+- The codemod had two bugs, both caught before anything was committed (a syntax error, then an overlap it refused):
+  references nested in a dropped declaration were checked against only the nearest one, and a comment trailing code
+  on its line was taken for the next declaration's. Both fixed.

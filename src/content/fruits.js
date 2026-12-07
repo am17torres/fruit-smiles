@@ -1,6 +1,8 @@
 // The twelve fruit, smallest first: the game's one table of what each fruit is. A fruit is played by its tier, its
 // place in this list (BLUE ... PUMP name them); merging two of a tier makes one of the next, up to MAX.
 
+import { mix } from '../core/color.js';
+
 // name, size, colour, shade, then its shape: the width and height of an oval (1,1 is round),
 // or two overlapping round lobes side by side: [how far each lobe sits from the middle, lobe radius], in sizes.
 // Every fruit has its own colour; the shape you see is exactly the shape that collides.
@@ -43,3 +45,6 @@ export const MAX = PUMP;
 
 // a fruit's size (radius in world units); a Rainbow (tier -1) is as big as a strawberry
 export const rad = t => T[t < 0 ? STRAW : t][1];
+
+// each fruit's colour, half way to white: its highlight, and its streak in a smoothie
+export const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));

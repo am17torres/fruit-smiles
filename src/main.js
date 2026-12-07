@@ -4,6 +4,7 @@ import {
   COCO,
   DRAGON,
   KIWI,
+  LIGHT,
   LIME,
   LOBE,
   MAX,
@@ -20,13 +21,11 @@ import { GEO } from './content/geometry.js';
 import { PDESC, PNAME, PW } from './content/powerups.js';
 import { SCENE_VARS, SKINS, owns } from './content/skins.js';
 import { STYLES } from './content/styles.js';
-import { mix } from './core/color.js';
 import { $ } from './core/dom.js';
-import { clamp, rnd, ss } from './core/math.js';
+import { clamp, rnd } from './core/math.js';
 import { store } from './core/storage.js';
-import { CONF } from './game/effects.js';
-import { Fruit } from './game/fruit.js';
 import { Game } from './game/game.js';
+import { CX } from './game/specials/blender.js';
 import { FruitShapes } from './physics/shapes.js';
 import { HEAD, JH, JW } from './physics/units.js';
 import { encodeGif } from './replay/gif.js';
@@ -75,7 +74,54 @@ game.events
     void el.offsetWidth;
     el.classList.add('new');
   })
-  .on('partyWon', () => sFanfare());
+  .on('partyWon', () => sFanfare())
+  .on('mode', m => {
+    $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
+    $('hint').style.display = m ? 'block' : 'none';
+    hud();
+  })
+  .on('newGame', () => {
+    ui.legDirty = true;
+    ui.pending = {};
+  })
+  .on('undone', () => {
+    ui.pending = {};
+  })
+  .on('revived', () => {
+    $('over').hidden = true;
+    musicSync();
+  })
+  .on('gameOver', () => showGameOver())
+  .on('warning', () => sWarn())
+  .on('powerUsed', k => {
+    POWER_SOUND[k]?.();
+    clipPower(k);
+  })
+  .on('powerReturned', k => {
+    tone(660, 0.25, 'triangle', 0.1, 0.5);
+    clipPowerBack(k);
+  })
+  .on('partyStarted', () => sParty())
+  .on('partyHop', n => tone(620 + Math.min(12, n) * 40, 0.1, 'triangle', 0.08, 1.6))
+  .on('blendStarted', () => sWhirr())
+  .on('gurgle', () => sGurgle())
+  .on('kept', () => tone(1250, 0.14, 'sine', 0.12, 0.6));
+// the sound of each power-up as it's used (the Blender and a Fruit Party have their own, as they start)
+const POWER_SOUND = {
+  pop: () => sPop(2, 1),
+  grow: () => tone(500, 0.3, 'triangle', 0.14, 2),
+  shake: () => tone(200, 0.4, 'square', 0.06, 2),
+  wild: () => tone(660, 0.3, 'triangle', 0.12, 2),
+  swap: () => {
+    tone(520, 0.14, 'triangle', 0.12, 1.4);
+    setTimeout(() => tone(760, 0.14, 'triangle', 0.12, 0.7), 90);
+  },
+  magnet: () => tone(260, 0.7, 'sine', 0.14, 3),
+  undo: () => {
+    tone(900, 0.35, 'sine', 0.15, 0.35);
+    tone(1300, 0.25, 'triangle', 0.06, 0.4);
+  },
+};
 // each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
 // out of it by position, so a picture of another size (an older one, say, kept by the browser) is no use: it would
 // draw pieces of the wrong fruit
@@ -156,7 +202,6 @@ function useSkin(kind, id) {
 }
 const musicOn = () => snd.vol > 0;
 applyScene();
-const LIGHT = T.map(f => mix(f[2], '#ffffff', 0.5));
 
 // ---------- state ----------
 ui.pending = {};
@@ -178,29 +223,6 @@ $('tray').insertAdjacentHTML(
       `<button class="pw" id="p_${k}" data-k="${k}" aria-label="${l}">${ic}<span>${l}</span><b>0</b></button>`,
   ).join(''),
 );
-
-function reset() {
-  records.newGame();
-  physics.bodies = [];
-  particles.clear();
-  announcer.clear();
-  scores.reset();
-  ui.legDirty = true;
-  hand.newGame();
-  game.over = false;
-  danger.clear();
-  game.mode = '';
-  rewards.newGame();
-  ui.pending = {};
-  undoHistory.forget();
-  game.blend = null;
-  game.party = null;
-  game.shock = null;
-  game.magnetT = 0;
-  hud();
-  drawNext();
-  setMode('');
-}
 
 // ---------- audio ----------
 snd.ac = null;
@@ -582,469 +604,8 @@ function flyStar(wx, wy) {
 // when a special power-up last arrived in the tray (see the game's `unlocked` event)
 ui.specialAt = -9;
 ui.flights = 0;
-// Blender demo: pack the jar nearly to the top (no two matching fruits touching, so nothing merges) and hand over a Blender
-// building a demo jar: run the physics on its own for a while, and make sure no two matching fruits touch (or they'd
-// merge the moment play starts) by turning one of each such pair into a fruit none of its neighbours is
-const settle = sec => {
-    for (let i = 0; i < sec * 240; i++) physics.step(1 / 240);
-  },
-  closeTo = (a, b, pad) => Math.hypot(a.x - b.x, a.y - b.y) < a.e + b.e + pad;
-function unmatch(pad, sec, lo = STRAW, hi = COCO) {
-  for (let pass = 0; pass < 8; pass++) {
-    let fixed = 0;
-    for (const a of physics.bodies)
-      for (const b of physics.bodies) {
-        if (a === b || a.t !== b.t || a.t > hi || !closeTo(a, b, pad)) continue;
-        const near = physics.bodies.filter(o => o !== b && closeTo(o, b, 12)).map(o => o.t);
-        const alt = [b.t - 1, b.t + 1, b.t - 2, b.t + 2, b.t - 3, b.t + 3].find(
-          x => x >= lo && x <= hi && !near.includes(x),
-        );
-        if (alt != null) {
-          game.setTier(b, alt);
-          b.r = b.R;
-          game.fit(b);
-          fixed++;
-        }
-      }
-    settle(sec);
-    if (!fixed) break;
-  }
-}
-function demoStill() {
-  for (const b of physics.bodies) {
-    b.vx = b.vy = b.w = 0;
-    b.born = clock.time - 5;
-    b.moodT = 0;
-    b.hit = 0;
-    b.sqT = -9;
-  }
-}
-function seedPile() {
-  physics.bodies = [];
-  particles.clear();
-  announcer.clear();
-  game.shock = null;
-  undoHistory.forget();
-  danger.clear();
-  game.demo = true;
-  game.noMerge = true;
-  const top = () => Math.min(JH, ...physics.bodies.map(b => b.top()));
-  for (let round = 0; round < 5; round++) {
-    for (let k = 0; k < 40 && top() > 62; k++) {
-      const t = STRAW + Math.floor(Math.random() * (top() < 200 ? 5 : COCO)),
-        r = T[t][1],
-        hx = r * shapes.halfWidth(t);
-      game.spawn(t, rnd(hx, JW - hx), -r * shapes.below(t) - 10, 0, 0, 0, rnd(-0.3, 0.3));
-      settle(0.6);
-    }
-    physics.bodies = physics.bodies.filter(b => b.top() > 8);
-    unmatch(4, 0.5);
-    if (top() < 90) break;
-  }
-  settle(1);
-  // the last fixes can swap a fruit for a bigger one: keep the pile under the line, with no matching pair touching
-  for (let k = 0; k < 6; k++) {
-    unmatch(6, 0.4);
-    if (top() >= 20) break;
-    physics.bodies = physics.bodies.filter(b => b.top() >= 20);
-    settle(0.5);
-  }
-  game.noMerge = false;
-  demoStill();
-  scores.biggest = COCO;
-}
-function seedBlenderDemo() {
-  seedPile();
-  rewards.pw.blend = 0;
-  game.unlockBlender('Blender demo: tap the Blender!');
-  hud();
-}
-// Fruit Party demo: the same packed jar, full of fruit that would match if only they could meet, and a Fruit Party
-function seedPartyDemo() {
-  seedPile();
-  rewards.pw.party = 0;
-  game.unlockParty('Party demo: tap Fruit Party!');
-  hud();
-}
-// Mega Splash demo: a pumpkin with a watermelon resting on it, small fruit tucked down the sides, and a watermelon in
-// your hand. Drop it on the other one: they make a second pumpkin, which lands on the first, two pumpkins burst in a
-// MEGA SPLASH, and its shockwave bursts the small fruit
-function seedMegaDemo() {
-  physics.bodies = [];
-  particles.clear();
-  announcer.clear();
-  game.shock = null;
-  undoHistory.forget();
-  danger.clear();
-  game.demo = true;
-  game.noMerge = true;
-  const hb = t => T[t][1] * shapes.below(t),
-    ht = t => T[t][1] * shapes.above(t);
-  game.spawn(PUMP, JW / 2, JH - hb(PUMP), 0, 0, 0, 0);
-  settle(1);
-  for (let k = 0; k < 8; k++) {
-    const t = [LIME, STRAW, BLUE, STRAW][k >> 1],
-      hx = T[t][1] * shapes.halfWidth(t),
-      side = k % 2;
-    game.spawn(t, side ? JW - hx - 1 : hx + 1, JH * 0.3, 0, 0, 0, 0);
-    settle(0.4);
-  }
-  game.spawn(WM, JW / 2, JH - hb(PUMP) - ht(PUMP) - hb(WM) - 2, 0, 0, 0, 0);
-  settle(1.5);
-  unmatch(6, 0.5, BLUE, PLUM);
-  game.noMerge = false;
-  demoStill();
-  hand.held = WM;
-  hand.next = hand.deal();
-  hand.wildFrom = null;
-  scores.biggest = PUMP;
-  drawNext();
-  const t = announcer.say(JW / 2, JH * 0.1, 'Drop the watermelon!', 26, '#fff', true);
-  t.life = t.max = 3;
-  hud();
-}
-// ---------- Fruit Party: every matching pair in the jar hops together and squishes, one after another ----------
-// The smallest pair goes first, so each squish can set up the next (two kiwis make an apple, which pairs with the apple
-// already there...), and as they come less than a second apart the combo climbs with every one. It ends when nothing
-// in the jar matches. A party with no pairs to squish isn't used up.
-function partyPair() {
-  let best = null;
-  for (const a of physics.bodies) {
-    if (a.t < 0 || a.dead || a.doom || a.ghost) continue;
-    for (const b of physics.bodies) {
-      if (b === a || b.t !== a.t || b.dead || b.doom || b.ghost) continue;
-      const d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-      if (!best || a.t < best.t || (a.t === best.t && d < best.d)) best = { a, b, t: a.t, d };
-    }
-  }
-  if (!best) return null;
-  return best.a.y >= best.b.y ? [best.a, best.b] : [best.b, best.a];
-} // the higher one hops down onto the lower one, which stays put
-function startParty() {
-  audio();
-  if (!rewards.pw.party || game.party || game.blend || game.over || !game.playing || game.paused || game.shock) return;
-  if (!partyPair()) {
-    announcer.say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
-    return;
-  }
-  rewards.pw.party--;
-  clipPower('party');
-  undoHistory.forget();
-  setMode('');
-  game.magnetT = 0;
-  game.party = { n: 0, pts: scores.score, wait: 0.5, hop: null, bump: -9 };
-  announcer.announce('Fruit Party!', 40, '#ffd93b', { hold: 1.4 });
-  sParty();
-  particles.confetti(JW / 2, 20, 50, JW / 2 - 20);
-  for (const b of physics.bodies) {
-    b.mood = 'happy';
-    b.moodT = clock.time + 1.5;
-  }
-  hud();
-}
-function updateParty(dt) {
-  const P = game.party;
-  if (P.hop) {
-    const H = P.hop,
-      m = H.m,
-      an = H.an;
-    if (an.dead || m.dead) {
-      m.ghost = false;
-      P.hop = null;
-      return;
-    } // one of the pair went in a Mega splash's shockwave
-    H.t += dt;
-    const u = Math.min(1, H.t / H.dur),
-      e = u * u * (3 - 2 * u);
-    m.x = H.x0 + (an.x - H.x0) * e;
-    m.y = H.y0 + (an.y - H.y0) * e - H.arc * Math.sin(Math.PI * u);
-    m.a += dt * 8 * H.spin;
-    if (Math.random() < dt * 45)
-      particles.add({
-        x: m.x,
-        y: m.y,
-        vx: rnd(-40, 40),
-        vy: rnd(-80, 10),
-        r: rnd(2, 3.5),
-        c: CONF[(Math.random() * CONF.length) | 0],
-        life: 0.45,
-        max: 0.45,
-      });
-    if (u >= 1) {
-      m.ghost = false;
-      m.x = an.x;
-      m.y = an.y;
-      game.merge(an, m);
-      P.n++;
-      P.hop = null;
-      P.wait = Math.max(0.08, 0.28 - P.n * 0.012);
-      particles.confetti(an.x, an.y, 10, an.r * 0.5);
-    }
-    return;
-  }
-  P.wait -= dt;
-  if (P.wait > 0) return;
-  const pr = partyPair();
-  if (!pr || P.n >= 120) {
-    endParty();
-    return;
-  }
-  const [an, m] = pr,
-    d = Math.hypot(an.x - m.x, an.y - m.y);
-  m.ghost = true;
-  m.vx = m.vy = m.w = 0;
-  m.mood = an.mood = 'happy';
-  m.moodT = an.moodT = clock.time + 1;
-  tone(620 + Math.min(12, P.n) * 40, 0.1, 'triangle', 0.08, 1.6);
-  physics.bodies = physics.bodies.filter(b => b !== m);
-  physics.bodies.push(m); // drawn on top while it hops
-  P.hop = {
-    m,
-    an,
-    t: 0,
-    dur: clamp(d / 900, 0.2, 0.42),
-    x0: m.x,
-    y0: m.y,
-    arc: 28 + d * 0.22,
-    spin: m.x < an.x ? 1 : -1,
-  };
-}
-function endParty() {
-  const P = game.party;
-  game.party = null;
-  if (game.demo) {
-    endDemo();
-    return;
-  }
-  const got = scores.score - P.pts;
-  if (got)
-    announcer.announce('Party over! +' + got.toLocaleString(), 30, '#ffd93b', {
-      hold: 1.6,
-    });
-  if (!game.shock) game.checkPowers();
-  hud();
-}
 
-// ---------- blender: a 3D whirlpool seen from the side ----------
-const SW = 3.2,
-  HOLD = 3.8,
-  DRAIN = 5.4,
-  CX = JW / 2;
-function startBlend() {
-  audio();
-  if (!rewards.pw.blend || game.blend || game.party || game.shock || game.over || !game.playing || game.paused) return;
-  // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
-  // Blender never costs you the big fruit you're building towards a Mega splash
-  const keep = physics.bodies
-      .filter(b => b.t >= 0)
-      .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),
-    go = physics.bodies.filter(b => b !== keep);
-  if (!go.length) {
-    announcer.say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
-    return;
-  }
-  physics.bodies = go;
-  rewards.pw.blend--;
-  clipPower('blend');
-  undoHistory.forget();
-  danger.clear();
-  setMode('');
-  let A = 0,
-    rgb = [0, 0, 0],
-    pts = 0;
-  const cols = [];
-  physics.bodies.forEach((b, i) => {
-    b.order = i;
-  });
-  for (const b of physics.bodies) {
-    const a = b.r * b.r,
-      c = b.t < 0 ? '#ff7ab0' : T[b.t][2];
-    A += a;
-    [1, 3, 5].forEach((i, j) => (rgb[j] += parseInt(c.slice(i, i + 2), 16) * a));
-    pts += b.t < 0 ? 10 : (b.t + 1) * (b.t + 2) * 3;
-    if (b.t >= 0 && !cols.includes(LIGHT[b.t])) cols.push(LIGHT[b.t]);
-    b.pa = (b.order / physics.bodies.length) * Math.PI * 2 + rnd(-0.3, 0.3);
-    b.lift = 0.25 + ((b.order * 0.618) % 1) * 0.7;
-    b.pr = clamp(Math.abs(b.x - CX) + 20, 20, CX - b.r);
-    b.py = b.y;
-    b.r0 = b.r;
-    b.depth = 0;
-    b.dizzy = true;
-  }
-  const [r_, g_, b_] = rgb.map(x => x / A / 255),
-    mx = Math.max(r_, g_, b_),
-    mn = Math.min(r_, g_, b_),
-    dd = mx - mn;
-  let hue = 0;
-  if (dd > 0) {
-    hue = mx === r_ ? ((g_ - b_) / dd + 6) % 6 : mx === g_ ? (b_ - r_) / dd + 2 : (r_ - g_) / dd + 4;
-    hue *= 60;
-  }
-  if (dd < 0.08) hue = 340;
-  game.blend = {
-    t: 0,
-    spin: 0,
-    vd: 0,
-    L: 0,
-    pts,
-    done: false,
-    col: `hsl(${hue | 0} 92% 60%)`,
-    lite: `hsl(${hue | 0} 100% 80%)`,
-    deep: `hsl(${hue | 0} 75% 42%)`,
-    cols: cols.length ? cols : ['#fff'],
-    maxL: clamp(((Math.PI * A) / JW) * 1.3, 240, JH * 0.72),
-    w: 0,
-  };
-  if (keep) {
-    const m = shapes.reach(keep.t),
-      rk = Math.min(keep.r, 54 / m);
-    keep.mood = 'happy';
-    keep.moodT = clock.time + 99;
-    keep.sqT = -9;
-    game.blend.keep = {
-      b: keep,
-      x0: keep.x,
-      y0: keep.y,
-      r0: keep.r,
-      a0: keep.a,
-      rk,
-      ky: rk * m + 20,
-      al: 0,
-    };
-  }
-  sWhirr();
-  hud();
-}
-function updateBlend(dt) {
-  const B = game.blend;
-  B.t += dt;
-  const t = B.t,
-    e = Math.min(1, t / SW);
-  // the kept fruit floats up to the top of the jar in its bubble, shrinking to fit, and bobs there
-  if (B.keep) {
-    const K = B.keep,
-      b = K.b,
-      u = ss(0, 0.75, t);
-    K.al = u;
-    b.x = K.x0 + (CX - K.x0) * u;
-    b.y = K.y0 + (K.ky - K.y0) * u + Math.sin(t * 2.4) * 4 * u;
-    b.r = K.r0 + (K.rk - K.r0) * u;
-    b.a = K.a0 * (1 - u) + Math.sin(t * 1.7) * 0.12 * u;
-  }
-  // angular speed: spin-up, full whirl, coast while holding, then the drain spins hardest
-  B.w = t < SW ? 0.6 + e ** 1.6 * 15 : t < HOLD ? 9 : 9 + ss(HOLD, DRAIN, t) * 8;
-  B.spin += B.w * dt;
-  if (t < SW) {
-    B.L = B.maxL * ss(0.04, 0.55, e);
-    B.vd = Math.min(B.L * 0.6, ss(0.2, 1, e) * 150);
-    shake.atLeast(1 + e * 5);
-    // first the fruit are flung up and out into a wide spinning column, then they spiral down the funnel
-    const shrink = 1 - ss(0.62, 1, e),
-      bottom = JH - 50,
-      lift = e < 0.42;
-    for (const b of physics.bodies) {
-      b.pa += B.w * dt * (1 + 30 / (b.pr + 30));
-      const ty = lift ? JH - b.lift * B.maxL * 1.05 : bottom;
-      b.py += (ty - b.py) * Math.min(1, dt * (lift ? 3.2 : 0.8 + e * 3));
-      const wide = CX - b.r0 * 0.55 - 6,
-        fr = lift
-          ? wide * (0.75 + b.lift * 0.3)
-          : clamp(20 + (JH - b.py) * 0.6, 20, wide) * (1 - ss(0.45, 1, e) * 0.55);
-      b.pr += (fr - b.pr) * Math.min(1, dt * (lift ? 3 : 2.2));
-      b.depth = Math.sin(b.pa);
-      const sc = 1 + b.depth * 0.22;
-      b.r = Math.max(0.5, b.r0 * sc * shrink);
-      b.a += B.w * dt * 1.6;
-      b.x = clamp(CX + Math.cos(b.pa) * b.pr, b.r, JW - b.r);
-      b.y = clamp(b.py + b.depth * b.pr * 0.18, -80, JH - b.r);
-      if (b.depth > 0 && Math.random() < dt * 14) {
-        const v = B.w * b.pr * 0.5;
-        particles.add({
-          x: b.x,
-          y: b.y,
-          vx: -Math.sin(b.pa) * v + rnd(-40, 40),
-          vy: rnd(-320, -120),
-          r: rnd(2, 6) * (b.r0 / 40 + 0.5),
-          c: b.t < 0 ? '#fff' : T[b.t][2],
-          life: rnd(0.35, 0.7),
-          max: 0.7,
-        });
-      }
-    }
-  } else if (!B.done) {
-    B.done = true;
-    physics.bodies = [];
-    scores.score += B.pts;
-    game.checkPowers();
-    hud();
-    sYay();
-    const K = B.keep;
-    announcer.say(
-      JW / 2,
-      K ? Math.max(JH - B.maxL - 50, K.ky + K.rk * shapes.reach(K.b.t) + 40) : JH - B.maxL - 50,
-      'Smoothie! +' + B.pts.toLocaleString(),
-      34,
-      '#fff',
-      true,
-    );
-    for (let k = 0; k < 34; k++)
-      particles.add({
-        x: CX + rnd(-60, 60),
-        y: JH - B.maxL + B.vd * 0.6,
-        vx: rnd(-160, 160),
-        vy: rnd(-480, -180),
-        r: rnd(3, 8),
-        c: k % 3 ? B.lite : '#fff',
-        life: rnd(0.6, 1.1),
-        max: 1.1,
-      });
-  } else if (t < HOLD) {
-    B.vd = Math.min(B.L * 0.7, 120 + Math.sin(t * 9) * 10);
-    shake.atLeast(2);
-  } else if (t < DRAIN) {
-    const k = (t - HOLD) / (DRAIN - HOLD);
-    if (!B.gurgled) {
-      B.gurgled = 1;
-      sGurgle();
-    }
-    B.L = B.maxL * (1 - ss(0, 1, k));
-    B.vd = Math.min(B.L * 0.85, 120 + k * 80);
-  } else {
-    const K = B.keep;
-    game.blend = null;
-    hand.cool = 0;
-    danger.clear();
-    // the bubble pops and the kept fruit drops back into the clean jar, growing back to its size on the way down
-    if (K) {
-      const b = K.b;
-      b.vx = 0;
-      b.vy = -40;
-      b.w = 0;
-      b.born = clock.time;
-      b.moodT = clock.time + 1.2;
-      game.fit(b);
-      physics.bodies.push(b);
-      particles.ring(b.x, b.y, K.rk * 1.5, '#fff');
-      particles.burst(b.x, b.y, '#fff', 14);
-      tone(1250, 0.14, 'sine', 0.12, 0.6);
-    }
-    if (game.demo) endDemo();
-    else
-      announcer.say(
-        JW / 2,
-        JH * 0.55,
-        K ? 'Your ' + T[K.b.t][0].toLowerCase() + ' is safe!' : 'Squeaky clean!',
-        26,
-        '#fff',
-        true,
-      );
-  }
-}
-function endDemo() {
-  game.demo = false;
-  reset();
-  announcer.say(JW / 2, JH * 0.5, 'Demo over. Now it counts!', 26, '#fff', true);
-}
+// ---------- the Blender, drawn (its whirl is game/specials/blender.js) ----------
 // the fruit the Blender keeps, in its bubble
 function drawKeep(K) {
   const b = K.b,
@@ -1181,47 +742,10 @@ function drawSmoothie(g) {
 }
 
 // ---------- undo ----------
+// the Undo buttons (in the tray, and on the game-over card) and the Z key
 function undo() {
   audio();
-  if (!undoHistory.ready || !rewards.pw.undo || game.blend || game.party || !game.playing || game.paused) return;
-  const u = rewards.pw.undo - 1,
-    m = undoHistory.take();
-  physics.bodies = m.fruit.map(b =>
-    Fruit.restore(b, {
-      P: null,
-      hit: 0,
-      sqT: clock.time,
-      sqK: 0.12,
-      sqA: -Math.PI / 2,
-      mood: 'happy',
-      moodT: clock.time + 0.7,
-    }),
-  );
-  physics.bodies.forEach(b => game.fit(b));
-  scores.restore(m.scores);
-  hand.restore(m.hand);
-  rewards.restore(m.rewards);
-  rewards.pw.undo = u;
-  ui.pending = {};
-  scores.combo = 0;
-  particles.clear();
-  announcer.clear();
-  game.shock = null;
-  danger.clear();
-  hand.cool = 0.25;
-  game.magnetT = 0;
-  clipPower('undo');
-  announcer.say(JW / 2, JH * 0.4, 'Undo!', 36, '#ffe14a', true);
-  tone(900, 0.35, 'sine', 0.15, 0.35);
-  tone(1300, 0.25, 'triangle', 0.06, 0.4);
-  if (game.over) {
-    game.over = false;
-    $('over').hidden = true;
-    musicSync();
-  }
-  setMode('');
-  drawNext();
-  hud();
+  game.undo();
 }
 
 // ---------- drawing ----------
@@ -1985,7 +1509,7 @@ function draw() {
     drawBall(b);
   ctx.restore();
   if (game.blend && game.blend.keep) drawKeep(game.blend.keep);
-  if (clock.time < game.magnetT) {
+  if (game.magnet.active(clock.time)) {
     ctx.strokeStyle = 'rgba(255,77,109,' + (0.55 + 0.3 * Math.sin(clock.time * 12)) + ')';
     ctx.lineWidth = 4;
     ctx.setLineDash([3, 9]);
@@ -2082,28 +1606,8 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  clock.advance(dt);
-  if (game.playing) {
-    if (game.blend) updateBlend(dt);
-    else {
-      const n = Math.ceil(dt / (1 / 240));
-      for (let i = 0; i < n; i++) physics.step(dt / n);
-      if (game.party) updateParty(dt);
-      if (game.shock) game.shockTick();
-    }
-  }
-  hand.update(dt);
-  shake.update();
-  particles.update(dt);
-  announcer.update(dt);
+  game.step(dt);
   if (ui.legDirty) drawLegend();
-  // a jar too full: one last drop, then the jar is judged (see game/overflow.js)
-  if (game.playing && !game.over && !game.blend && !game.party) {
-    const verdict = danger.judge(dt, clock.time, physics.bodies);
-    if (verdict === 'over') gameOver();
-    else if (verdict === 'safe') announcer.say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
-    else if (verdict === 'warning') sWarn();
-  }
   draw();
   clipGrab();
   requestAnimationFrame(frame);
@@ -2651,12 +2155,6 @@ function rsAsk(on) {
   $('oRestart').hidden = on;
   if (on) $('oRestartNo').focus({ preventScroll: true });
 }
-function setMode(m) {
-  game.mode = m;
-  $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
-  $('hint').style.display = m ? 'block' : 'none';
-  hud();
-}
 function setPause(p) {
   if (ui.page || (p && (!game.playing || game.over || clip.open))) return;
   game.paused = p;
@@ -2664,7 +2162,7 @@ function setPause(p) {
   $('pause').hidden = !p;
   rsAsk(false);
   if (p) {
-    setMode('');
+    game.setMode('');
     optLabels();
   }
   musicSync();
@@ -2687,10 +2185,9 @@ function optLabels() {
   f.title = f.getAttribute('aria-label');
   f.setAttribute('aria-pressed', full);
 }
-function gameOver() {
-  game.over = true;
+// the game is over: the final score, the best, and a moment later the game-over card
+function showGameOver() {
   clip.overT = clock.time;
-  danger.clear();
   sBoom();
   hud();
   musicSync();
@@ -2714,7 +2211,7 @@ function gameOver() {
 function start() {
   audio();
   game.demo = false;
-  reset();
+  game.newGame();
   clipClear();
   game.playing = true;
   game.paused = false;
@@ -2738,44 +2235,7 @@ cv.addEventListener('pointerdown', e => {
   audio();
   if (!game.playing || game.over || game.paused) return;
   const p = toWorld(e);
-  if (game.mode === 'pop') {
-    const b = physics.bodies.find(b => b.contains(p.x, p.y, 6));
-    if (b) {
-      b.dead = true;
-      physics.bodies = physics.bodies.filter(x => !x.dead);
-      particles.burst(b.x, b.y, b.t < 0 ? '#fff' : T[b.t][2], 24);
-      particles.ring(b.x, b.y, b.r, '#fff');
-      sPop(2, 1);
-      rewards.pw.pop--;
-      setMode('');
-      clipPower('pop');
-    }
-    return;
-  }
-  if (game.mode === 'grow') {
-    const b = physics.bodies.find(b => b.contains(p.x, p.y, 6));
-    if (b) {
-      if (b.t < 0 || b.t >= MAX) {
-        announcer.say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
-      } else {
-        game.setTier(b, b.t + 1);
-        if (scores.see(b.t)) ui.legDirty = true;
-        b.mood = 'happy';
-        b.moodT = clock.time + 1;
-        b.sqT = clock.time;
-        b.sqK = 0.25;
-        b.sqA = -Math.PI / 2;
-        scores.biggest = Math.max(scores.biggest, b.t);
-        particles.ring(b.x, b.y, b.R, T[b.t][2]);
-        particles.burst(b.x, b.y, T[b.t][2], 18);
-        tone(500, 0.3, 'triangle', 0.14, 2);
-        rewards.pw.grow--;
-        setMode('');
-        clipPower('grow');
-      }
-    }
-    return;
-  }
+  if (game.tap(p.x, p.y)) return;
   if (game.blend || game.party) return;
   input.pressing = true;
   input.pressArm = p.y >= 0;
@@ -2839,67 +2299,11 @@ addEventListener('keydown', e => {
   }
 });
 
-function usePower(k) {
-  audio();
-  if (game.over || !game.playing || game.paused || game.blend || game.party) return;
-  if (k === 'pop' || k === 'grow') {
-    if (game.mode === k) setMode('');
-    else if (rewards.pw[k] > 0 && physics.bodies.length) setMode(k);
-    return;
-  }
-  // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
-  if (k === 'wild' && hand.held < 0 && hand.wildFrom != null) {
-    hand.held = hand.wildFrom;
-    hand.wildFrom = null;
-    rewards.pw.wild++;
-    hand.cool = Math.min(hand.cool, 0.15);
-    tone(660, 0.25, 'triangle', 0.1, 0.5);
-    hud();
-    clipPowerBack('wild');
-    return;
-  }
-  if (!rewards.pw[k]) return;
-  if (k === 'shake') {
-    for (const b of physics.bodies) {
-      b.vy -= rnd(450, 750) * Math.min(1.4, 60 / b.R + 0.5);
-      b.vx += rnd(-260, 260);
-      b.w += rnd(-5, 5);
-      b.mood = 'worry';
-      b.moodT = clock.time + 0.8;
-    }
-    shake.amp = 12;
-    tone(200, 0.4, 'square', 0.06, 2);
-  }
-  if (k === 'wild') {
-    if (hand.held < 0) return;
-    hand.wildFrom = hand.held;
-    hand.held = -1;
-    hand.cool = Math.min(hand.cool, 0.15);
-    tone(660, 0.3, 'triangle', 0.12, 2);
-  }
-  if (k === 'swap') {
-    if (hand.held < 0) return;
-    [hand.held, hand.next] = [hand.next, hand.held];
-    drawNext();
-    hand.cool = Math.min(hand.cool, 0.2);
-    tone(520, 0.14, 'triangle', 0.12, 1.4);
-    setTimeout(() => tone(760, 0.14, 'triangle', 0.12, 0.7), 90);
-  }
-  if (k === 'magnet') {
-    game.magnetT = clock.time + 3;
-    for (const b of physics.bodies) {
-      b.mood = 'happy';
-      b.moodT = clock.time + 3;
-    }
-    tone(260, 0.7, 'sine', 0.14, 3);
-    announcer.say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
-  }
-  rewards.pw[k]--;
-  setMode('');
-  hud();
-  clipPower(k);
-}
-for (const [k] of PW) $('p_' + k).onclick = () => usePower(k);
+for (const [k] of PW)
+  $('p_' + k).onclick = () => {
+    audio();
+    game.usePower(k);
+  };
 $('pUndo').onclick = $('oUndo').onclick = undo;
 // centre every icon's artwork in its box, so each sits on the same line whatever its shape
 for (const sv of document.querySelectorAll('.pw svg')) {
@@ -2912,8 +2316,14 @@ for (const sv of document.querySelectorAll('.pw svg')) {
       );
   } catch (e) {}
 }
-$('blendB').onclick = startBlend;
-$('partyB').onclick = startParty;
+$('blendB').onclick = () => {
+  audio();
+  game.startBlend();
+};
+$('partyB').onclick = () => {
+  audio();
+  game.startParty();
+};
 for (const b of document.querySelectorAll('.pgt'))
   b.onclick = () => {
     audio();
@@ -2993,12 +2403,12 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
 
 // a demo by link: the game's address ending #blender-demo, #mega-demo or #party-demo
 const DEMOS = {
-    '#blender-demo': ['Play Blender demo', seedBlenderDemo],
-    '#mega-demo': ['Play Mega Splash demo', seedMegaDemo],
-    '#party-demo': ['Play Fruit Party demo', seedPartyDemo],
+    '#blender-demo': ['Play Blender demo', () => game.demos.blender()],
+    '#mega-demo': ['Play Mega Splash demo', () => game.demos.mega()],
+    '#party-demo': ['Play Fruit Party demo', () => game.demos.party()],
   },
   playTxt = $('play').textContent;
-function startDemo(seed = seedBlenderDemo) {
+function startDemo(seed = () => game.demos.blender()) {
   start();
   seed();
 }
@@ -3358,7 +2768,7 @@ function clipOpen(from) {
   if (from === 'play') {
     game.paused = true;
     input.pressing = false;
-    setMode('');
+    game.setMode('');
     musicSync();
   }
   clip.shown = clip.frames.slice();
@@ -3589,7 +2999,7 @@ if (window.__FS_TEST__)
     JH,
     MAX,
     WM,
-    gameOver: () => gameOver(),
+    gameOver: () => game.end(),
     get clip() {
       const f = clip.frames;
       return {
@@ -3625,9 +3035,9 @@ if (window.__FS_TEST__)
     get time() {
       return clock.time;
     },
-    seedDemo: () => seedBlenderDemo(),
-    seedMega: () => seedMegaDemo(),
-    seedParty: () => seedPartyDemo(),
+    seedDemo: () => game.demos.blender(),
+    seedMega: () => game.demos.mega(),
+    seedParty: () => game.demos.party(),
     get keep() {
       const K = game.blend && game.blend.keep;
       return K ? { t: K.b.t, x: K.b.x, y: K.b.y, r: K.b.r, R: K.b.R } : null;
@@ -3655,7 +3065,7 @@ if (window.__FS_TEST__)
   );
 }
 storeArt();
-reset();
+game.newGame();
 layout();
 requestAnimationFrame(frame);
 preloadStyles();

@@ -19,11 +19,23 @@
 //   rewarded (keys)          the score earned these power-ups (already in hand)
 //   unlocked (k)             the Blender or a Fruit Party ('blend', 'party') is in hand, and remembered as found
 //   partyWon                 a Fruit Party was won
+//   powerUsed (k)            power-up k was used (one fewer in hand); also 'party', 'blend' and 'undo'
+//   powerReturned (k)        power-up k was taken back before it did anything (one more in hand)
+//   partyStarted             a Fruit Party began
+//   partyHop (n)             a pair hops together in a Fruit Party, after n others
+//   blendStarted             the Blender began
+//   gurgle                   the Blender's smoothie starts to drain
+//   kept                     the fruit the Blender kept safe drops back into the jar
+//   undone                   the last drop was taken back (before `changed` and `handChanged`)
+//   revived                  Undo took back the drop that ended the game: play goes on
+//   warning                  the jar is too full: one last drop
+//   gameOver                 the game is over (the score is final)
 
 import { MAX, PUMP, T, WM, rad } from '../content/fruits.js';
 import { PNAME } from '../content/powerups.js';
 import { Clock } from '../core/clock.js';
 import { clamp, rnd } from '../core/math.js';
+import { Demos } from './demos.js';
 import { Announcer, Particles, Shake } from './effects.js';
 import { GameEvents } from './events.js';
 import { Fruit } from './fruit.js';
@@ -31,13 +43,13 @@ import { Hand } from './hand.js';
 import { OverflowJudge } from './overflow.js';
 import { Rewards } from './rewards.js';
 import { RecordBook, Scoreboard, juice } from './scores.js';
+import { Blender } from './specials/blender.js';
+import { Magnet } from './specials/magnet.js';
+import { FruitParty } from './specials/party.js';
 import { Shockwave } from './specials/shockwave.js';
 import { UndoHistory } from './undo.js';
 import { JH, JW } from '../physics/units.js';
 import { PhysicsWorld } from '../physics/world.js';
-
-// a Fruit Party's combo tops out here, so it pays two or three Blenders' worth, not more than the Mega splash that won it
-export const PARTY_MAX = 10;
 
 // the shout when a merge makes one of the two biggest fruit
 const SHOUT = {
@@ -55,9 +67,8 @@ export class Game {
   showShapes = false; // outline what collides (tests and tuning only)
   // the specials under way, if any
   shock = null; // a Mega splash's shockwave (specials/shockwave.js)
-  party = null; // a Fruit Party
-  blend = null; // the Blender
-  magnetT = 0; // the Magnet pulls until this game time
+  party = null; // a Fruit Party (specials/party.js)
+  blend = null; // the Blender (specials/blender.js)
   uid = 0; // the next fruit's id
   #store;
 
@@ -76,7 +87,81 @@ export class Game {
     this.particles = new Particles();
     this.announcer = new Announcer(this.clock);
     this.shake = new Shake();
+    this.magnet = new Magnet();
+    this.demos = new Demos(this);
     this.physics = new PhysicsWorld({ shapeOf: b => shapes.of(b.t), listener: this.#contactRules() });
+  }
+
+  // ---------- the game ----------
+
+  // a new game: an empty jar, a new hand, nothing in hand but what the score earns (the record stays)
+  newGame() {
+    this.records.newGame();
+    this.physics.bodies = [];
+    this.particles.clear();
+    this.announcer.clear();
+    this.scores.reset();
+    this.hand.newGame();
+    this.over = false;
+    this.danger.clear();
+    this.mode = '';
+    this.rewards.newGame();
+    this.undoHistory.forget();
+    this.blend = null;
+    this.party = null;
+    this.shock = null;
+    this.magnet.stop();
+    this.events.emit('newGame');
+    this.events.emit('changed');
+    this.events.emit('handChanged');
+    this.setMode('');
+  }
+
+  // a power-up waiting for a tap on a fruit ('pop', 'grow'), or none ('')
+  setMode(m) {
+    this.mode = m;
+    this.events.emit('mode', m);
+  }
+
+  // the game is over (the jar stayed too full)
+  end() {
+    this.over = true;
+    this.danger.clear();
+    this.events.emit('gameOver');
+  }
+
+  // a frame of dt seconds, not paused: the clock moves on, and with it the physics, the special under way, the
+  // effects, and the judging of a too-full jar
+  step(dt) {
+    this.clock.advance(dt);
+    if (this.playing) {
+      if (this.blend) {
+        if (!this.blend.update(dt)) this.#endBlend();
+      } else {
+        const n = Math.ceil(dt / (1 / 240));
+        for (let i = 0; i < n; i++) this.physics.step(dt / n);
+        if (this.party && !this.party.update(dt)) this.#endParty();
+        if (this.shock) this.#shockTick();
+      }
+    }
+    this.hand.update(dt);
+    this.shake.update();
+    this.particles.update(dt);
+    this.announcer.update(dt);
+    // a jar too full: one last drop, then the jar is judged (see overflow.js)
+    if (this.playing && !this.over && !this.blend && !this.party) {
+      const verdict = this.danger.judge(dt, this.clock.time, this.physics.bodies);
+      if (verdict === 'over') this.end();
+      else if (verdict === 'safe') this.announcer.say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
+      else if (verdict === 'warning') this.events.emit('warning');
+    }
+  }
+
+  // the demo is over: the game proper starts
+  #endDemo() {
+    this.demo = false;
+    this.newGame();
+    this.announcer.say(JW / 2, JH * 0.5, 'Demo over. Now it counts!', 26, '#fff', true);
   }
 
   // ---------- fruit ----------
@@ -147,7 +232,7 @@ export class Game {
       wb = b.R * b.R,
       x = (a.x * wa + b.x * wb) / (wa + wb),
       y = (a.y * wa + b.y * wb) / (wa + wb);
-    scores.merged(clock.time, this.party ? PARTY_MAX : Infinity);
+    scores.merged(clock.time, this.party ? FruitParty.MAX : Infinity);
     const base = (((t + 1) * (t + 2)) / 2) * 2;
     let gain = base * scores.combo;
     if (t === MAX) {
@@ -224,7 +309,7 @@ export class Game {
 
   // bursts the fruit the shockwave has reached; once it has passed them all, it's over, and each splash in it wins a
   // Fruit Party
-  shockTick() {
+  #shockTick() {
     const { clock, scores, particles, shock } = this;
     let popped = false;
     for (const o of this.physics.bodies) {
@@ -275,6 +360,248 @@ export class Game {
     this.events.emit('changed');
   }
 
+  // ---------- power-ups ----------
+
+  // power-up k from the tray (not the Blender or a Fruit Party): Pop and Grow wait for a tap on a fruit (tapping them
+  // again takes that back); the others act at once. Tapping Rainbow again, before the rainbow drops, takes it back:
+  // your fruit returns and so does the power-up.
+  usePower(k) {
+    const { hand, rewards, clock } = this;
+    if (this.over || !this.playing || this.paused || this.blend || this.party) return;
+    if (k === 'pop' || k === 'grow') {
+      if (this.mode === k) this.setMode('');
+      else if (rewards.pw[k] > 0 && this.physics.bodies.length) this.setMode(k);
+      return;
+    }
+    if (k === 'wild' && hand.held < 0 && hand.wildFrom != null) {
+      hand.held = hand.wildFrom;
+      hand.wildFrom = null;
+      rewards.pw.wild++;
+      hand.cool = Math.min(hand.cool, 0.15);
+      this.events.emit('changed');
+      this.events.emit('powerReturned', 'wild');
+      return;
+    }
+    if (!rewards.pw[k]) return;
+    if (k === 'shake') {
+      for (const b of this.physics.bodies) {
+        b.vy -= rnd(450, 750) * Math.min(1.4, 60 / b.R + 0.5);
+        b.vx += rnd(-260, 260);
+        b.w += rnd(-5, 5);
+        b.mood = 'worry';
+        b.moodT = clock.time + 0.8;
+      }
+      this.shake.amp = 12;
+    }
+    if (k === 'wild') {
+      if (hand.held < 0) return;
+      hand.wildFrom = hand.held;
+      hand.held = -1;
+      hand.cool = Math.min(hand.cool, 0.15);
+    }
+    if (k === 'swap') {
+      if (hand.held < 0) return;
+      [hand.held, hand.next] = [hand.next, hand.held];
+      this.events.emit('handChanged');
+      hand.cool = Math.min(hand.cool, 0.2);
+    }
+    if (k === 'magnet') {
+      this.magnet.start(clock.time);
+      for (const b of this.physics.bodies) {
+        b.mood = 'happy';
+        b.moodT = clock.time + 3;
+      }
+      this.announcer.say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
+    }
+    rewards.pw[k]--;
+    this.setMode('');
+    this.events.emit('changed');
+    this.events.emit('powerUsed', k);
+  }
+
+  // A tap on the jar at (x,y). If Pop or Grow is waiting for one, it's used on the fruit there, if any. Returns whether
+  // the tap was theirs (and so not the start of an aim).
+  tap(x, y) {
+    if (this.mode !== 'pop' && this.mode !== 'grow') return false;
+    const b = this.physics.bodies.find(b => b.contains(x, y, 6));
+    if (b) {
+      if (this.mode === 'pop') this.#pop(b);
+      else this.#grow(b);
+    }
+    return true;
+  }
+
+  #pop(b) {
+    b.dead = true;
+    this.physics.bodies = this.physics.bodies.filter(x => !x.dead);
+    this.particles.burst(b.x, b.y, b.t < 0 ? '#fff' : T[b.t][2], 24);
+    this.particles.ring(b.x, b.y, b.r, '#fff');
+    this.rewards.pw.pop--;
+    this.setMode('');
+    this.events.emit('powerUsed', 'pop');
+  }
+
+  // a fruit grows to the next size up (not a pumpkin, or a Rainbow)
+  #grow(b) {
+    if (b.t < 0 || b.t >= MAX) {
+      this.announcer.say(b.x, b.y - b.r, 'Already huge!', 20, '#fff');
+      return;
+    }
+    const time = this.clock.time;
+    this.setTier(b, b.t + 1);
+    if (this.scores.see(b.t)) this.events.emit('seen', b.t);
+    b.mood = 'happy';
+    b.moodT = time + 1;
+    b.sqT = time;
+    b.sqK = 0.25;
+    b.sqA = -Math.PI / 2;
+    this.scores.biggest = Math.max(this.scores.biggest, b.t);
+    this.particles.ring(b.x, b.y, b.R, T[b.t][2]);
+    this.particles.burst(b.x, b.y, T[b.t][2], 18);
+    this.rewards.pw.grow--;
+    this.setMode('');
+    this.events.emit('powerUsed', 'grow');
+  }
+
+  // Undo takes back the last drop: the jar, the score, the hand and the rewards as they were just before it (even a
+  // drop that ended the game)
+  undo() {
+    const { clock, rewards, hand } = this;
+    if (!this.undoHistory.ready || !rewards.pw.undo || this.blend || this.party || !this.playing || this.paused) return;
+    const u = rewards.pw.undo - 1,
+      m = this.undoHistory.take();
+    this.physics.bodies = m.fruit.map(b =>
+      Fruit.restore(b, {
+        P: null,
+        hit: 0,
+        sqT: clock.time,
+        sqK: 0.12,
+        sqA: -Math.PI / 2,
+        mood: 'happy',
+        moodT: clock.time + 0.7,
+      }),
+    );
+    this.physics.bodies.forEach(b => this.fit(b));
+    this.scores.restore(m.scores);
+    hand.restore(m.hand);
+    rewards.restore(m.rewards);
+    rewards.pw.undo = u;
+    this.events.emit('undone');
+    this.scores.combo = 0;
+    this.particles.clear();
+    this.announcer.clear();
+    this.shock = null;
+    this.danger.clear();
+    hand.cool = 0.25;
+    this.magnet.stop();
+    this.events.emit('powerUsed', 'undo');
+    this.announcer.say(JW / 2, JH * 0.4, 'Undo!', 36, '#ffe14a', true);
+    if (this.over) {
+      this.over = false;
+      this.events.emit('revived');
+    }
+    this.setMode('');
+    this.events.emit('handChanged');
+    this.events.emit('changed');
+  }
+
+  // ---------- the specials: Fruit Party and Blender ----------
+
+  startParty() {
+    if (!this.rewards.pw.party || this.party || this.blend || this.over || !this.playing || this.paused || this.shock)
+      return;
+    if (!FruitParty.pairIn(this.physics.bodies)) {
+      this.announcer.say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
+      return;
+    }
+    this.rewards.pw.party--;
+    this.events.emit('powerUsed', 'party');
+    this.undoHistory.forget();
+    this.setMode('');
+    this.magnet.stop();
+    this.party = new FruitParty(this);
+    this.announcer.announce('Fruit Party!', 40, '#ffd93b', { hold: 1.4 });
+    this.events.emit('partyStarted');
+    this.particles.confetti(JW / 2, 20, 50, JW / 2 - 20);
+    for (const b of this.physics.bodies) {
+      b.mood = 'happy';
+      b.moodT = this.clock.time + 1.5;
+    }
+    this.events.emit('changed');
+  }
+
+  #endParty() {
+    const P = this.party;
+    this.party = null;
+    if (this.demo) {
+      this.#endDemo();
+      return;
+    }
+    const got = this.scores.score - P.pts;
+    if (got)
+      this.announcer.announce('Party over! +' + got.toLocaleString(), 30, '#ffd93b', {
+        hold: 1.6,
+      });
+    if (!this.shock) this.checkPowers();
+    this.events.emit('changed');
+  }
+
+  startBlend() {
+    if (!this.rewards.pw.blend || this.blend || this.party || this.shock || this.over || !this.playing || this.paused)
+      return;
+    // your biggest fruit is kept safe (see specials/blender.js)
+    const keep = this.physics.bodies
+        .filter(b => b.t >= 0)
+        .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),
+      go = this.physics.bodies.filter(b => b !== keep);
+    if (!go.length) {
+      this.announcer.say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
+      return;
+    }
+    this.physics.bodies = go;
+    this.rewards.pw.blend--;
+    this.events.emit('powerUsed', 'blend');
+    this.undoHistory.forget();
+    this.danger.clear();
+    this.setMode('');
+    this.blend = new Blender(this, keep);
+    this.events.emit('blendStarted');
+    this.events.emit('changed');
+  }
+
+  // the smoothie has drained: the bubble pops and the kept fruit drops back into the clean jar, growing back to its
+  // size on the way down
+  #endBlend() {
+    const K = this.blend.keep,
+      time = this.clock.time;
+    this.blend = null;
+    this.hand.cool = 0;
+    this.danger.clear();
+    if (K) {
+      const b = K.b;
+      b.vx = 0;
+      b.vy = -40;
+      b.w = 0;
+      b.born = time;
+      b.moodT = time + 1.2;
+      this.fit(b);
+      this.physics.bodies.push(b);
+      this.particles.ring(b.x, b.y, K.rk * 1.5, '#fff');
+      this.particles.burst(b.x, b.y, '#fff', 14);
+      this.events.emit('kept');
+    }
+    if (this.demo) this.#endDemo();
+    else
+      this.announcer.say(
+        JW / 2,
+        JH * 0.55,
+        K ? 'Your ' + T[K.b.t][0].toLowerCase() + ' is safe!' : 'Squeaky clean!',
+        26,
+        '#fff',
+        true,
+      );
+  }
+
   // ---------- the jar's physics ----------
 
   // a fruit knocked by another at speed vn (negative: closing) along angle ang squashes, the harder the bigger the other
@@ -297,26 +624,7 @@ export class Game {
     return {
       // the Magnet: each fruit is pulled towards the nearest one like it
       beforeStep(h) {
-        if (game.clock.time >= game.magnetT) return;
-        const bodies = game.physics.bodies;
-        for (const a of bodies) {
-          a.mag = null;
-          if (a.t < 0) continue;
-          let bd = 1e9;
-          for (const b of bodies) {
-            if (b === a || b.t !== a.t) continue;
-            const d = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-            if (d < bd) {
-              bd = d;
-              a.mag = b;
-            }
-          }
-          if (a.mag) {
-            const d = Math.sqrt(bd) || 1;
-            a.vx += ((a.mag.x - a.x) / d) * 2000 * h;
-            a.vy += ((a.mag.y - a.y) / d) * 2000 * h;
-          }
-        }
+        if (game.magnet.active(game.clock.time)) game.magnet.pull(game.physics.bodies, h);
       },
       // matching fruit merge the moment they touch, anywhere, up above the line too
       touched(a, b) {
