@@ -17,6 +17,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const serve = require('./serve.cjs');
 const { deterministicPage } = require('./parity/page.cjs');
+const { pixelsApart } = require('./parity/png.cjs');
 const SCENARIOS = require('./parity/scenarios.cjs');
 const { SETUP } = SCENARIOS;
 
@@ -81,11 +82,19 @@ async function play(browser, url, name, dump) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const samples = [], doms = {};
+  const samples = [], doms = {}, shots = {};
   let frame = 0;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const take = async (label, opts) => {
+  const take = async (label, opts, shot) => {
     const x = await page.evaluate(SAMPLE, opts || null);
+    // the page as drawn (styles, layout, the menus): after taps and at marks, where the page changes
+    // (compared with a tolerance, apart from the rest: see compare)
+    if (shot) {
+      const png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+      shots[samples.length] = png;
+      x.shot = true;
+      if (process.env.PARITY_SHOTS && dump) { fs.mkdirSync(dump, { recursive: true }); fs.writeFileSync(path.join(dump, `${samples.length}.png`), png); }
+    }
     const h = crypto.createHash('sha1').update(x.dom).digest('hex').slice(0, 12);
     doms[h] = x.dom; x.dom = h;
     samples.push({ label, frame, ...x });
@@ -100,7 +109,9 @@ async function play(browser, url, name, dump) {
       }
     },
     press: key => page.keyboard.press(key),
-    async click(sel) { await page.click(sel, { timeout: 5000 }); await take(`click ${sel}`); },
+    async click(sel) { await page.click(sel, { timeout: 5000 }); await take(`click ${sel}`, null, true); },
+    // a tap that starts work running in real time (encoding a picture): no sample until it is done
+    press0: sel => page.click(sel, { timeout: 5000 }),
     async tapFruit(i) {
       const at = await page.evaluate(i => { const f = window.__fs, b = f.balls()[i]; return b ? f.toScreen(b.x, b.y) : null; }, i);
       if (at) await page.mouse.click(at.x, at.y);
@@ -112,7 +123,7 @@ async function play(browser, url, name, dump) {
       await take('tap highest fruit');
     },
     eval: (fn, arg) => page.evaluate(fn, arg),
-    mark: (label, opts) => take(label, opts),
+    mark: (label, opts) => take(label, opts, true),
     // waits in real time for something outside the virtual clock (pictures arriving), without advancing the game
     async waitReal(fn, ms = 15000) {
       for (const t0 = Date.now(); !(await page.evaluate(fn)); await sleep(30)) if (Date.now() - t0 > ms) throw new Error(`${name}: timed out waiting for ${fn}`);
@@ -126,6 +137,8 @@ async function play(browser, url, name, dump) {
     },
   };
   await page.goto(url + (setup.style ? `?style=${setup.style}` : ''));
+  // the menus' backdrop blur rasterises a level differently now and then: off on both sides, so screenshots compare exactly
+  await page.addStyleTag({ content: '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}' });
   // ready: the game is up, its font and its fruit pictures are in (they arrive in real time; the game waits meanwhile)
   await p.waitReal(() => window.__fs && document.fonts.status === 'loaded' && (window.__fs.style.id === 'classic' || window.__fs.style.loaded));
   await p.run(30, 10);
@@ -136,7 +149,7 @@ async function play(browser, url, name, dump) {
     fs.writeFileSync(dump + '.json', JSON.stringify({ samples, errors }, null, 1));
     fs.writeFileSync(dump + '.dom.json', JSON.stringify(doms, null, 1));
   }
-  return { samples, doms, errors };
+  return { samples, doms, shots, errors };
 }
 
 // where two values first differ, as a path and the two values
@@ -166,6 +179,13 @@ function compare(name, A, B) {
     if (d.at === '.dom') more = domDiff(A.doms[a.dom], B.doms[b.dom]);
     errs.push(`sample ${i} (frame ${a.frame}, after "${a.label}"): ${d.at} differs\n      old: ${short(d.a)}\n      new: ${short(d.b)}${more}`);
     break;
+  }
+  // screenshots: the same but for a few pixels of anti-aliasing, which the browser varies now and then (seen: up to
+  // 44 pixels, at most 30 levels apart). More than 20 pixels changed by more than 40 levels is a real difference.
+  for (let i = 0; i < n && !errs.length; i++) {
+    if (!A.shots[i] || !B.shots[i]) continue;
+    const apart = pixelsApart(A.shots[i], B.shots[i], 40);
+    if (apart > 20) { errs.push(`sample ${i} (frame ${A.samples[i].frame}, after "${A.samples[i].label}"): the page looks different (${apart} pixels; PARITY_SHOTS=1 saves the screenshots)`); break; }
   }
   return { n, errs };
 }

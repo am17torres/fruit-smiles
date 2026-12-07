@@ -171,10 +171,10 @@ module.exports = {
     await p.click('#p_magnet');
     await drops(p, 6);
     await p.click('#clipB'); await p.run(30, 10);
-    await p.click('#clipGif');
+    await p.press0('#clipGif');
     await p.until(() => window.__fs.clip.made === 1 && !window.__fs.clip.busy);
     await p.mark('gif', { file: true });
-    await p.click('#clipWebp');
+    await p.press0('#clipWebp');
     await p.until(() => window.__fs.clip.made === 2 && !window.__fs.clip.busy);
     await p.mark('webp', { file: true });
     await p.click('#clipBack'); await p.run(30, 10);
