@@ -50,9 +50,11 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   installed for this.)
 - The GIF and WebP encoders take their inputs as arguments (`src/replay/`), with a `ByteWriter` class and the LZW
   dictionary as an object. Parity hashes the files made: identical.
-- **Decision: browser baseline.** The new classes use private fields and methods and `??=`: Safari 15, Chrome 84,
-  Firefox 90 (2021). The original already needed Safari 13.4 / Chrome 80 (optional chaining). Every iPhone that ran
-  iOS 13.4 or 14 can update to 15, so the cost is players who haven't updated in five years.
+- **Browser baseline: unchanged.** The new classes use private fields and methods (Safari 15, Chrome 84, Firefox 90)
+  and `??=` (Safari 14, Chrome 85, Firefox 79). The original already needed more: it draws with the canvas's
+  `roundRect`, with no fallback (Safari 16, Chrome 99, Firefox 112). So the refactor costs no player a browser that
+  could run the game before. (An earlier version of this note had the original's baseline as Chrome 80, from optional
+  chaining alone; `roundRect` is the newest thing it uses.)
 
 ## Phase 3: the domain
 
@@ -70,3 +72,11 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
   moving. Options for you: (a) leave as is (fails now and then under load, on main too); (b) have those tests wait
   until the pile is still, or step the game clock rather than wait on the wall clock (more robust, a small test
   change); (c) loosen the limit (hides real shifts; not recommended). I've left the tests unchanged.
+- `Game` (`game/game.js`), the aggregate, takes ownership of the clock, the physics world and its contact rules, and
+  every rule object above; main.js makes one and destructures its parts, so the drawing and UI code read them as
+  before. Spawning, dropping, merging, the Mega splash and its `Shockwave`, rewards and unlocks move in. What the
+  player sees or hears they tell through `GameEvents` (Observer), emitted where the old code called the sound or the
+  HUD. Parity identical.
+- Caught by parity, not by lint: renaming `prep` to the method `game.fit` turned `bodies.forEach(prep)` into
+  `forEach(game.fit)`, which loses its `this` (Undo broke). The codemod now warns whenever a function used as a value
+  becomes a method.

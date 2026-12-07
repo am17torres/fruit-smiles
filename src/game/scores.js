@@ -5,6 +5,9 @@ export function beats(s1, p1, s2, p2) {
   return s1 > s2 || (s1 === s2 && p1 > p2);
 }
 
+// what a fruit is worth when it goes into a smoothie or a shockwave bursts it (a Rainbow: 10)
+export const juice = t => (t < 0 ? 10 : (t + 1) * (t + 2) * 3);
+
 export class Scoreboard {
   score = 0;
   stars = 0; // MEGA SPLASH stars, up to 3
