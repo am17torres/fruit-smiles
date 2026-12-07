@@ -80,8 +80,8 @@ body{font-family:Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
 .sb .cur{flex:1 1 0;min-width:0;padding:0 8px 0 14px}.sb .cur b{display:block;margin-top:3px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb.sm .cur b{font-size:22px}.sb.xs .cur b{font-size:18px}
 .sb .bst{flex:0 0 35%;min-width:0;text-align:right;border-left:2px solid #e6eef3;padding:0 12px 0 10px}
-/* when Best would not fit its 35%: smaller numbers, a wrapped "New best!", and only then a wider Best side */
-.sb.bsm .bst b{font-size:14px}.sb.bxs .bst b{font-size:12px}.sb.bxs .bst small{font-size:11px}.sb.bwrap .bst.nb small{white-space:normal}.sb.bgrow .bst{flex:0 0 auto}
+/* when Best would not fit its 35%: smaller numbers (and, at the smallest, less padding so it fits with room to spare on any phone's text rendering), a wrapped "New best!", and only then a wider Best side */
+.sb.bsm .bst b{font-size:14px}.sb.bxs .bst b{font-size:12px}.sb.bxs .bst small{font-size:11px}.sb.bxs .bst{padding:0 7px 0 6px}.sb.bwrap .bst.nb small{white-space:normal}.sb.bgrow .bst{flex:0 0 auto}
 .sb .bst b{display:block;margin-top:4px;font-size:16px;font-weight:700;color:#5d6b8c;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb .bst i{display:none}
 /* MEGA SPLASH stars: one per splash, three at most, beside the score they were earned with */
