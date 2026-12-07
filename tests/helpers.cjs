@@ -94,8 +94,18 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // a tap waits for cards and menus to finish popping in: on a busy machine (two test files at once) Playwright can
+  // judge a button still before its card has settled, and the tap lands where the button just was. Animations that
+  // never end (the sun's rays, the clouds) don't count.
+  const tap = page.tap.bind(page);
+  page.tap = async (selector, options) => {
+    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
+    return tap(selector, options);
+  };
   await page.goto(await gameUrl() + (style ? `?style=${style}` : ''));
   await page.waitForFunction(() => window.__fs);
+  // the game asks for the downloads capability as it loads; a save tapped before the answer comes finds none
+  if (downloads) await page.waitForFunction(() => window.__fs.clip.dl !== 'pending');
   if (start) {
     await page.tap('#play');
     await page.waitForFunction(() => window.__fs.s.playing);
