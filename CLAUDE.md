@@ -24,8 +24,8 @@ test" on the table.
 See `docs/testing.md`. In short:
 
 - `npm test` runs only the suites the changes affect, and says why. Use it while working.
-- `npm run test:full` (about 4.5 minutes) before merging into main. CI runs it on pull requests and on main, and
-  deploys to GitHub Pages only when it passes.
+- `npm run test:full` (about 4.5 minutes) before merging into main. GitHub runs it on pull requests and on main as a
+  check; Pages publishes main by itself, so run it before merging, not after.
 - Never skip or delete a test to get green. Changing a tolerance is fine when the user agrees.
 
 ## The game

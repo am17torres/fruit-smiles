@@ -4,7 +4,7 @@ The tests are split by kind, one file each in `tests/`, so a change only waits f
 
 | suite | file | covers | about |
 |---|---|---|---|
-| meta | `meta.test.cjs` | link-preview tags, icons, manifest, the bundled font, what the deploy copies (no browser) | 1 s |
+| meta | `meta.test.cjs` | link-preview tags, icons, manifest, the bundled font (no browser) | 1 s |
 | audio | `audio.test.cjs` | music, effects, the volume slider, interruptions | 30 s |
 | powerups | `powerups.test.cjs` | rewards, Blender, Fruit Party, Undo | 2 min |
 | splash | `splash.test.cjs` | Mega splash, stars, score and best, a jar too full | 1.5 min |
@@ -31,9 +31,9 @@ changed line is matched by where it is (the tags at the top pick meta) and by it
 
 This is a quick check while you work. It can miss things, which is why the full suite is the gate to the live site.
 
-## The gate before production
+## On GitHub
 
-`.github/workflows/deploy.yml` runs the full suite on every pull request into main and on every push to main, and
-deploys to GitHub Pages only after it passes. For this to gate the live site, set **Settings > Pages > Build and
-deployment > Source** to **GitHub Actions**. Until then, Pages keeps publishing straight from main and the workflow's
-deploy step fails.
+`.github/workflows/tests.yml` runs the full suite on every pull request into main and every push to main. GitHub
+Pages publishes main by itself ("Deploy from a branch"), so the run is a check, not a gate: if it goes red, main has
+a problem to fix. Making it a gate (Pages source "GitHub Actions" with a deploy job) was tried and its deploy step
+failed; if it's tried again, copy GitHub's own Pages workflow, with a separate build job and deploy job.
