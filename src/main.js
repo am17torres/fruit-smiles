@@ -24,6 +24,7 @@ import { mix } from './core/color.js';
 import { $ } from './core/dom.js';
 import { clamp, rnd, ss } from './core/math.js';
 import { store } from './core/storage.js';
+import { FruitShapes } from './physics/shapes.js';
 import { G, HEAD, JH, JW } from './physics/units.js';
 import { encodeGif } from './replay/gif.js';
 import { encodeWebp } from './replay/webp.js';
@@ -44,69 +45,10 @@ const fx = {};
 const contents = {};
 const art = {};
 const clock = {};
-const WILD = {
-  parts: [[0, 0, 1, 1]],
-  box: [-1, -1, 1, 1],
-  vis: [-1, -1, 1, 1],
-  face: [0, 0, 1],
-  M: 1,
-  rho2: 0.5,
-  e: 1,
-};
-// the classic fruit: one oval, or two round lobes side by side
-function classicShape(t) {
-  const L = LOBE[t],
-    crown = t === APPLE || t === PINE || t === PUMP || t === DRAGON;
-  let H;
-  if (L) {
-    const [a, k] = L;
-    H = {
-      parts: [
-        [-a, 0, k, k],
-        [a, 0, k, k],
-      ],
-      box: [-a - k, -k, a + k, k],
-      face: [0, 0, k],
-      M: (a + k) * k,
-      rho2: ((a + k) ** 2 + k * k) / 4,
-    };
-  } else {
-    const sx = T[t][4],
-      sy = T[t][5];
-    H = {
-      parts: [[0, 0, sx, sy]],
-      box: [-sx, -sy, sx, sy],
-      face: [0, t === STRAW ? -sy * 0.08 : 0, Math.min(sx, sy)],
-      M: sx * sy,
-      rho2: (sx * sx + sy * sy) / 4,
-      orient: sx !== sy,
-      wide: sx > sy,
-    };
-  }
-  const B = H.box;
-  H.vis = [B[0], B[1] * (crown ? 1.4 : 1.08), B[2], B[3]];
-  return H;
-}
-// a picture style's fruit: the shared shape (GEO) it collides with, and its own picture's bounds and face
-function spriteShape(F, i) {
-  const G = GEO[i];
-  return {
-    parts: G.parts.map(([x, y, k]) => [x, y, k, k]),
-    box: G.box,
-    vis: F.vis,
-    face: F.face,
-    M: 1,
-    rho2: G.rho2,
-  };
-}
 art.style = undefined;
-art.SHAPE = [];
 art.sheet = null;
-function shapesFor(st) {
-  const S = T.map((f, i) => (st.fruit ? spriteShape(st.fruit[i], i) : classicShape(i)));
-  for (const H of S) H.e = Math.max(...H.parts.map(q => Math.hypot(q[0], q[1]) + Math.max(q[2], q[3])));
-  return S;
-}
+// each fruit's shape in the current style
+const shapes = new FruitShapes();
 // each style's picture, fetched once: a promise of the loaded image (or of null, if it can't be had). Each fruit is cut
 // out of it by position, so a picture of another size (an older one, say, kept by the browser) is no use: it would
 // draw pieces of the wrong fruit
@@ -128,7 +70,7 @@ function loadSheet(st) {
 }
 function useStyle(id) {
   art.style = STYLES[id] || STYLES.classic;
-  art.SHAPE = shapesFor(art.style);
+  shapes.use(art.style);
   art.sheet = art.style.ready || null;
   if (art.style.img && !art.sheet) {
     const want = art.style;
@@ -149,21 +91,9 @@ function reshape() {
   for (const b of contents.balls) prep(b);
   artChanged();
 }
-const SH = t => (t < 0 ? WILD : art.SHAPE[t]);
-// a fruit's reach from its middle, in size units: half its width, how far it hangs below, how far its body reaches up, and the most of any
-const HW = t => {
-    const B = SH(t).box;
-    return Math.max(-B[0], B[2]);
-  },
-  HB = t => SH(t).box[3],
-  HT = t => -SH(t).box[1],
-  BIG = t => {
-    const B = SH(t).box;
-    return Math.max(-B[0], B[2], -B[1], B[3]);
-  };
 // draws fruit t, stems and leaves and all, as big as fits a w×h box centred on (cx,cy); returns its size
 function icon(g, t, cx, cy, w, h, mood) {
-  const V = SH(t).vis,
+  const V = shapes.of(t).vis,
     R = Math.min(w / (V[2] - V[0]), h / (V[3] - V[1]));
   g.save();
   g.translate(cx - (R * (V[0] + V[2])) / 2, cy - (R * (V[1] + V[3])) / 2);
@@ -672,7 +602,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', fitCheck);
 function prep(b) {
   b.c = Math.cos(b.a);
   b.s = Math.sin(b.a);
-  const H = SH(b.t),
+  const H = shapes.of(b.t),
     Q = H.parts,
     r = b.r;
   if (Q.length === 1 && !Q[0][0] && !Q[0][1]) {
@@ -923,7 +853,7 @@ function drop() {
   )
     return;
   const r = rad(hand.held),
-    hx = r * HW(hand.held);
+    hx = r * shapes.halfWidth(hand.held);
   hand.aimX = clamp(hand.aimX, hx, JW - hx);
   history.snap = {
     balls: contents.balls.map(b => ({ ...b })),
@@ -939,7 +869,7 @@ function drop() {
     wildFrom: hand.wildFrom,
     recent: [...rewards.recent],
   };
-  spawn(hand.held, hand.aimX, -r * HB(hand.held) - 18, 0, 60);
+  spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60);
   hand.held = hand.next;
   hand.wildFrom = null;
   hand.next = randTier();
@@ -977,9 +907,9 @@ function merge(a, b) {
     const nt = t + 1;
     // an oval is born lying along the line between its two parents, so it fills the space they left (a sprite's fruit is born upright)
     let ang = 0;
-    if (SH(nt).orient) {
+    if (shapes.of(nt).orient) {
       const L = Math.atan2(b.y - a.y, b.x - a.x);
-      ang = SH(nt).wide ? L : L - Math.PI / 2;
+      ang = shapes.of(nt).wide ? L : L - Math.PI / 2;
       ang = ((((ang + Math.PI / 2) % Math.PI) + Math.PI) % Math.PI) - Math.PI / 2;
     }
     const n = spawn(nt, x, y, (a.vx + b.vx) * 0.25, Math.min(a.vy, b.vy) * 0.3 - 60, Math.max(a.r, b.r), ang);
@@ -1345,8 +1275,8 @@ function seedPile() {
     for (let k = 0; k < 40 && top() > 62; k++) {
       const t = STRAW + Math.floor(Math.random() * (top() < 200 ? 5 : COCO)),
         r = T[t][1],
-        hx = r * HW(t);
-      spawn(t, rnd(hx, JW - hx), -r * HB(t) - 10, 0, 0, 0, rnd(-0.3, 0.3));
+        hx = r * shapes.halfWidth(t);
+      spawn(t, rnd(hx, JW - hx), -r * shapes.below(t) - 10, 0, 0, 0, rnd(-0.3, 0.3));
       settle(0.6);
     }
     contents.balls = contents.balls.filter(b => topOf(b) > 8);
@@ -1392,13 +1322,13 @@ function seedMegaDemo() {
   danger.lastDrop = 0;
   game.demo = true;
   game.noMerge = true;
-  const hb = t => T[t][1] * HB(t),
-    ht = t => T[t][1] * HT(t);
+  const hb = t => T[t][1] * shapes.below(t),
+    ht = t => T[t][1] * shapes.above(t);
   spawn(PUMP, JW / 2, JH - hb(PUMP), 0, 0, 0, 0);
   settle(1);
   for (let k = 0; k < 8; k++) {
     const t = [LIME, STRAW, BLUE, STRAW][k >> 1],
-      hx = T[t][1] * HW(t),
+      hx = T[t][1] * shapes.halfWidth(t),
       side = k % 2;
     spawn(t, side ? JW - hx - 1 : hx + 1, JH * 0.3, 0, 0, 0, 0);
     settle(0.4);
@@ -1674,7 +1604,7 @@ function startBlend() {
     w: 0,
   };
   if (keep) {
-    const m = BIG(keep.t),
+    const m = shapes.reach(keep.t),
       rk = Math.min(keep.r, 54 / m);
     keep.mood = 'happy';
     keep.moodT = clock.time + 99;
@@ -1759,7 +1689,7 @@ function updateBlend(dt) {
     const K = B.keep;
     say(
       JW / 2,
-      K ? Math.max(JH - B.maxL - 50, K.ky + K.rk * BIG(K.b.t) + 40) : JH - B.maxL - 50,
+      K ? Math.max(JH - B.maxL - 50, K.ky + K.rk * shapes.reach(K.b.t) + 40) : JH - B.maxL - 50,
       'Smoothie! +' + B.pts.toLocaleString(),
       34,
       '#fff',
@@ -1827,7 +1757,7 @@ function endDemo() {
 // the fruit the Blender keeps, in its bubble
 function drawKeep(K) {
   const b = K.b,
-    R = b.r * BIG(b.t) + 9;
+    R = b.r * shapes.reach(b.t) + 9;
   drawBall(b);
   ctx.save();
   ctx.globalAlpha = K.al;
@@ -2758,7 +2688,7 @@ function drawBall(b) {
   const bl = (clock.time + b.blink) % 4 < 0.12;
   fruit(ctx, b.t, b.r, moodOf(b), bl, lx * ca - ly * sa, lx * sa + ly * ca);
   if (game.mode) {
-    const B = SH(b.t).box;
+    const B = shapes.of(b.t).box;
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(clock.time * 10)) + ')';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -2806,8 +2736,8 @@ function draw() {
   // aim guide + held fruit
   if (game.playing && !game.over && !specials.blend && !specials.party) {
     const r = rad(hand.held),
-      hx = r * HW(hand.held),
-      hy = r * HB(hand.held),
+      hx = r * shapes.halfWidth(hand.held),
+      hy = r * shapes.below(hand.held),
       x = clamp(hand.aimX, hx, JW - hx),
       y = -hy - 18,
       cx = input.pressing && input.cancelAim;
@@ -3262,20 +3192,23 @@ function ladder(c) {
   c.height = h * r2;
   const g = c.getContext('2d');
   g.scale(r2, r2);
-  const hw = i => T[i][1] * HW(i),
+  const hw = i => T[i][1] * shapes.halfWidth(i),
     tot = T.reduce((a, f, i) => a + hw(i) * 2, 0),
-    sc = Math.min(((w - 12) / tot) * 1.4, (h - 16) / (T[MAX][1] * (SH(MAX).vis[3] - SH(MAX).vis[1]) * 1.12));
+    sc = Math.min(
+      ((w - 12) / tot) * 1.4,
+      (h - 16) / (T[MAX][1] * (shapes.of(MAX).vis[3] - shapes.of(MAX).vis[1]) * 1.12),
+    );
   const rr = i => Math.max(5, T[i][1] * sc),
-    span = T.reduce((a, f, i) => a + rr(i) * HW(i) * 2 * (i < MAX ? 0.74 : 1), 0);
+    span = T.reduce((a, f, i) => a + rr(i) * shapes.halfWidth(i) * 2 * (i < MAX ? 0.74 : 1), 0);
   let x = Math.max(6, (w - span) / 2);
   T.forEach((f, i) => {
     const r = rr(i);
     g.save();
-    g.translate(x + r * HW(i), h - r * HB(i) - 4);
+    g.translate(x + r * shapes.halfWidth(i), h - r * shapes.below(i) - 4);
     g.globalAlpha = game.over && i > scores.biggest ? 0.35 : 1;
     fruit(g, i, r, 'happy', false, 0, 0);
     g.restore();
-    x += r * HW(i) * 2 * 0.74;
+    x += r * shapes.halfWidth(i) * 2 * 0.74;
   });
 }
 // the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
@@ -3359,14 +3292,14 @@ function stylePreview(id, c) {
   const st = STYLES[id],
     g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
-  const was = [art.style, art.SHAPE, art.sheet];
+  const was = [art.style, shapes.list, art.sheet];
   art.style = st;
-  art.SHAPE = shapesFor(st);
+  shapes.use(st);
   art.sheet = st.ready || null;
   try {
     icon(g, BLUE, 80, 82, 116, 116, 'happy');
   } finally {
-    [art.style, art.SHAPE, art.sheet] = was;
+    [art.style, shapes.list, art.sheet] = was;
   }
 }
 function styleRows() {
@@ -3962,7 +3895,7 @@ addEventListener('hashchange', () => {
 // While you play, a small copy of the jar is kept 15 times a second for the last 5 seconds of play (game time, so a
 // pause doesn't eat into it). The camera button, or Save replay at game over, turns those frames into a looping GIF,
 // or a WebP where the browser can make one, and offers the file to save or share.
-export const CLIP_SEC = 5,
+const CLIP_SEC = 5,
   CLIP_FPS = 15,
   CLIP_HOLD = 0.5,
   CLIP_MIN = 8,
@@ -4277,7 +4210,7 @@ function clipTimes(fr) {
   const t = fr.map(f => f.t - fr[0].t);
   return { t, end: t[t.length - 1] + 1 / CLIP_FPS + CLIP_HOLD };
 }
-export function clipDurs(fr) {
+function clipDurs(fr) {
   const { t, end } = clipTimes(fr);
   return t.map((x, i) => (i + 1 < t.length ? t[i + 1] : end) - x);
 }
@@ -4479,7 +4412,7 @@ if (window.__FS_TEST__)
       return {
         id: Object.keys(STYLES).find(k => STYLES[k] === art.style),
         loaded: !!art.sheet,
-        shapes: art.SHAPE,
+        shapes: shapes.list,
         fruit: art.style.fruit || null,
         img: art.style.img || null,
       };

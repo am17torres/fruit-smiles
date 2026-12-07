@@ -98,6 +98,26 @@ Every step: change, lint, parity (bit-exact), commit. Every phase: full suite, p
 Behaviour changes, including performance work that changes timing, come only after parity is reached, one at a time,
 each measured and recorded in the log.
 
+## The domain, in detail (phase 3)
+
+Physics knows nothing of the game's rules; the game knows nothing of the DOM. Each seam is an interface:
+
+- `FruitShapes` (`physics/shapes.js`): each fruit's collision circles or oval and its drawn bounds, for the current
+  style. Physics, drawing and layout all ask it; switching style swaps its table, never the object.
+- Part maths (`physics/parts.js`): extent, support point and the overlap test for one ellipse or circle. Pure functions,
+  as they run thousands of times a frame.
+- `Body` (`physics/body.js`): pose, motion, mass and parts, fitted to a shape. `Fruit` (`game/fruit.js`) extends it
+  with what the game keeps per fruit (tier, mood, squash, doom). Every field is set in the constructor, so the engine
+  sees one object shape (faster than fields added later).
+- `PhysicsWorld` (`physics/world.js`): the bodies, the contact solver and its warm-start cache. A contact listener
+  (Observer, with a return value) is how the game takes part: `touched(a, b)` may merge the pair (it says so, and
+  the solver skips it), `impact` and `landed` report hard knocks, `beforeStep` adds forces (the Magnet).
+- `Game` (`game/game.js`), the aggregate: hand, scoreboard and records, rewards, overflow judge, undo (Memento),
+  the specials (Blender, Fruit Party, Shockwave: each a small state machine), particles and announcements. It emits
+  events (`merged`, `dropped`, `gameOver`, ...) that sound, HUD and replay subscribe to. Events fire synchronously, at
+  the exact point the old code called the sound or the HUD, because some sounds draw random numbers and read the
+  clock: the order of every `Math.random()` call is part of the behaviour the parity probe checks.
+
 ## Risks and what handles them
 
 | Risk | Handling |
