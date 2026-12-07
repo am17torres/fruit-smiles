@@ -195,3 +195,53 @@ What happened, in order: decisions, measurements, surprises and blockers. The pl
 - A comment orphaned by a codemod earlier (the dragon fruit's bracts, "drawn top to bottom: like real scales") went
   back where it belongs. Phase 5 adds a broad check: every comment of the original script must be somewhere in src/.
 - Parity: all sessions identical.
+
+## Phase 5 — tooling, tests, cache-busting
+
+Checkpoint first: the full browser suite on Phase 4's final commit (346150f): **147/147 pass**.
+
+### Unit tests (`tests/unit/`, `npm run test:unit`, under a second)
+
+- `game.test.mjs`: the Game aggregate driven headless by script, with a seeded Math.random: a drop comes to rest on the
+  floor; two of a kind merge and score; the hand deals small fruit and passes next to held; **the same seed plays the
+  same game** (determinism, the base for replays or networked play later); Undo restores the jar, score and hand; an
+  overfull jar warns, allows one last drop, then ends; power-ups at score thresholds; a new game keeps the record.
+- `domain.test.mjs`: GameEvents order, Scoreboard combos, beats/juice, RecordBook (old fs_best, another tab's
+  record), Rewards thresholds and snapshot/restore, UndoHistory, OverflowJudge's state machine, Magnet, helpers.
+- `gif.test.mjs`: the GIF encoder's output read back block by block: size, loop, one image per changed frame, delays.
+- `architecture.test.mjs`: imports resolve; no packages; nothing imports main.js; each layer imports only its own and
+  lower layers; physics knows nothing of the game; core imports nothing; no cycles; the domain loads in Node.
+- Mutation checks (each injected, then reverted): a wider combo window, Undo forgetting the score, the game importing
+  the HUD: each caught. The first Undo test missed "forgets the score" (its scenario never scored); fixed so the undone
+  drop merges. Three first-run failures were wrong expectations in the new tests, not game bugs (the overflow judge
+  says 'over' every frame once lost, by design; my game-over scenario re-enabled merging, so the jar recovered).
+
+### Lint and format (`npm run lint`, `npm run format:check`; both in CI now)
+
+- ESLint 10 (eslint 9 is out of support) and Prettier 3, pinned exactly in devDependencies; CI's existing install
+  step installs them (checked). Rules are about mistakes, not style. The domain layer (content/, physics/, game/, the
+  pure parts of core/) gets only JavaScript's built-in globals, so a browser API can't creep into the rules.
+- Findings: a dead local in the HUD (`L = st.length`, dead in the original too) removed; `owns(kind, id)` keeps its
+  parameters (the signature for when looks can be earned) with a reasoned disable comment.
+
+### Cache-busting (`tools/stamp.cjs`, `npm run stamp`)
+
+- Why: the game used to be one index.html, atomic. Now it is ~50 files, and GitHub Pages lets browsers keep each for
+  10 minutes; a reload re-asks only for the page, so just after a deploy the new index.html could run with old cached
+  modules: a mix of versions. The stamp gives every module, and the stylesheet, an address that changes with its
+  contents (`src/ui/hud.js?v=…`), through an import map (modules import each other by plain path) plus modulepreload
+  links (all modules fetched at once rather than one import level at a time).
+- Checked in Chromium: 51 code requests, 51 distinct files, all stamped, none fetched twice; the game boots and plays.
+  Browsers without import maps (Safari < 16.4) ignore the map and load plain paths, as before; every browser the game
+  supports (it needs canvas roundRect) that has modulepreload also has import maps, so nothing loads twice.
+- The meta suite fails if the stamps are stale (checked by editing a module without restamping); `npm test` prints a
+  note too. The font test now accepts the stamped stylesheet link (same intent: the page uses css/game.css).
+- Not covered (logged as follow-up): assets the code loads by path (music, art sheets) are not stamped; they change
+  rarely and with new names in practice.
+
+### `npm test` picks suites for src/ and css/
+
+- Path rules for each part of src/ (e.g. src/audio → audio; src/ui/hud.js → powerups, splash, layout, play; physics,
+  render, core, the layout, controls and frame loop → every game suite), words for css/ lines, index.html's head and
+  stamps → meta. The unit tests always run. Checked with --dry against several bases.
+- Parity after all of this (stamped page, HUD dead-code removal): all sessions identical.

@@ -116,8 +116,7 @@ export class Hud {
       undoHistory = this.#game.undoHistory;
     this.meter();
     if (!game.demo && records.beatenBy(scores.stars, scores.score)) records.save(scores.stars, scores.score);
-    const st = scores.score.toLocaleString(),
-      L = st.length;
+    const st = scores.score.toLocaleString();
     $('score').textContent = st;
     $('best').textContent = records.score.toLocaleString();
     this.starRow($('curS'), scores.stars);

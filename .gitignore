@@ -1,1 +1,4 @@
 art/*-check.png
+# dev tools (npm install); versions are pinned in package.json
+node_modules/
+package-lock.json

@@ -1,5 +1,6 @@
-# Prettier formats the game's source (src/, css/). The tests, tools and page keep their own hand-set layout.
-tests/
+# Prettier formats the game's source (src/, css/) and the unit tests. The browser tests, tools and page keep their own
+# hand-set layout.
+tests/*.cjs
 tools/
 docs/
 index.html

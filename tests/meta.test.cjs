@@ -78,7 +78,7 @@ test('the tab icon, home-screen icon and app manifest are there and the right si
 
 test('the Fredoka font ships with the game, so every player and test measures the same letters', () => {
   const css = fs.readFileSync(path.join(ROOT, 'css', 'game.css'), 'utf8');
-  assert.ok(html.includes('<link rel="stylesheet" href="css/game.css">'), 'the page uses css/game.css');
+  assert.ok(/<link rel="stylesheet" href="css\/game\.css(\?v=[0-9a-f]+)?">/.test(html), 'the page uses css/game.css (stamped: see tools/stamp.cjs)');
   assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html + css), 'no font from Google');
   for (const f of ['fredoka-latin.woff2', 'fredoka-latin-ext.woff2']) {
     const b = fs.readFileSync(path.join(ROOT, 'fonts', f));
@@ -88,4 +88,12 @@ test('the Fredoka font ships with the game, so every player and test measures th
   // the preloaded file is the one the stylesheet asks for, or the browser fetches it twice
   assert.ok(html.includes('<link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>'));
   assert.ok(fs.existsSync(path.join(ROOT, 'fonts', 'OFL.txt')), "the font's licence travels with it");
+});
+
+test('index.html is stamped with the code as it is (npm run stamp), so an update never mixes old and new files', () => {
+  const { stamp } = require('../tools/stamp.cjs');
+  assert.ok(stamp(html) === html, 'the stamps in index.html are out of date: run npm run stamp');
+  const map = JSON.parse(head.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports;
+  assert.ok(Object.keys(map).includes('./src/main.js') && Object.keys(map).length > 40, 'the import map lists the modules');
+  assert.ok(head.indexOf('type="importmap"') < head.indexOf('rel="modulepreload"'), 'the import map comes before any module');
 });

@@ -226,4 +226,5 @@ export const SCENE_VARS = [
   'cloud',
 ];
 
+// eslint-disable-next-line no-unused-vars -- the signature owns() keeps for when looks can be earned
 export const owns = (kind, id) => true; // nothing to earn yet: every look (fruit style, jar or scene) is the player's
