@@ -80,7 +80,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `fruit.js`: `Fruit extends Body`, adding tier, mood and squash.
 - `hand.js`: the fruit in hand and the next one.
 - `scores.js`: `Scoreboard` (score, combos, stars) and `RecordBook` (the best game, saved).
-- `rewards.js`: power-ups in hand, and the score thresholds that earn them.
+- `rewards.js`: power-ups in hand, and the score thresholds that earn them (each gap a tenth more, plus 600).
 - `undo.js`: `UndoHistory`, the memento of the jar before the last drop.
 - `overflow.js`: `OverflowJudge`, which decides when a jar too full ends the game.
 - `effects.js`: particles, the announcer (words in the jar) and screen shake.
@@ -88,7 +88,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
   size into, so that end goes down.
 - `demos.js`: the demo jars.
 - `specials/`: `Shockwave` (Mega splash), `FruitParty`, `Blender`, `Magnet`. Each is a small state object with its own
-  lifecycle.
+  lifecycle. `Hop` (`hop.js`) is a fruit hopping over the pile onto its twin, for the Fruit Party and the Magnet.
 
 `render/`: canvas drawing.
 
@@ -206,8 +206,8 @@ gets `pause`/`resume`. `main.js` closes the loop.
    power-ups page to `PDESC`.
 2. `game/rewards.js`: add the key to the zero counts in `newGame()`. `#pick()` already draws over `PNAME`.
 3. `game/game.js`, `usePower(k)`: add its branch. Add its effect on the game's state, then the shared end
-   (`rewards.pw[k]--`, `changed`, `powerUsed`) runs for it. A power-up that waits for a tap goes with `pop`/`grow`,
-   through `setMode(k)` and `tap()`.
+   (`rewards.pw[k]--`, `changed`, `powerUsed`) runs for it. A power-up that waits for a tap goes in `TAPPED` with
+   `pop`, `grow` and `magnet`, through `setMode(k)` and `tap()`, and its hint in `HINT` (`ui/hud.js`).
 4. `audio/sfx.js`, `power(k)`: its sound.
 5. Free, from `PW`: its tray button (`Hud.buildTray`, `#p_<key>`), its click (`Controls`), its row on the power-ups page
    (`Guide`) and its replay badge (`InstantReplay`).
@@ -280,7 +280,7 @@ gets `pause`/`resume`. `main.js` closes the loop.
   change once parity against the original no longer matters.
 - **No silent sound object.** The unit tests don't need one, because the `Game` makes no sound. A Null Object `Sfx`
   would matter only for running the page headless without audio.
-- **Big classes.** `game.js` (684 lines), `fruit-painter.js` (611), `jar-renderer.js` (499), `instant-replay.js`
+- **Big classes.** `game.js` (729 lines), `fruit-painter.js` (611), `jar-renderer.js` (501), `instant-replay.js`
   (539) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
   shockwave rules out of `Game`; the replay dialog out of `InstantReplay`; the tray out of `Hud`.
 - **Fruit art is a branch, not a Strategy.** `FruitPainter` checks `art.sheet` and draws a sprite or draws in vector.

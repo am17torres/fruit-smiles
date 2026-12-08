@@ -428,15 +428,16 @@ describe('power-ups in the replay', () => {
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.noMerge = true; for (let i = 0; i < 6; i++) f.spawn(2 + (i % 3), 50 + i * 56, f.JH - 60, 0); for (const k of ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild', 'undo', 'blend']) f.give(k); });
     await playFor(g, 1);
     const keys = async () => (await clipOf(g)).events.map(e => e.k);
-    const fruitAt = () => g.page.evaluate(() => { const b = window.__fs.balls().filter(b => b.t >= 0).sort((a, b) => b.y - a.y)[0]; return { x: b.x, y: b.y }; });
-    for (const k of ['pop', 'grow']) {
+    // the lowest fruit (for the Magnet, the lowest with a twin)
+    const fruitAt = twin => g.page.evaluate(twin => { const B = window.__fs.balls().filter(b => b.t >= 0), b = B.filter(b => !twin || B.some(o => o !== b && o.t === b.t)).sort((a, b) => b.y - a.y)[0]; return { x: b.x, y: b.y }; }, twin);
+    for (const k of ['pop', 'grow', 'magnet']) {
       await g.page.tap('#p_' + k);
       assert.ok(!(await keys()).includes(k), `${k} armed is not yet used`);
-      const f = await fruitAt();
+      const f = await fruitAt(k === 'magnet');
       await g.tapWorld(f.x, f.y);
       await g.page.waitForFunction(k => window.__fs.clip.events.some(e => e.k === k), k);
     }
-    for (const k of ['swap', 'magnet', 'shake', 'wild']) { await g.page.tap('#p_' + k); await g.page.waitForTimeout(120); }
+    for (const k of ['swap', 'shake', 'wild']) { await g.page.tap('#p_' + k); await g.page.waitForTimeout(120); }
     await g.page.waitForTimeout(400);
     await g.tapWorld(190, 120); // drop (the rainbow), so there is something to undo
     await g.page.waitForTimeout(500);
@@ -444,7 +445,7 @@ describe('power-ups in the replay', () => {
     await g.page.waitForTimeout(400);
     await g.page.tap('#blendB', { force: true }); // it wobbles; a finger can still tap it
     await g.page.waitForTimeout(300);
-    assert.deepEqual(await keys(), ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild', 'undo', 'blend']);
+    assert.deepEqual(await keys(), ['pop', 'grow', 'magnet', 'swap', 'shake', 'wild', 'undo', 'blend']);
     assert.deepEqual(await g.page.evaluate(() => window.__fs.clipIconsReady()), { pop: true, grow: true, swap: true, magnet: true, shake: true, wild: true, undo: true, blend: true, party: true });
     assert.deepEqual(g.errors, []);
     await g.close();

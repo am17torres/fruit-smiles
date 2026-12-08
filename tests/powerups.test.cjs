@@ -67,7 +67,7 @@ describe('power-up rewards', () => {
   test('two rewards at once fly two icons and add two', async () => {
     const g = await openGame();
     const watching = watchFlight(g);
-    await g.withRandom(0.8, () => window.__fs.setScore(1075)); // two rewards in one go
+    await g.withRandom(0.8, () => window.__fs.setScore(1150)); // two rewards in one go
     const seen = await watching;
     assert.equal(seen.maxIcons, 2);
     const pw = (await g.state()).pw;
@@ -183,16 +183,16 @@ describe('power-up rewards', () => {
     await g.close();
   });
 
-  test('reward schedule: 500, then 1075, 1909, 3118', async () => {
+  test('reward schedule: 500, then 1150, 1865, 2652', async () => {
     const g = await openGame();
     await g.page.evaluate(() => window.__fs.setScore(499));
     assert.equal((await g.state()).nextPower, 500, 'no reward below 500');
     const steps = [];
-    for (const v of [500, 1075, 1909]) {
+    for (const v of [500, 1150, 1865]) {
       await g.page.evaluate(v => window.__fs.setScore(v), v);
       steps.push((await g.state()).nextPower);
     }
-    assert.deepEqual(steps, [1075, 1909, 3118]);
+    assert.deepEqual(steps, [1150, 1865, 2652]);
     await g.close();
   });
 
@@ -238,6 +238,24 @@ describe('blender', () => {
     const T = await g.page.evaluate(() => window.__fs.T);
     assert.deepEqual(s.tiers.map(t => T[t][0]), ['Pumpkin'], 'both watermelons became one pumpkin');
     assert.equal(await g.page.isVisible('#blendB'), true);
+    await g.close();
+  });
+
+  test('Magnet: its button asks for a fruit; tapping one brings its twin hopping over the fruit between them', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(6, 62, f.JH - 61, 0); f.spawn(6, f.JW - 62, f.JH - 61, 0); f.spawn(5, 190, f.JH - 53, 0); f.give('magnet'); });
+    await g.page.waitForTimeout(600);
+    await g.page.tap('#p_magnet');
+    assert.equal(await g.page.textContent('#hint'), 'Tap a fruit to pull in its twin');
+    assert.equal((await g.state()).mode, 'magnet');
+    await g.tapWorld(62, 560 - 61);
+    await g.page.waitForTimeout(900);
+    const s = await g.state();
+    const T = await g.page.evaluate(() => window.__fs.T);
+    assert.deepEqual(s.tiers.map(t => T[t][0]).sort(), ['Apple', 'Dragon fruit'], 'the two oranges made a dragon fruit');
+    assert.equal(s.pw.magnet, 0);
+    assert.equal(s.mode, '');
+    assert.equal(await g.page.isVisible('#hint'), false);
     await g.close();
   });
 

@@ -259,3 +259,58 @@ test('an oval lying on the floor, or on a flat bed of fruit, stays lying', () =>
     assert.equal(lime.tip, undefined, 'it never tipped');
     assert.equal(game.tipper.toEnd(game.spawn(ORANGE, 100, 100)), 0, 'an orange is no oval');
   }));
+
+// a coconut against each wall, on the floor, with fruit of four other kinds stacked between them, and a Magnet in hand:
+// the game, what it heard, and the two coconuts
+function coconutsApart() {
+  const { game, heard } = playing();
+  const l = game.spawn(COCO, rad(COCO), JH - rad(COCO)),
+    r = game.spawn(COCO, JW - rad(COCO), JH - rad(COCO));
+  [LIME, PLUM, KIWI, APPLE].forEach((t, i) => game.spawn(t, JW / 2, JH - 40 - i * 90));
+  run(game, 2);
+  game.rewards.pw.magnet = 1;
+  return { game, heard, l, r };
+}
+
+test('the Magnet: tap a fruit, and its twin hops over the pile onto it and they squish; then the rest pull', () =>
+  withSeed(15, () => {
+    const { game, heard, l, r } = coconutsApart();
+    const names = () => game.physics.bodies.map(b => T[b.t][0]).sort();
+    assert.deepEqual(names(), ['Apple', 'Coconut', 'Coconut', 'Kiwi', 'Lime', 'Plum'], 'the coconuts are held apart');
+    game.usePower('magnet');
+    assert.equal(game.mode, 'magnet', 'it waits for a tap on a fruit');
+    const at = { x: l.x, y: l.y };
+    game.tap(l.x, l.y);
+    assert.equal(game.mode, '');
+    assert.equal(game.rewards.pw.magnet, 0, 'used up');
+    assert.ok(heard.some(([k, p]) => k === 'powerUsed' && p === 'magnet'));
+    assert.ok(r.ghost, 'the twin across the jar hops, through the fruit in its way');
+    assert.ok(game.magnet.active(game.clock.time), 'and every other fruit is pulled towards its match');
+    run(game, 1);
+    assert.deepEqual(names(), ['Apple', 'Kiwi', 'Lime', 'Pineapple', 'Plum'], 'the two coconuts made a pineapple');
+    const pine = game.physics.bodies.find(b => b.t === COCO + 1);
+    assert.ok(
+      Math.abs(pine.x - at.x) < rad(COCO) / 2,
+      `where the coconut tapped was: ${pine.x.toFixed(0)}, ${at.x.toFixed(0)}`,
+    );
+    run(game, 2.5);
+    assert.ok(!game.magnet.active(game.clock.time), 'the pull lasts 3 seconds');
+  }));
+
+test('the Magnet on a fruit with no twin says so, and waits for another tap; tapping its button again puts it away', () =>
+  withSeed(16, () => {
+    const { game } = coconutsApart();
+    const kiwi = game.physics.bodies.find(b => b.t === KIWI);
+    game.usePower('magnet');
+    game.tap(kiwi.x, kiwi.y);
+    assert.ok(
+      game.announcer.texts.some(t => t.txt === 'No twin in the jar'),
+      'it says so',
+    );
+    assert.equal(game.mode, 'magnet', 'still waiting');
+    assert.equal(game.rewards.pw.magnet, 1, 'not used up');
+    assert.equal(game.magnet.hop, null);
+    game.usePower('magnet');
+    assert.equal(game.mode, '');
+    assert.equal(game.rewards.pw.magnet, 1);
+  }));
