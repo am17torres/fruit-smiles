@@ -84,7 +84,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `undo.js`: `UndoHistory`, the memento of the jar before the last drop.
 - `overflow.js`: `OverflowJudge`, which decides when a jar too full ends the game.
 - `effects.js`: particles, the announcer (words in the jar) and screen shake.
-- `tipping.js`: `Tipper`, which turns an oval resting across a gap it fits end first so that end goes down.
+- `tipping.js`: `Tipper`, which turns a full-grown oval resting across a gap it fits end first, and can sink a third of its
+  size into, so that end goes down.
 - `demos.js`: the demo jars.
 - `specials/`: `Shockwave` (Mega splash), `FruitParty`, `Blender`, `Magnet`. Each is a small state object with its own
   lifecycle.

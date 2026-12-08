@@ -1,10 +1,13 @@
 // Ovals tip into gaps thin end first. A long fruit (a strawberry, lime, kiwi, dragon fruit or pumpkin: one whose body
 // is at least a tenth longer one way than the other) that has come to rest lying across a gap it would fit through end
 // first turns that end down and slides in, instead of staying across the top of it.
-// How it knows: once a frame, each oval at rest is tried out where it lies, turned end down, and then a little lower.
-// If both poses are clear of the walls, the floor and every other fruit, there's a gap under it that its end fits. It
-// is then turned towards end down for a moment, and the physics does the rest: it slides in, or the fruit about it
-// stop it. An oval that found no gap is tried again a moment later; one that tipped, only once it has moved.
+// How it knows: once a frame, each oval at rest and full grown is tried out where it lies, turned end down, and then a
+// third of its size lower. If both poses are clear of the walls, the floor and every other fruit, there's a gap under it
+// that its end fits, deep enough to be worth turning for. It is then turned towards end down for a moment, and the
+// physics does the rest: it slides in, or the fruit about it stop it. An oval that found no gap is tried again a moment
+// later; one that tipped, only once it has moved.
+// Not while it grows: a fruit just made by a merge would be tried at its small size, fit, turn, then grow and be pushed
+// back up, standing on end where it was (players saw kiwis and limes twist in place).
 
 import { clamp } from '../core/math.js';
 import { extent, overlap } from '../physics/parts.js';
@@ -16,7 +19,7 @@ const LONG = 1.1, // an oval: its body this much longer one way than the other
   SPIN = 1.5,
   MOVED = 0.15, // after tipping, tried again once it has moved this share of its size
   AGAIN = 0.5, // with no gap found, tried again after this long (s)
-  DOWN = 0.15, // the second pose: this share of its size lower
+  DOWN = 0.35, // the second pose: this share of its size lower (a shallower dip isn't worth turning for)
   CLEAR = 1.5, // a pose overlapping anything by less than this (units) is clear
   TURN = 9, // it turns towards end down at this many radians a second for each radian to go, up to MAXW, for FOR s
   MAXW = 7,
@@ -30,10 +33,10 @@ export class Tipper {
     this.#shapes = shapes;
   }
 
-  // once a frame, after the physics: each oval at rest across a gap it fits starts to tip
+  // once a frame, after the physics: each full-grown oval at rest across a gap it fits starts to tip
   check(bodies, time) {
     for (const b of bodies) {
-      if (b.tip || b.ghost || b.dead || b.doom || b.t < 0 || !b.touch) continue;
+      if (b.tip || b.ghost || b.dead || b.doom || b.t < 0 || !b.touch || b.r < b.R) continue;
       if (Math.hypot(b.vx, b.vy) > SLOW || Math.abs(b.w) > SPIN) continue;
       const was = b.tipAt;
       if (was && (was.tipped ? Math.hypot(b.x - was.x, b.y - was.y) < b.r * MOVED : time < was.time + AGAIN)) continue;

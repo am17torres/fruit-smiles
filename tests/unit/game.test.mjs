@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { APPLE, COCO, DRAGON, KIWI, LIME, ORANGE, PLUM, T, rad } from '../../src/content/fruits.js';
+import { APPLE, COCO, DRAGON, KIWI, LIME, ORANGE, PINE, PLUM, T, rad } from '../../src/content/fruits.js';
 import { GEO } from '../../src/content/geometry.js';
 import { JH, JW } from '../../src/physics/units.js';
 import { dropAt, playing, run, state, withSeed } from './support.mjs';
@@ -195,27 +195,58 @@ test('two big fruit of a kind merge when a hair apart; smaller ones, or ones fur
     assert.deepEqual(pairApart(KIWI, -1), [KIWI + 1], 'and then merge');
   }));
 
-// a dragon fruit lying on its side, dropped across the gap between an orange and an apple, each against a wall: where
-// it is after three seconds, with ovals tipping into gaps or not
-function dragonAcross(tipping) {
+// a dragon fruit lying on its side, dropped at (x, y) across the gap between fruit l and r, each against a wall: where
+// it is three seconds later, with ovals tipping into gaps (tipping 'on'), not ('off'), or tipping, but with the dragon
+// fruit taken all along for one still growing ('growing')
+function dragonAcross(l, r, x, y, tipping) {
   const { game } = playing();
   game.noMerge = true;
-  if (!tipping) game.tipper.check = () => {};
-  game.spawn(ORANGE, rad(ORANGE), JH - rad(ORANGE));
-  game.spawn(APPLE, JW - rad(APPLE), JH - rad(APPLE));
+  let d;
+  const check = game.tipper.check.bind(game.tipper);
+  game.tipper.check = (bodies, time) => {
+    if (tipping === 'off') return;
+    const R = d?.R;
+    if (d && tipping === 'growing') d.R = d.r + 1;
+    check(bodies, time);
+    if (d) d.R = R;
+  };
+  game.spawn(l, rad(l), JH - rad(l));
+  game.spawn(r, JW - rad(r), JH - rad(r));
   run(game, 1);
-  const d = game.spawn(DRAGON, JW / 2, JH - 2 * rad(ORANGE) - 30, 0, 0, null, Math.PI / 2);
+  d = game.spawn(DRAGON, x, y, 0, 0, null, Math.PI / 2);
   run(game, 3);
-  return { y: d.y, toEnd: game.tipper.toEnd(d) };
+  return { d, y: d.y, toEnd: game.tipper.toEnd(d) };
 }
+// a deep gap: between a kiwi and a pineapple, the dragon fruit fits end first and sinks half its size
+const deep = tipping =>
+  dragonAcross(KIWI, PINE, (2 * rad(KIWI) + JW - 2 * rad(PINE)) / 2, JH - 2 * rad(KIWI) - rad(DRAGON), tipping);
 
 test('an oval lying across a gap it fits end first turns that end down and slides in', () =>
   withSeed(13, () => {
-    const lying = dragonAcross(false),
-      tipped = dragonAcross(true);
+    const lying = deep('off'),
+      tipped = deep('on');
     assert.ok(Math.abs(lying.toEnd) > 1, 'without tipping it stays lying across the gap');
     assert.ok(Math.abs(tipped.toEnd) < 0.6, `tipped end down, near enough (${tipped.toEnd.toFixed(2)} radians off)`);
-    assert.ok(tipped.y > lying.y + 10, `and sits lower: ${tipped.y.toFixed(0)} against ${lying.y.toFixed(0)}`);
+    assert.ok(
+      tipped.y > lying.y + rad(DRAGON) / 3,
+      `and sits lower: ${tipped.y.toFixed(0)} against ${lying.y.toFixed(0)}`,
+    );
+  }));
+
+test('a gap it could sink into only a little is not worth turning for', () =>
+  withSeed(13, () => {
+    // between an orange and an apple, end down it would reach the floor after a quarter of its size
+    const { d, toEnd } = dragonAcross(ORANGE, APPLE, JW / 2, JH - 2 * rad(ORANGE) - 30, 'on');
+    assert.ok(Math.abs(toEnd) > 1, `it stays lying across (${toEnd.toFixed(2)} radians from end down)`);
+    assert.equal(d.tipAt?.tipped, false, 'it was tried, and found no gap worth it');
+  }));
+
+test('a fruit still growing (just made by a merge) is not tipped', () =>
+  withSeed(13, () => {
+    // at its small size it would fit, turn, then grow and be pushed back up, standing on end where it was
+    const { d, toEnd } = deep('growing');
+    assert.ok(Math.abs(toEnd) > 1, `it stays lying across the gap (${toEnd.toFixed(2)} radians from end down)`);
+    assert.equal(d.tipAt, undefined, 'never tried');
   }));
 
 test('an oval lying on the floor, or on a flat bed of fruit, stays lying', () =>
