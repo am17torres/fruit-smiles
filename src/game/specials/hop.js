@@ -5,12 +5,18 @@
 import { clamp, rnd } from '../../core/math.js';
 import { CONF } from '../effects.js';
 
+// how a hop goes: it takes its distance over speed seconds (units/s), but at least min and at most max; it rises arc
+// units, plus arcK of its distance, at the top; and spins at spin radians a second
+const QUICK = { speed: 900, min: 0.2, max: 0.42, arc: 28, arcK: 0.22, spin: 8 }; // a Fruit Party's: a lively hop
+
 export class Hop {
+  static QUICK = QUICK;
   t = 0; // seconds since it took off
   #game;
+  #spin;
 
-  // fruit m hops onto fruit an, which stays put; both are in game's jar
-  constructor(game, an, m) {
+  // fruit m hops onto fruit an, which stays put; both are in game's jar. style: how it goes (QUICK, or the like)
+  constructor(game, an, m, style = QUICK) {
     const d = Math.hypot(an.x - m.x, an.y - m.y);
     this.#game = game;
     this.m = m;
@@ -21,11 +27,12 @@ export class Hop {
     m.moodT = an.moodT = game.clock.time + 1;
     game.physics.bodies = game.physics.bodies.filter(b => b !== m);
     game.physics.bodies.push(m); // drawn on top while it hops
-    this.dur = clamp(d / 900, 0.2, 0.42);
+    this.dur = clamp(d / style.speed, style.min, style.max);
     this.x0 = m.x;
     this.y0 = m.y;
-    this.arc = 28 + d * 0.22;
+    this.arc = style.arc + d * style.arcK;
     this.spin = m.x < an.x ? 1 : -1;
+    this.#spin = style.spin;
   }
 
   // a frame of dt seconds: 'hopping', 'landed' (the two have squished), or 'gone' (one of them went another way, in a
@@ -42,7 +49,7 @@ export class Hop {
       e = u * u * (3 - 2 * u);
     m.x = this.x0 + (an.x - this.x0) * e;
     m.y = this.y0 + (an.y - this.y0) * e - this.arc * Math.sin(Math.PI * u);
-    m.a += dt * 8 * this.spin;
+    m.a += dt * this.#spin * this.spin;
     if (Math.random() < dt * 45)
       game.particles.add({
         x: m.x,
