@@ -272,7 +272,7 @@ function coconutsApart() {
   return { game, heard, l, r };
 }
 
-test('the Magnet: tap a fruit, and its twin hops over the pile onto it and they squish; then the rest pull', () =>
+test('the Magnet: tap a fruit, and its twin floats over the pile onto it and they squish; the rest pull', () =>
   withSeed(15, () => {
     const { game, heard, l, r } = coconutsApart();
     const names = () => game.physics.bodies.map(b => T[b.t][0]).sort();
@@ -284,7 +284,7 @@ test('the Magnet: tap a fruit, and its twin hops over the pile onto it and they 
     assert.equal(game.mode, '');
     assert.equal(game.rewards.pw.magnet, 0, 'used up');
     assert.ok(heard.some(([k, p]) => k === 'powerUsed' && p === 'magnet'));
-    assert.ok(r.ghost, 'the twin across the jar hops, through the fruit in its way');
+    assert.ok(r.ghost, 'the twin across the jar floats over, through the fruit in its way');
     assert.ok(game.magnet.active(game.clock.time), 'and every other fruit is pulled towards its match');
     run(game, 1);
     assert.deepEqual(names(), ['Apple', 'Kiwi', 'Lime', 'Pineapple', 'Plum'], 'the two coconuts made a pineapple');
@@ -294,7 +294,9 @@ test('the Magnet: tap a fruit, and its twin hops over the pile onto it and they 
       `where the coconut tapped was: ${pine.x.toFixed(0)}, ${at.x.toFixed(0)}`,
     );
     run(game, 2.5);
-    assert.ok(!game.magnet.active(game.clock.time), 'the pull lasts 3 seconds');
+    assert.ok(game.magnet.active(game.clock.time), 'the pull goes on');
+    run(game, 0.6);
+    assert.ok(!game.magnet.active(game.clock.time), 'for 4 seconds');
   }));
 
 test('the Magnet on a fruit with no twin says so, and waits for another tap; tapping its button again puts it away', () =>
@@ -333,4 +335,41 @@ test('a chain of merges goes pop, pop, pop: a fruit just made by a merge waits a
     );
     const wait = at[1][1] - at[0][1];
     assert.ok(wait >= 0.17 && wait < 0.4, `the second ${wait.toFixed(2)} s after the first: a beat, not a frame`);
+  }));
+
+test('while the Magnet works the jar settles softly into the gap the twin leaves; a fruit dropped meanwhile falls as usual', () =>
+  withSeed(18, () => {
+    const { game } = playing();
+    // a coconut on the floor at each side, the right one with a plum and a kiwi stacked on it
+    const l = game.spawn(COCO, rad(COCO), JH - rad(COCO)),
+      r = game.spawn(COCO, JW - rad(COCO), JH - rad(COCO));
+    const above = [
+      game.spawn(KIWI, r.x, r.y - rad(COCO) - rad(KIWI)),
+      game.spawn(PLUM, r.x, r.y - rad(COCO) - 2 * rad(KIWI) - rad(PLUM)),
+    ];
+    run(game, 2);
+    const y0 = above.map(b => b.y);
+    game.rewards.pw.magnet = 1;
+    game.usePower('magnet');
+    game.tap(l.x, l.y); // the right coconut floats away from under them
+    let fastest = 0;
+    for (let i = 0; i < 120; i++) {
+      game.step(1 / 60);
+      for (const b of above) fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
+    }
+    assert.ok(
+      above.every((b, i) => b.y > y0[i] + 50),
+      'they settled into the gap',
+    );
+    assert.ok(fastest < 250, `softly: never faster than ${fastest.toFixed(0)} units/s (falling that far: about 700)`);
+    // still pulling: a fruit dropped now falls at its usual speed
+    assert.ok(game.magnet.active(game.clock.time));
+    assert.ok(dropAt(game, JW / 2));
+    const d = game.physics.bodies[game.physics.bodies.length - 1];
+    let fall = 0;
+    for (let i = 0; i < 30; i++) {
+      game.step(1 / 60);
+      fall = Math.max(fall, d.vy);
+    }
+    assert.ok(fall > 500, `the dropped fruit fell at up to ${fall.toFixed(0)} units/s`);
   }));

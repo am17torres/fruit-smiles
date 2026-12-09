@@ -88,7 +88,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
   size into, so that end goes down.
 - `demos.js`: the demo jars.
 - `specials/`: `Shockwave` (Mega splash), `FruitParty`, `Blender`, `Magnet`. Each is a small state object with its own
-  lifecycle. `Hop` (`hop.js`) is a fruit hopping over the pile onto its twin, for the Fruit Party and the Magnet.
+  lifecycle. `Hop` (`hop.js`) is a fruit hopping over the pile onto its twin: quick in a Fruit Party, a slow float
+  for the Magnet.
 
 `render/`: canvas drawing.
 

@@ -468,8 +468,8 @@ export class Game {
     return true;
   }
 
-  // the Magnet on fruit b: its nearest twin hops onto it and they squish, then every other fruit is pulled towards the
-  // nearest one like it for 3 s. A fruit with no twin keeps the Magnet waiting for another tap.
+  // the Magnet on fruit b: its nearest twin floats onto it and they squish, and every other fruit is pulled towards the
+  // nearest one like it for a few seconds (see magnet.js). A fruit with no twin keeps the Magnet waiting for another tap.
   #magnetOn(b) {
     const m = Magnet.twinOf(b, this.physics.bodies),
       time = this.clock.time;

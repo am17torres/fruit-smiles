@@ -54,7 +54,7 @@ export const PDESC = {
   grow: 'Tap a fruit to make it the next one up.',
   swap: 'Swap the fruit you’re holding with the one that comes next.',
   magnet:
-    'Tap a fruit: its twin hops over onto it and they squish. Then for 3 seconds, matching fruit pull toward each other.',
+    'Tap a fruit: its twin floats over onto it and they squish. For 4 seconds, matching fruit drift toward each other.',
   shake: 'Bounce every fruit in the jar to shake things up.',
   wild: 'Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.',
   blend:

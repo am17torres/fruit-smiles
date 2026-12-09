@@ -102,7 +102,7 @@ export class JarRenderer {
     ctx.restore();
     if (game.blend && game.blend.keep) this.#drawKeep(game.blend.keep);
     if (game.magnet.active(clock.time)) {
-      ctx.strokeStyle = 'rgba(255,77,109,' + (0.55 + 0.3 * Math.sin(clock.time * 12)) + ')';
+      ctx.strokeStyle = 'rgba(255,77,109,' + (0.5 + 0.2 * Math.sin(clock.time * 4)) + ')'; // a slow, soft pulse
       ctx.lineWidth = 4;
       ctx.setLineDash([3, 9]);
       ctx.lineCap = 'round';

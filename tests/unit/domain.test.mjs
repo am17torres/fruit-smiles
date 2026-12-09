@@ -144,12 +144,12 @@ test('OverflowJudge: a jar too full for 0.6 s warns; after the last drop settles
   assert.equal(k.settling, false);
 });
 
-test('Magnet: pulls for 3 seconds of game time', () => {
+test('Magnet: pulls for 4 seconds of game time', () => {
   const m = new Magnet();
   assert.equal(!!m.active(0), false);
   m.start(10);
-  assert.ok(m.active(12.9));
-  assert.ok(!m.active(13.1));
+  assert.ok(m.active(13.9));
+  assert.ok(!m.active(14.1));
   m.start(20);
   m.stop();
   assert.ok(!m.active(20.5));

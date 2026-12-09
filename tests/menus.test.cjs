@@ -97,7 +97,7 @@ describe('power-ups page', () => {
     assert.match(rows.find(r => r.name === 'Pop').what, /pop/i);
     assert.match(rows.find(r => r.name === 'Grow').what, /next one up/);
     assert.match(rows.find(r => r.name === 'Swap').what, /next/);
-    assert.match(rows.find(r => r.name === 'Magnet').what, /3 seconds/);
+    assert.match(rows.find(r => r.name === 'Magnet').what, /4 seconds/);
     assert.match(rows.find(r => r.name === 'Rainbow').what, /any fruit/);
     assert.match(await g.page.textContent('#powers .card > p'), /gift meter/);
     await g.close();
