@@ -58,6 +58,11 @@ const STILL = 60;
 // the power-ups that wait for a tap on a fruit
 const TAPPED = ['pop', 'grow', 'magnet'];
 
+// A fruit just made by a merge waits this long (s) before it can merge again. It's made where it merged, down in the
+// pile, often already touching its next twin: without the wait a chain of merges went off in a frame or two, each
+// link jumping the fruit down by its size, so it slammed down through the pile. With it, a chain goes pop, pop, pop.
+const RIPEN = 0.17;
+
 // Big fruit are hard to make, so two big fruit of a kind merge when they're nearly touching, not only touching: from
 // an orange up, a gap of less than 4% of their size counts (2½ units for oranges, 4½ for pumpkins: a pixel or few).
 // Two of them resting a hair apart, held by the fruit around them, would otherwise never merge.
@@ -286,6 +291,7 @@ export class Game {
         ang,
       );
       n.w = (a.w + b.w) * 0.3;
+      n.ripe = clock.time + RIPEN;
       n.mood = 'happy';
       n.moodT = clock.time + 1;
       n.sqT = clock.time;
@@ -704,7 +710,16 @@ export class Game {
       },
       // matching fruit merge the moment they touch, anywhere, up above the line too
       touched(a, b) {
-        if (!game.over && !game.noMerge && !a.doom && !b.doom && ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)) {
+        const time = game.clock.time;
+        if (
+          !game.over &&
+          !game.noMerge &&
+          !a.doom &&
+          !b.doom &&
+          !(a.ripe > time) &&
+          !(b.ripe > time) &&
+          ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)
+        ) {
           game.merge(a, b);
           return true;
         }

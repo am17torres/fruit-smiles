@@ -314,3 +314,23 @@ test('the Magnet on a fruit with no twin says so, and waits for another tap; tap
     assert.equal(game.mode, '');
     assert.equal(game.rewards.pw.magnet, 1);
   }));
+
+test('a chain of merges goes pop, pop, pop: a fruit just made by a merge waits a moment before it merges again', () =>
+  withSeed(17, () => {
+    const { game } = playing();
+    // a kiwi on the floor and a plum resting beside it, against it; another plum falls on that one
+    game.spawn(KIWI, JW / 2, JH - rad(KIWI));
+    const p = game.spawn(PLUM, JW / 2 + rad(KIWI) + rad(PLUM), JH - rad(PLUM));
+    run(game, 1);
+    const at = [];
+    game.events.on('merged', t => at.push([T[t][0], game.clock.time]));
+    game.spawn(PLUM, p.x, p.y - 2 * rad(PLUM) - 40);
+    run(game, 2);
+    assert.deepEqual(
+      at.map(m => m[0]),
+      ['Plum', 'Kiwi'],
+      'the two plums make a kiwi, which meets the kiwi beside it and they make an apple',
+    );
+    const wait = at[1][1] - at[0][1];
+    assert.ok(wait >= 0.17 && wait < 0.4, `the second ${wait.toFixed(2)} s after the first: a beat, not a frame`);
+  }));

@@ -18,6 +18,7 @@ export class Fruit extends Body {
   mag; // the fruit a Magnet pulls it towards
   tip; // an oval turning end down into a gap: { to (the angle), until (game time) } (see tipping.js)
   tipAt; // when and where it was last tried for a gap, and whether it tipped: { x, y, time, tipped }
+  ripe; // made by a merge: the game time it can merge from (see RIPEN in game.js)
   // the Blender's whirl: its place in the jar, angle, lift and radius in the spin, height, size before, depth, dizzy face
   order;
   pa;
