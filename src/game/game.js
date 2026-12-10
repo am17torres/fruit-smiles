@@ -256,16 +256,17 @@ export class Game {
     this.danger.dropped(this.clock.time);
   }
 
-  // Two fruit merge into the next size up (two pumpkins: a Mega splash). The new fruit is made where the newer of the
-  // two was: a fruit you drop merges where it landed, on its twin, and grows there, pushing its neighbours aside,
-  // instead of appearing down in the pile where its twin was. A merged fruit is the newer one when it meets its next
-  // twin, so a chain of merges stays where it began.
+  // Two fruit merge into the next size up (two pumpkins: a Mega splash). The new fruit is made in the column of the
+  // newer of the two, as deep as the lower one: a fruit you drop merges in the column you dropped it in (where you aim
+  // is yours to choose), down where its twin was, and grows there, pushing its neighbours aside. Made on top instead,
+  // it fell a whole fruit into the gap below and sent its neighbours flying. A merged fruit is the newer one when it
+  // meets its next twin, so a chain of merges stays in its column.
   merge(a, b) {
     const { clock, scores, particles, announcer } = this;
     a.dead = b.dead = true;
     const t = a.t < 0 ? b.t : a.t,
-      at = b.born > a.born || (b.born === a.born && b.id > a.id) ? b : a,
-      { x, y } = at;
+      x = (b.born > a.born || (b.born === a.born && b.id > a.id) ? b : a).x,
+      y = Math.max(a.y, b.y);
     const wa = (a.R * a.R) / (1 + Math.hypot(a.vx, a.vy) / STILL),
       wb = (b.R * b.R) / (1 + Math.hypot(b.vx, b.vy) / STILL);
     scores.merged(clock.time, this.party ? FruitParty.MAX : Infinity);
