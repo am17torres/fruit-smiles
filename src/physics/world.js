@@ -120,6 +120,17 @@ export class PhysicsWorld {
     }
   }
 
+  // whether a and b touch, or come less than pad apart (for a listener weighing one touch against another)
+  touching(a, b, pad = 0) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      rs = a.e + b.e + pad;
+    if (dx * dx + dy * dy >= rs * rs) return false;
+    a.place();
+    b.place();
+    return a.P.some(pa => b.P.some(pb => overlap(pa, pb, pad)));
+  }
+
   // every part of a against every part of b: the listener hears of the first touch, or of the first pair of parts
   // less than pad apart (and may take the pair), then each touching pair of parts gets its own contact, remembered
   // under its own key for the warm start

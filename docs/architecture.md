@@ -72,7 +72,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `shapes.js`: `FruitShapes`, each tier's parts in the current style.
 - `world.js`: `PhysicsWorld`, the bodies and the contact solver. It has a contact listener: `touched` (which may merge
   a pair), `near` (how close two bodies must come for `touched` to be asked: big fruit of a kind merge a hair apart),
-  `impact`, `landed` and `beforeStep`.
+  `impact`, `landed` and `beforeStep`. `touching(a, b, pad)` lets the listener weigh one touch against another (a
+  fruit touching two of its kind merges with the lower one).
 
 `game/`: the rules of play.
 
@@ -281,7 +282,7 @@ gets `pause`/`resume`. `main.js` closes the loop.
   change once parity against the original no longer matters.
 - **No silent sound object.** The unit tests don't need one, because the `Game` makes no sound. A Null Object `Sfx`
   would matter only for running the page headless without audio.
-- **Big classes.** `game.js` (744 lines), `fruit-painter.js` (611), `jar-renderer.js` (501), `instant-replay.js`
+- **Big classes.** `game.js` (763 lines), `fruit-painter.js` (611), `jar-renderer.js` (501), `instant-replay.js`
   (539) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
   shockwave rules out of `Game`; the replay dialog out of `InstantReplay`; the tray out of `Hud`.
 - **Fruit art is a branch, not a Strategy.** `FruitPainter` checks `art.sheet` and draws a sprite or draws in vector.

@@ -52,7 +52,7 @@ import { UndoHistory } from './undo.js';
 import { JH, JW } from '../physics/units.js';
 import { PhysicsWorld } from '../physics/world.js';
 
-// a parent moving this fast (units/s) counts half as much as one at rest in where a merge happens (see merge)
+// a parent moving this fast (units/s) counts half as much as one at rest in how a merged fruit moves on (see merge)
 const STILL = 60;
 
 // the power-ups that wait for a tap on a fruit
@@ -68,6 +68,9 @@ const RIPEN = 0.17;
 // Two of them resting a hair apart, held by the fruit around them, would otherwise never merge.
 const NEAR_FROM = ORANGE,
   NEAR = 0.04;
+
+// how near a and b must come to merge: touching, or nearly for big fruit (see NEAR)
+const reach = (a, b) => (a.t === b.t && a.t >= NEAR_FROM ? a.r * NEAR : 0);
 
 // the shout when a merge makes one of the two biggest fruit
 const SHOUT = {
@@ -253,18 +256,18 @@ export class Game {
     this.danger.dropped(this.clock.time);
   }
 
-  // Two fruit merge into the next size up where they meet (two pumpkins: a Mega splash). The new fruit takes the place
-  // of the parent that was still: each parent counts by its size and by how still it was, so a fruit dropped onto one
-  // resting in the pile merges into that one's place, down in the pile, and grows there, pushing its neighbours aside,
-  // instead of popping up half way between the two. Two fruit at rest side by side meet in the middle.
+  // Two fruit merge into the next size up (two pumpkins: a Mega splash). The new fruit is made where the newer of the
+  // two was: a fruit you drop merges where it landed, on its twin, and grows there, pushing its neighbours aside,
+  // instead of appearing down in the pile where its twin was. A merged fruit is the newer one when it meets its next
+  // twin, so a chain of merges stays where it began.
   merge(a, b) {
     const { clock, scores, particles, announcer } = this;
     a.dead = b.dead = true;
-    const t = a.t < 0 ? b.t : a.t;
+    const t = a.t < 0 ? b.t : a.t,
+      at = b.born > a.born || (b.born === a.born && b.id > a.id) ? b : a,
+      { x, y } = at;
     const wa = (a.R * a.R) / (1 + Math.hypot(a.vx, a.vy) / STILL),
-      wb = (b.R * b.R) / (1 + Math.hypot(b.vx, b.vy) / STILL),
-      x = (a.x * wa + b.x * wb) / (wa + wb),
-      y = (a.y * wa + b.y * wb) / (wa + wb);
+      wb = (b.R * b.R) / (1 + Math.hypot(b.vx, b.vy) / STILL);
     scores.merged(clock.time, this.party ? FruitParty.MAX : Infinity);
     const base = (((t + 1) * (t + 2)) / 2) * 2;
     let gain = base * scores.combo;
@@ -695,6 +698,34 @@ export class Game {
     }
   }
 
+  // whether a and b may merge now: a pair of a kind (or a Rainbow and a fruit), both ripe, in a game that's on
+  #mergeable(a, b) {
+    const time = this.clock.time;
+    return (
+      !this.over &&
+      !this.noMerge &&
+      !a.doom &&
+      !b.doom &&
+      !(a.ripe > time) &&
+      !(b.ripe > time) &&
+      ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)
+    );
+  }
+
+  // whether a touches a fruit lower down than b (y grows downwards) that it could merge with instead
+  #lowerTwin(a, b) {
+    return this.physics.bodies.some(
+      c =>
+        c !== a &&
+        c !== b &&
+        !c.dead &&
+        !c.ghost &&
+        c.y > b.y &&
+        this.#mergeable(a, c) &&
+        this.physics.touching(a, c, reach(a, c)),
+    );
+  }
+
   // how the game takes part in the physics (see physics/world.js)
   #contactRules() {
     const game = this;
@@ -705,25 +736,13 @@ export class Game {
         game.tipper.steer(game.physics.bodies, game.clock.time);
       },
       // big fruit of a kind are asked about once they're nearly touching (see NEAR)
-      near(a, b) {
-        return a.t === b.t && a.t >= NEAR_FROM ? a.r * NEAR : 0;
-      },
-      // matching fruit merge the moment they touch, anywhere, up above the line too
+      near: reach,
+      // matching fruit merge the moment they touch, anywhere, up above the line too; a fruit touching two it could
+      // merge with merges with the lower one (that pair is asked too, in the same step)
       touched(a, b) {
-        const time = game.clock.time;
-        if (
-          !game.over &&
-          !game.noMerge &&
-          !a.doom &&
-          !b.doom &&
-          !(a.ripe > time) &&
-          !(b.ripe > time) &&
-          ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)
-        ) {
-          game.merge(a, b);
-          return true;
-        }
-        return false;
+        if (!game.#mergeable(a, b) || game.#lowerTwin(a, b) || game.#lowerTwin(b, a)) return false;
+        game.merge(a, b);
+        return true;
       },
       impact(a, b, vn, nx, ny) {
         const ang = Math.atan2(ny, nx);

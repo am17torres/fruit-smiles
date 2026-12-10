@@ -145,7 +145,7 @@ test('a new game empties the jar and resets the score, and keeps the record', ()
     assert.equal(game.records.score, 1234);
   }));
 
-test('a fruit dropped onto one of its kind merges in that one’s place, and grows there instead of hopping up', () =>
+test('a fruit dropped onto one of its kind merges where it landed, not down in that one’s place, and never hops up', () =>
   withSeed(11, () => {
     const { game } = playing();
     const rest = game.spawn(PLUM, JW / 2, JH - rad(PLUM) * game.shapes.below(PLUM), 0, 0, null, 0);
@@ -153,23 +153,55 @@ test('a fruit dropped onto one of its kind merges in that one’s place, and gro
     const { x, y } = rest;
     game.hand.held = PLUM;
     dropAt(game, JW / 2 + 10);
-    let born;
+    const dropped = game.physics.bodies.find(b => b !== rest && b.t === PLUM);
+    let born, last;
     for (let i = 0; i < 120 && !born; i++) {
+      last = { x: dropped.x, y: dropped.y };
       game.step(1 / 60);
       born = game.physics.bodies.find(b => b.t === PLUM + 1);
     }
     assert.ok(born, 'they merged');
-    // half way between the two would be most of a plum higher up
     assert.ok(
-      Math.hypot(born.x - x, born.y - y) < rad(PLUM) * 0.2,
-      `born at ${born.x}, ${born.y}; the plum was at ${x}, ${y}`,
+      Math.hypot(born.x - last.x, born.y - last.y) < rad(PLUM) * 0.2,
+      `born at ${born.x}, ${born.y}; the dropped plum was at ${last.x}, ${last.y}`,
     );
-    let top = born.y;
+    assert.ok(Math.hypot(born.x - x, born.y - y) > rad(PLUM), 'not where the plum in the jar was');
+    const y0 = born.y;
+    let top = y0;
     for (let i = 0; i < 90; i++) {
       game.step(1 / 60);
       top = Math.min(top, born.y);
     }
-    assert.ok(top > born.y - 3, `it never rose above where it rests (${top} vs ${born.y})`);
+    assert.ok(top > y0 - 3, `it never rose above where it was made (${top} vs ${y0})`);
+    assert.ok(born.y > y0 + rad(PLUM) * 0.5, `then it settled into the gap its twin left (${y0} to ${born.y})`);
+  }));
+
+test('a fruit that touches two of its kind merges with the lower one', () =>
+  withSeed(11, () => {
+    const { game } = playing();
+    game.noMerge = true;
+    const r = rad(ORANGE),
+      rc = rad(COCO);
+    // the higher orange sits on a coconut, the lower one on the floor; the higher one is in the jar first, so it's
+    // the first pair the physics finds
+    game.spawn(COCO, JW - rc, JH - rc, 0, 0, null, 0);
+    const high = game.spawn(ORANGE, JW - rc, JH - 2 * rc - r, 0, 0, null, 0);
+    const low = game.spawn(ORANGE, JW - 2 * rc - r - 20, JH - r, 0, 0, null, 0);
+    run(game, 1);
+    // a third orange just touching both, above them
+    const mx = (low.x + high.x) / 2,
+      my = (low.y + high.y) / 2,
+      half = Math.hypot(high.x - low.x, high.y - low.y) / 2,
+      d = 2 * r - 1,
+      h = Math.sqrt(d * d - half * half),
+      ux = (high.x - low.x) / (2 * half),
+      uy = (high.y - low.y) / (2 * half);
+    const dropped = game.spawn(ORANGE, mx + uy * h, my - ux * h, 0, 0, null, 0);
+    assert.ok(game.physics.touching(dropped, low) && game.physics.touching(dropped, high), 'it touches both');
+    game.noMerge = false;
+    game.step(1 / 60);
+    assert.ok(dropped.dead && low.dead, 'it merged with the lower one');
+    assert.ok(!high.dead, 'the higher one is still there');
   }));
 
 // two fruit t lying on the floor `gap` apart, side by side, after half a second: the tiers in the jar
