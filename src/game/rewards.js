@@ -1,4 +1,6 @@
-// The power-ups in hand, and the rewards the score earns: one more at each threshold, each threshold further on.
+// The power-ups in hand, and the rewards the score earns: one more at each threshold, each a little further on than
+// the last (the gap grows by a tenth, plus 600: 500, 1,150, 1,865, 2,652, 3,517...). Points come at a steady rate, about
+// 35 a drop, so that is a power-up every 20 to 30 drops all game. (It grew by 45% each time: by the seventh, 80 drops.)
 // Rewards are random, but a power-up given recently is less likely to come straight back: the one just given is a fifth
 // as likely as usual, the one before that half, the one before that 80%, then back to normal. Repeats still happen,
 // less often. Each game starts with no history.
@@ -36,7 +38,7 @@ export class Rewards {
     const got = [];
     while (score >= this.nextPower) {
       this.powerFrom = this.nextPower;
-      this.nextPower += Math.round(this.nextPower * 0.45 + 350);
+      this.nextPower += Math.round(this.nextPower * 0.1 + 600);
       const k = this.#pick();
       this.recent = [...this.recent, k].slice(-RECENT.length);
       this.pw[k]++;

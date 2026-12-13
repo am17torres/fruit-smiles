@@ -20,12 +20,13 @@ export function supportPoint(b, nx, ny) {
   return [px * b.c - py * b.s, px * b.s + py * b.c];
 }
 
-// overlap of parts a and b (each one ellipse or circle): [nx,ny,depth] with the normal pointing from a to b, or null if apart
-export function overlap(a, b) {
+// overlap of parts a and b (each one ellipse or circle): [nx,ny,depth] with the normal pointing from a to b, or null if apart.
+// With pad, parts less than pad apart count too, as if each were pad/2 bigger (the depth then includes pad).
+export function overlap(a, b, pad = 0) {
   const dx = b.x - a.x,
     dy = b.y - a.y;
   if (a.round && b.round) {
-    const rs = a.hx + b.hx,
+    const rs = a.hx + b.hx + pad,
       d2 = dx * dx + dy * dy;
     if (d2 >= rs * rs) return null;
     const d = Math.sqrt(d2) || 0.01;
@@ -34,7 +35,7 @@ export function overlap(a, b) {
   const f = th => {
     const c = Math.cos(th),
       s = Math.sin(th);
-    return extent(a, c, s) + extent(b, c, s) - dx * c - dy * s;
+    return extent(a, c, s) + extent(b, c, s) + pad - dx * c - dy * s;
   };
   const t0 = Math.atan2(dy, dx),
     st = Math.PI / 8;

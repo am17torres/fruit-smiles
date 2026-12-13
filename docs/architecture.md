@@ -71,7 +71,9 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `body.js`: `Body`, with its pose, motion and parts.
 - `shapes.js`: `FruitShapes`, each tier's parts in the current style.
 - `world.js`: `PhysicsWorld`, the bodies and the contact solver. It has a contact listener: `touched` (which may merge
-  a pair), `impact`, `landed` and `beforeStep`.
+  a pair), `near` (how close two bodies must come for `touched` to be asked: big fruit of a kind merge a hair apart),
+  `impact`, `landed` and `beforeStep`. `touching(a, b, pad)` lets the listener weigh one touch against another (a
+  fruit touching two of its kind merges with the lower one).
 
 `game/`: the rules of play.
 
@@ -79,13 +81,16 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `fruit.js`: `Fruit extends Body`, adding tier, mood and squash.
 - `hand.js`: the fruit in hand and the next one.
 - `scores.js`: `Scoreboard` (score, combos, stars) and `RecordBook` (the best game, saved).
-- `rewards.js`: power-ups in hand, and the score thresholds that earn them.
+- `rewards.js`: power-ups in hand, and the score thresholds that earn them (each gap a tenth more, plus 600).
 - `undo.js`: `UndoHistory`, the memento of the jar before the last drop.
 - `overflow.js`: `OverflowJudge`, which decides when a jar too full ends the game.
 - `effects.js`: particles, the announcer (words in the jar) and screen shake.
+- `tipping.js`: `Tipper`, which turns a full-grown oval resting across a gap it fits end first, and can sink a third of its
+  size into, so that end goes down.
 - `demos.js`: the demo jars.
 - `specials/`: `Shockwave` (Mega splash), `FruitParty`, `Blender`, `Magnet`. Each is a small state object with its own
-  lifecycle.
+  lifecycle. `Hop` (`hop.js`) is a fruit hopping over the pile onto its twin: quick in a Fruit Party, a slow float
+  for the Magnet.
 
 `render/`: canvas drawing.
 
@@ -113,8 +118,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 `replay/`:
 
-- `instant-replay.js`: `InstantReplay`: records frames into a pool, then shows the replay dialog with badges for the
-  power-ups used, and saves the clip.
+- `instant-replay.js`: `InstantReplay`: records frames into a pool, from just before the drop before last (a wait with
+  nothing moving cut to a moment), then shows the replay dialog with badges for the power-ups used, and saves the clip.
 - `gif.js`, `webp.js`: the encoders, chosen by format (Strategy).
 - `bytes.js`: `ByteWriter`.
 
@@ -140,7 +145,7 @@ some sounds draw random numbers, and the parity probe checks the order of every 
 |---|---|
 | `Sfx.listen` (`audio/sfx.js`) | dropped, bonk, merged, cheer, boom, shockPop, partyWon, warning, powerUsed, powerReturned, partyStarted, partyHop, blendStarted, gurgle, kept, gameOver |
 | `Hud.listen` (`ui/hud.js`) | changed, handChanged, seen, starWon, rewarded, unlocked, mode, newGame, undone |
-| `InstantReplay.listen` (`replay/instant-replay.js`) | powerUsed, powerReturned (the badges) |
+| `InstantReplay.listen` (`replay/instant-replay.js`) | powerUsed, powerReturned (the badges), dropped (where the clip starts) |
 | `Session.listen` (`ui/session.js`) | revived, gameOver |
 
 ## One frame, one tap
@@ -151,7 +156,8 @@ Each frame, `FrameLoop`:
 2. Takes dt from the wall clock, capped at 34 ms. If paused, it draws and stops there.
 3. `game.step(dt)`:
    - Advances the game clock.
-   - Runs the physics in substeps of at most 1/240 s, or runs the Blender instead.
+   - Runs the physics in substeps of at most 1/240 s, then lets the `Tipper` look for ovals lying across gaps; or runs
+     the Blender instead.
    - Updates the Fruit Party, the shockwave, the hand, the shake, the particles and the words.
    - Asks the overflow judge.
 4. `hud.drawLegend()`, if it is out of date.
@@ -202,8 +208,8 @@ gets `pause`/`resume`. `main.js` closes the loop.
    power-ups page to `PDESC`.
 2. `game/rewards.js`: add the key to the zero counts in `newGame()`. `#pick()` already draws over `PNAME`.
 3. `game/game.js`, `usePower(k)`: add its branch. Add its effect on the game's state, then the shared end
-   (`rewards.pw[k]--`, `changed`, `powerUsed`) runs for it. A power-up that waits for a tap goes with `pop`/`grow`,
-   through `setMode(k)` and `tap()`.
+   (`rewards.pw[k]--`, `changed`, `powerUsed`) runs for it. A power-up that waits for a tap goes in `TAPPED` with
+   `pop`, `grow` and `magnet`, through `setMode(k)` and `tap()`, and its hint in `HINT` (`ui/hud.js`).
 4. `audio/sfx.js`, `power(k)`: its sound.
 5. Free, from `PW`: its tray button (`Hud.buildTray`, `#p_<key>`), its click (`Controls`), its row on the power-ups page
    (`Guide`) and its replay badge (`InstantReplay`).
@@ -276,8 +282,8 @@ gets `pause`/`resume`. `main.js` closes the loop.
   change once parity against the original no longer matters.
 - **No silent sound object.** The unit tests don't need one, because the `Game` makes no sound. A Null Object `Sfx`
   would matter only for running the page headless without audio.
-- **Big classes.** `game.js` (655 lines), `fruit-painter.js` (611), `jar-renderer.js` (499), `instant-replay.js`
-  (494) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
+- **Big classes.** `game.js` (763 lines), `fruit-painter.js` (611), `jar-renderer.js` (501), `instant-replay.js`
+  (539) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
   shockwave rules out of `Game`; the replay dialog out of `InstantReplay`; the tray out of `Hud`.
 - **Fruit art is a branch, not a Strategy.** `FruitPainter` checks `art.sheet` and draws a sprite or draws in vector.
   A third kind of art (animated, say) would be the time to make each a painter object behind one interface.

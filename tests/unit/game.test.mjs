@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { T } from '../../src/content/fruits.js';
+import { APPLE, COCO, DRAGON, KIWI, LIME, ORANGE, PINE, PLUM, T, rad } from '../../src/content/fruits.js';
+import { GEO } from '../../src/content/geometry.js';
 import { JH, JW } from '../../src/physics/units.js';
 import { dropAt, playing, run, state, withSeed } from './support.mjs';
 
@@ -142,4 +143,262 @@ test('a new game empties the jar and resets the score, and keeps the record', ()
     assert.equal(game.physics.bodies.length, 0);
     assert.equal(game.scores.score, 0);
     assert.equal(game.records.score, 1234);
+  }));
+
+test('a fruit dropped onto one of its kind merges in the column it was dropped in, down where that one was, and never hops up', () =>
+  withSeed(11, () => {
+    const { game } = playing();
+    const rest = game.spawn(PLUM, JW / 2, JH - rad(PLUM) * game.shapes.below(PLUM), 0, 0, null, 0);
+    run(game, 1);
+    const { x, y } = rest;
+    game.hand.held = PLUM;
+    dropAt(game, JW / 2 + 10);
+    const dropped = game.physics.bodies.find(b => b !== rest && b.t === PLUM);
+    let born, last;
+    for (let i = 0; i < 120 && !born; i++) {
+      last = { x: dropped.x, y: dropped.y };
+      game.step(1 / 60);
+      born = game.physics.bodies.find(b => b.t === PLUM + 1);
+    }
+    assert.ok(born, 'they merged');
+    assert.ok(Math.abs(born.x - last.x) < rad(PLUM) * 0.2, `born at x ${born.x}; the dropped plum was at ${last.x}`);
+    assert.ok(Math.abs(last.x - x) > 5, `the dropped plum landed off to one side (${last.x} vs ${x})`);
+    // half way between the two would be most of a plum higher up
+    assert.ok(Math.abs(born.y - y) < rad(PLUM) * 0.2, `born at y ${born.y}; the plum in the jar was at ${y}`);
+    let top = born.y;
+    for (let i = 0; i < 90; i++) {
+      game.step(1 / 60);
+      top = Math.min(top, born.y);
+    }
+    assert.ok(top > born.y - 3, `it never rose above where it rests (${top} vs ${born.y})`);
+  }));
+
+test('a fruit that touches two of its kind merges with the lower one', () =>
+  withSeed(11, () => {
+    const { game } = playing();
+    game.noMerge = true;
+    const r = rad(ORANGE),
+      rc = rad(COCO);
+    // the higher orange sits on a coconut, the lower one on the floor; the higher one is in the jar first, so it's
+    // the first pair the physics finds
+    game.spawn(COCO, JW - rc, JH - rc, 0, 0, null, 0);
+    const high = game.spawn(ORANGE, JW - rc, JH - 2 * rc - r, 0, 0, null, 0);
+    const low = game.spawn(ORANGE, JW - 2 * rc - r - 20, JH - r, 0, 0, null, 0);
+    run(game, 1);
+    // a third orange just touching both, above them
+    const mx = (low.x + high.x) / 2,
+      my = (low.y + high.y) / 2,
+      half = Math.hypot(high.x - low.x, high.y - low.y) / 2,
+      d = 2 * r - 1,
+      h = Math.sqrt(d * d - half * half),
+      ux = (high.x - low.x) / (2 * half),
+      uy = (high.y - low.y) / (2 * half);
+    const dropped = game.spawn(ORANGE, mx + uy * h, my - ux * h, 0, 0, null, 0);
+    assert.ok(game.physics.touching(dropped, low) && game.physics.touching(dropped, high), 'it touches both');
+    game.noMerge = false;
+    game.step(1 / 60);
+    assert.ok(dropped.dead && low.dead, 'it merged with the lower one');
+    assert.ok(!high.dead, 'the higher one is still there');
+  }));
+
+// two fruit t lying on the floor `gap` apart, side by side, after half a second: the tiers in the jar
+function pairApart(t, gap) {
+  const { game } = playing();
+  const parts = GEO[t].parts,
+    r = rad(t),
+    left = -Math.min(...parts.map(([px, , k]) => px - k)) * r,
+    right = Math.max(...parts.map(([px, , k]) => px + k)) * r,
+    y = JH - r * game.shapes.below(t);
+  game.spawn(t, JW / 2 - right - gap / 2, y, 0, 0, null, 0);
+  game.spawn(t, JW / 2 + left + gap / 2, y, 0, 0, null, 0);
+  run(game, 0.5);
+  return game.physics.bodies.map(b => b.t);
+}
+
+test('two big fruit of a kind merge when a hair apart; smaller ones, or ones further apart, wait to touch', () =>
+  withSeed(12, () => {
+    assert.deepEqual(pairApart(COCO, 2), [COCO + 1], 'coconuts 2 units apart merge');
+    assert.deepEqual(pairApart(ORANGE, 1.5), [ORANGE + 1], 'so do oranges 1.5 apart');
+    assert.deepEqual(pairApart(COCO, 5), [COCO, COCO], 'coconuts 5 apart stay as they are');
+    assert.deepEqual(pairApart(KIWI, 1), [KIWI, KIWI], 'kiwis wait until they touch');
+    assert.deepEqual(pairApart(KIWI, -1), [KIWI + 1], 'and then merge');
+  }));
+
+// a dragon fruit lying on its side, dropped at (x, y) across the gap between fruit l and r, each against a wall: where
+// it is three seconds later, with ovals tipping into gaps (tipping 'on'), not ('off'), or tipping, but with the dragon
+// fruit taken all along for one still growing ('growing')
+function dragonAcross(l, r, x, y, tipping) {
+  const { game } = playing();
+  game.noMerge = true;
+  let d;
+  const check = game.tipper.check.bind(game.tipper);
+  game.tipper.check = (bodies, time) => {
+    if (tipping === 'off') return;
+    const R = d?.R;
+    if (d && tipping === 'growing') d.R = d.r + 1;
+    check(bodies, time);
+    if (d) d.R = R;
+  };
+  game.spawn(l, rad(l), JH - rad(l));
+  game.spawn(r, JW - rad(r), JH - rad(r));
+  run(game, 1);
+  d = game.spawn(DRAGON, x, y, 0, 0, null, Math.PI / 2);
+  run(game, 3);
+  return { d, y: d.y, toEnd: game.tipper.toEnd(d) };
+}
+// a deep gap: between a kiwi and a pineapple, the dragon fruit fits end first and sinks half its size
+const deep = tipping =>
+  dragonAcross(KIWI, PINE, (2 * rad(KIWI) + JW - 2 * rad(PINE)) / 2, JH - 2 * rad(KIWI) - rad(DRAGON), tipping);
+
+test('an oval lying across a gap it fits end first turns that end down and slides in', () =>
+  withSeed(13, () => {
+    const lying = deep('off'),
+      tipped = deep('on');
+    assert.ok(Math.abs(lying.toEnd) > 1, 'without tipping it stays lying across the gap');
+    assert.ok(Math.abs(tipped.toEnd) < 0.6, `tipped end down, near enough (${tipped.toEnd.toFixed(2)} radians off)`);
+    assert.ok(
+      tipped.y > lying.y + rad(DRAGON) / 3,
+      `and sits lower: ${tipped.y.toFixed(0)} against ${lying.y.toFixed(0)}`,
+    );
+  }));
+
+test('a gap it could sink into only a little is not worth turning for', () =>
+  withSeed(13, () => {
+    // between an orange and an apple, end down it would reach the floor after a quarter of its size
+    const { d, toEnd } = dragonAcross(ORANGE, APPLE, JW / 2, JH - 2 * rad(ORANGE) - 30, 'on');
+    assert.ok(Math.abs(toEnd) > 1, `it stays lying across (${toEnd.toFixed(2)} radians from end down)`);
+    assert.equal(d.tipAt?.tipped, false, 'it was tried, and found no gap worth it');
+  }));
+
+test('a fruit still growing (just made by a merge) is not tipped', () =>
+  withSeed(13, () => {
+    // at its small size it would fit, turn, then grow and be pushed back up, standing on end where it was
+    const { d, toEnd } = deep('growing');
+    assert.ok(Math.abs(toEnd) > 1, `it stays lying across the gap (${toEnd.toFixed(2)} radians from end down)`);
+    assert.equal(d.tipAt, undefined, 'never tried');
+  }));
+
+test('an oval lying on the floor, or on a flat bed of fruit, stays lying', () =>
+  withSeed(14, () => {
+    const { game } = playing();
+    game.noMerge = true;
+    const lime = game.spawn(LIME, JW / 2, JH - rad(LIME) * game.shapes.below(LIME), 0, 0, null, 0);
+    run(game, 3);
+    assert.ok(Math.abs(Math.abs(game.tipper.toEnd(lime)) - Math.PI / 2) < 0.2, 'lying on its long side');
+    assert.equal(lime.tip, undefined, 'it never tipped');
+    assert.equal(game.tipper.toEnd(game.spawn(ORANGE, 100, 100)), 0, 'an orange is no oval');
+  }));
+
+// a coconut against each wall, on the floor, with fruit of four other kinds stacked between them, and a Magnet in hand:
+// the game, what it heard, and the two coconuts
+function coconutsApart() {
+  const { game, heard } = playing();
+  const l = game.spawn(COCO, rad(COCO), JH - rad(COCO)),
+    r = game.spawn(COCO, JW - rad(COCO), JH - rad(COCO));
+  [LIME, PLUM, KIWI, APPLE].forEach((t, i) => game.spawn(t, JW / 2, JH - 40 - i * 90));
+  run(game, 2);
+  game.rewards.pw.magnet = 1;
+  return { game, heard, l, r };
+}
+
+test('the Magnet: tap a fruit, and its twin floats over the pile onto it and they squish; the rest pull', () =>
+  withSeed(15, () => {
+    const { game, heard, l, r } = coconutsApart();
+    const names = () => game.physics.bodies.map(b => T[b.t][0]).sort();
+    assert.deepEqual(names(), ['Apple', 'Coconut', 'Coconut', 'Kiwi', 'Lime', 'Plum'], 'the coconuts are held apart');
+    game.usePower('magnet');
+    assert.equal(game.mode, 'magnet', 'it waits for a tap on a fruit');
+    const at = { x: l.x, y: l.y };
+    game.tap(l.x, l.y);
+    assert.equal(game.mode, '');
+    assert.equal(game.rewards.pw.magnet, 0, 'used up');
+    assert.ok(heard.some(([k, p]) => k === 'powerUsed' && p === 'magnet'));
+    assert.ok(r.ghost, 'the twin across the jar floats over, through the fruit in its way');
+    assert.ok(game.magnet.active(game.clock.time), 'and every other fruit is pulled towards its match');
+    run(game, 1);
+    assert.deepEqual(names(), ['Apple', 'Kiwi', 'Lime', 'Pineapple', 'Plum'], 'the two coconuts made a pineapple');
+    const pine = game.physics.bodies.find(b => b.t === COCO + 1);
+    assert.ok(
+      Math.abs(pine.x - at.x) < rad(COCO) / 2,
+      `where the coconut tapped was: ${pine.x.toFixed(0)}, ${at.x.toFixed(0)}`,
+    );
+    run(game, 2.5);
+    assert.ok(game.magnet.active(game.clock.time), 'the pull goes on');
+    run(game, 0.6);
+    assert.ok(!game.magnet.active(game.clock.time), 'for 4 seconds');
+  }));
+
+test('the Magnet on a fruit with no twin says so, and waits for another tap; tapping its button again puts it away', () =>
+  withSeed(16, () => {
+    const { game } = coconutsApart();
+    const kiwi = game.physics.bodies.find(b => b.t === KIWI);
+    game.usePower('magnet');
+    game.tap(kiwi.x, kiwi.y);
+    assert.ok(
+      game.announcer.texts.some(t => t.txt === 'No twin in the jar'),
+      'it says so',
+    );
+    assert.equal(game.mode, 'magnet', 'still waiting');
+    assert.equal(game.rewards.pw.magnet, 1, 'not used up');
+    assert.equal(game.magnet.hop, null);
+    game.usePower('magnet');
+    assert.equal(game.mode, '');
+    assert.equal(game.rewards.pw.magnet, 1);
+  }));
+
+test('a chain of merges goes pop, pop, pop: a fruit just made by a merge waits a moment before it merges again', () =>
+  withSeed(17, () => {
+    const { game } = playing();
+    // a kiwi on the floor and a plum resting beside it, against it; another plum falls on that one
+    game.spawn(KIWI, JW / 2, JH - rad(KIWI));
+    const p = game.spawn(PLUM, JW / 2 + rad(KIWI) + rad(PLUM), JH - rad(PLUM));
+    run(game, 1);
+    const at = [];
+    game.events.on('merged', t => at.push([T[t][0], game.clock.time]));
+    game.spawn(PLUM, p.x, p.y - 2 * rad(PLUM) - 40);
+    run(game, 2);
+    assert.deepEqual(
+      at.map(m => m[0]),
+      ['Plum', 'Kiwi'],
+      'the two plums make a kiwi, which meets the kiwi beside it and they make an apple',
+    );
+    const wait = at[1][1] - at[0][1];
+    assert.ok(wait >= 0.17 && wait < 0.4, `the second ${wait.toFixed(2)} s after the first: a beat, not a frame`);
+  }));
+
+test('while the Magnet works the jar settles softly into the gap the twin leaves; a fruit dropped meanwhile falls as usual', () =>
+  withSeed(18, () => {
+    const { game } = playing();
+    // a coconut on the floor at each side, the right one with a plum and a kiwi stacked on it
+    const l = game.spawn(COCO, rad(COCO), JH - rad(COCO)),
+      r = game.spawn(COCO, JW - rad(COCO), JH - rad(COCO));
+    const above = [
+      game.spawn(KIWI, r.x, r.y - rad(COCO) - rad(KIWI)),
+      game.spawn(PLUM, r.x, r.y - rad(COCO) - 2 * rad(KIWI) - rad(PLUM)),
+    ];
+    run(game, 2);
+    const y0 = above.map(b => b.y);
+    game.rewards.pw.magnet = 1;
+    game.usePower('magnet');
+    game.tap(l.x, l.y); // the right coconut floats away from under them
+    let fastest = 0;
+    for (let i = 0; i < 120; i++) {
+      game.step(1 / 60);
+      for (const b of above) fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
+    }
+    assert.ok(
+      above.every((b, i) => b.y > y0[i] + 50),
+      'they settled into the gap',
+    );
+    assert.ok(fastest < 250, `softly: never faster than ${fastest.toFixed(0)} units/s (falling that far: about 700)`);
+    // still pulling: a fruit dropped now falls at its usual speed
+    assert.ok(game.magnet.active(game.clock.time));
+    assert.ok(dropAt(game, JW / 2));
+    const d = game.physics.bodies[game.physics.bodies.length - 1];
+    let fall = 0;
+    for (let i = 0; i < 30; i++) {
+      game.step(1 / 60);
+      fall = Math.max(fall, d.vy);
+    }
+    assert.ok(fall > 500, `the dropped fruit fell at up to ${fall.toFixed(0)} units/s`);
   }));

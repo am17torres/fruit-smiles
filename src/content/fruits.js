@@ -21,8 +21,8 @@ export const T = [
   ['Pumpkin', 121.6, '#c9541c', '#86300a', 1.072, 0.94],
 ];
 
-// every fruit is played and drawn at 95% of the size listed above
-const FRUIT_SIZE = 0.95;
+// every fruit is played and drawn smaller than the size listed above: 5% smaller, then 2% more for room in the jar
+const FRUIT_SIZE = 0.95 * 0.98;
 
 T.forEach(f => (f[1] *= FRUIT_SIZE));
 

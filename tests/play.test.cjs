@@ -164,18 +164,18 @@ describe('fruit', () => {
     await g.close();
   });
 
-  test('each fruit is a steady step bigger than the last, and all (the rainbow too) are 5% smaller than they were', async () => {
+  test('each fruit is a steady step bigger than the last, and all (the rainbow too) are 5%, then 2% smaller than they were', async () => {
     const g = await openGame();
     const T = await g.page.evaluate(() => window.__fs.T);
     const was = [16.2, 23.8, 31.4, 39, 46.6, 55.1, 63.7, 72.2, 80.8, 93.1, 106.4, 121.6]; // already 5% under the first sizes
-    T.forEach((f, i) => assert.ok(Math.abs(f[1] / was[i] - 0.95) < 1e-9, `${f[0]}: ${f[1]} vs ${was[i]}`));
+    T.forEach((f, i) => assert.ok(Math.abs(f[1] / was[i] - 0.95 * 0.98) < 1e-9, `${f[0]}: ${f[1]} vs ${was[i]}`));
     for (let i = 1; i < T.length; i++) { const k = T[i][1] / T[i - 1][1]; assert.ok(k > 1.08 && k < 1.5, `${T[i][0]} is ${k.toFixed(2)}x ${T[i - 1][0]}`); }
     // the fruit in the jar are those sizes; a rainbow is strawberry-sized
     const r = await g.page.evaluate(n => { const f = window.__fs; f.clear(); f.noMerge = true;
       for (let t = -1; t < n; t++) f.spawn(t, f.JW / 2, 100);
       return f.balls().map(b => [b.t, b.r]); }, T.length);
     assert.equal(r.length, T.length + 1);
-    for (const [t, rad] of r) assert.ok(Math.abs(rad - was[t < 0 ? 1 : t] * 0.95) < 1e-9, `fruit ${t}: radius ${rad}`);
+    for (const [t, rad] of r) assert.ok(Math.abs(rad - was[t < 0 ? 1 : t] * 0.95 * 0.98) < 1e-9, `fruit ${t}: radius ${rad}`);
     await g.close();
   });
 

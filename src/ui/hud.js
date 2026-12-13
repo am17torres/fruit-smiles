@@ -11,6 +11,13 @@ import { clamp } from '../core/math.js';
 export const STAR =
   '<svg viewBox="0 0 24 24"><path d="M12 2.4l2.95 6.2 6.75.8-5 4.6 1.35 6.7L12 17.3l-6.05 3.4 1.35-6.7-5-4.6 6.75-.8z" fill="#ffc83d" stroke="#c98200" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// what the hint says while a power-up waits for a tap on a fruit
+const HINT = {
+  pop: 'Tap a fruit to pop it',
+  grow: 'Tap a fruit to grow it',
+  magnet: 'Tap a fruit to pull in its twin',
+};
+
 const mDim = () => (document.documentElement.classList.contains('side') ? 'height' : 'width');
 
 export class Hud {
@@ -69,9 +76,9 @@ export class Hud {
     el.classList.add('new');
   }
 
-  // a power-up that needs a fruit tapped is waiting for one (m: 'pop' or 'grow'), or no longer is (m: '')
+  // a power-up that needs a fruit tapped is waiting for one (m: 'pop', 'grow' or 'magnet'), or no longer is (m: '')
   #mode(m) {
-    $('hint').textContent = m === 'grow' ? 'Tap a fruit to grow it' : 'Tap a fruit to pop it';
+    $('hint').textContent = HINT[m] || HINT.pop;
     $('hint').style.display = m ? 'block' : 'none';
     this.refresh();
   }

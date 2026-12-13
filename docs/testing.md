@@ -5,7 +5,7 @@ rules of play in Node with no browser; the other suites open the game in headles
 
 | suite | file | covers | about |
 |---|---|---|---|
-| unit | `unit/*.test.mjs` | the Game driven by script (drops, merges, Undo, game over, rewards, determinism), its parts, the GIF encoder, and the shape of the code (layers, no cycles) | under 1 s |
+| unit | `unit/*.test.mjs` | the Game driven by script (drops, merges and near merges, ovals tipping into gaps, Undo, game over, rewards, determinism), its parts, the GIF encoder, and the shape of the code (layers, no cycles) | under 1 s |
 | meta | `meta.test.cjs` | link-preview tags, icons, manifest, the bundled font, the version stamps in `index.html` (no browser) | 1 s |
 | audio | `audio.test.cjs` | music, effects, the volume slider, interruptions | 30 s |
 | powerups | `powerups.test.cjs` | rewards, Blender, Fruit Party, Undo | 2 min |

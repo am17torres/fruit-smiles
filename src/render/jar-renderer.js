@@ -6,6 +6,7 @@
 import { T, rad } from '../content/fruits.js';
 import { clamp, rnd } from '../core/math.js';
 import { CX } from '../game/specials/blender.js';
+import { Magnet } from '../game/specials/magnet.js';
 import { HEAD, JH, JW } from '../physics/units.js';
 
 export class JarRenderer {
@@ -101,7 +102,7 @@ export class JarRenderer {
     ctx.restore();
     if (game.blend && game.blend.keep) this.#drawKeep(game.blend.keep);
     if (game.magnet.active(clock.time)) {
-      ctx.strokeStyle = 'rgba(255,77,109,' + (0.55 + 0.3 * Math.sin(clock.time * 12)) + ')';
+      ctx.strokeStyle = 'rgba(255,77,109,' + (0.5 + 0.2 * Math.sin(clock.time * 4)) + ')'; // a slow, soft pulse
       ctx.lineWidth = 4;
       ctx.setLineDash([3, 9]);
       ctx.lineCap = 'round';
@@ -224,7 +225,8 @@ export class JarRenderer {
       ly = dy / dl;
     const bl = (clock.time + b.blink) % 4 < 0.12;
     painter.paint(ctx, b.t, b.r, this.#moodOf(b), bl, lx * ca - ly * sa, lx * sa + ly * ca);
-    if (game.mode) {
+    // a power-up waits for a tap: the fruit it can be used on glow (for the Magnet, those with a twin)
+    if (game.mode && (game.mode !== 'magnet' || Magnet.twinOf(b, game.physics.bodies))) {
       const B = shapes.of(b.t).box;
       ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(clock.time * 10)) + ')';
       ctx.lineWidth = 3;

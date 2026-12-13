@@ -6,7 +6,7 @@
 // Events, and what they mean (arguments in brackets):
 //   changed                  the score, power-ups or state changed: the HUD should show it
 //   handChanged              the fruit in hand or the next one changed
-//   mode (m)                 a power-up now waits for a tap on a fruit ('pop', 'grow'), or no longer does ('')
+//   mode (m)                 a power-up now waits for a tap on a fruit ('pop', 'grow', 'magnet'), or no longer does ('')
 //   seen (t)                 the biggest fruit seen this game so far is t
 //   newGame                  a new game began (before `changed` and `handChanged`)
 //   dropped                  a fruit was dropped
@@ -31,7 +31,7 @@
 //   warning                  the jar is too full: one last drop
 //   gameOver                 the game is over (the score is final)
 
-import { MAX, PUMP, T, WM, rad } from '../content/fruits.js';
+import { MAX, ORANGE, PUMP, T, WM, rad } from '../content/fruits.js';
 import { PNAME } from '../content/powerups.js';
 import { Clock } from '../core/clock.js';
 import { clamp, rnd } from '../core/math.js';
@@ -47,9 +47,30 @@ import { Blender } from './specials/blender.js';
 import { Magnet } from './specials/magnet.js';
 import { FruitParty } from './specials/party.js';
 import { Shockwave } from './specials/shockwave.js';
+import { Tipper } from './tipping.js';
 import { UndoHistory } from './undo.js';
 import { JH, JW } from '../physics/units.js';
 import { PhysicsWorld } from '../physics/world.js';
+
+// a parent moving this fast (units/s) counts half as much as one at rest in how a merged fruit moves on (see merge)
+const STILL = 60;
+
+// the power-ups that wait for a tap on a fruit
+const TAPPED = ['pop', 'grow', 'magnet'];
+
+// A fruit just made by a merge waits this long (s) before it can merge again. It's made where it merged, down in the
+// pile, often already touching its next twin: without the wait a chain of merges went off in a frame or two, each
+// link jumping the fruit down by its size, so it slammed down through the pile. With it, a chain goes pop, pop, pop.
+const RIPEN = 0.17;
+
+// Big fruit are hard to make, so two big fruit of a kind merge when they're nearly touching, not only touching: from
+// an orange up, a gap of less than 4% of their size counts (2½ units for oranges, 4½ for pumpkins: a pixel or few).
+// Two of them resting a hair apart, held by the fruit around them, would otherwise never merge.
+const NEAR_FROM = ORANGE,
+  NEAR = 0.04;
+
+// how near a and b must come to merge: touching, or nearly for big fruit (see NEAR)
+const reach = (a, b) => (a.t === b.t && a.t >= NEAR_FROM ? a.r * NEAR : 0);
 
 // the shout when a merge makes one of the two biggest fruit
 const SHOUT = {
@@ -61,7 +82,7 @@ export class Game {
   playing = false; // a game is under way (not the title screen)
   over = false;
   paused = false;
-  mode = ''; // a power-up waiting for a tap on a fruit: 'pop' or 'grow'
+  mode = ''; // a power-up waiting for a tap on a fruit: 'pop', 'grow' or 'magnet'
   demo = false; // the jar is a demo's, and the game proper starts when it ends
   noMerge = false; // fruit don't merge (while a demo jar is built; tests)
   showShapes = false; // outline what collides (tests and tuning only)
@@ -88,6 +109,7 @@ export class Game {
     this.announcer = new Announcer(this.clock);
     this.shake = new Shake();
     this.magnet = new Magnet();
+    this.tipper = new Tipper(shapes);
     this.demos = new Demos(this);
     this.physics = new PhysicsWorld({ shapeOf: b => shapes.of(b.t), listener: this.#contactRules() });
   }
@@ -140,7 +162,9 @@ export class Game {
       } else {
         const n = Math.ceil(dt / (1 / 240));
         for (let i = 0; i < n; i++) this.physics.step(dt / n);
+        this.tipper.check(this.physics.bodies, this.clock.time);
         if (this.party && !this.party.update(dt)) this.#endParty();
+        this.magnet.update(dt);
         if (this.shock) this.#shockTick();
       }
     }
@@ -204,7 +228,16 @@ export class Game {
   // drops the fruit in hand where it's aimed, if a drop is allowed now
   drop() {
     const { hand, shapes } = this;
-    if (this.over || !this.playing || hand.cool > 0 || this.mode || this.blend || this.party || this.danger.settling)
+    if (
+      this.over ||
+      !this.playing ||
+      hand.cool > 0 ||
+      this.mode ||
+      this.blend ||
+      this.party ||
+      this.magnet.hop ||
+      this.danger.settling
+    )
       return;
     const r = rad(hand.held),
       hx = r * shapes.halfWidth(hand.held);
@@ -223,15 +256,19 @@ export class Game {
     this.danger.dropped(this.clock.time);
   }
 
-  // two fruit merge into the next size up where they meet (two pumpkins: a Mega splash)
+  // Two fruit merge into the next size up (two pumpkins: a Mega splash). The new fruit is made in the column of the
+  // newer of the two, as deep as the lower one: a fruit you drop merges in the column you dropped it in (where you aim
+  // is yours to choose), down where its twin was, and grows there, pushing its neighbours aside. Made on top instead,
+  // it fell a whole fruit into the gap below and sent its neighbours flying. A merged fruit is the newer one when it
+  // meets its next twin, so a chain of merges stays in its column.
   merge(a, b) {
     const { clock, scores, particles, announcer } = this;
     a.dead = b.dead = true;
-    const t = a.t < 0 ? b.t : a.t;
-    const wa = a.R * a.R,
-      wb = b.R * b.R,
-      x = (a.x * wa + b.x * wb) / (wa + wb),
-      y = (a.y * wa + b.y * wb) / (wa + wb);
+    const t = a.t < 0 ? b.t : a.t,
+      x = (b.born > a.born || (b.born === a.born && b.id > a.id) ? b : a).x,
+      y = Math.max(a.y, b.y);
+    const wa = (a.R * a.R) / (1 + Math.hypot(a.vx, a.vy) / STILL),
+      wb = (b.R * b.R) / (1 + Math.hypot(b.vx, b.vy) / STILL);
     scores.merged(clock.time, this.party ? FruitParty.MAX : Infinity);
     const base = (((t + 1) * (t + 2)) / 2) * 2;
     let gain = base * scores.combo;
@@ -247,8 +284,18 @@ export class Game {
         ang = this.shapes.of(nt).wide ? L : L - Math.PI / 2;
         ang = ((((ang + Math.PI / 2) % Math.PI) + Math.PI) % Math.PI) - Math.PI / 2;
       }
-      const n = this.spawn(nt, x, y, (a.vx + b.vx) * 0.25, Math.min(a.vy, b.vy) * 0.3 - 60, Math.max(a.r, b.r), ang);
+      // it moves on as its parents did, the still one counting most (no hop up)
+      const n = this.spawn(
+        nt,
+        x,
+        y,
+        ((a.vx * wa + b.vx * wb) / (wa + wb)) * 0.5,
+        ((a.vy * wa + b.vy * wb) / (wa + wb)) * 0.5,
+        Math.max(a.r, b.r),
+        ang,
+      );
       n.w = (a.w + b.w) * 0.3;
+      n.ripe = clock.time + RIPEN;
       n.mood = 'happy';
       n.moodT = clock.time + 1;
       n.sqT = clock.time;
@@ -362,15 +409,15 @@ export class Game {
 
   // ---------- power-ups ----------
 
-  // power-up k from the tray (not the Blender or a Fruit Party): Pop and Grow wait for a tap on a fruit (tapping them
-  // again takes that back); the others act at once. Tapping Rainbow again, before the rainbow drops, takes it back:
+  // power-up k from the tray (not the Blender or a Fruit Party): Pop, Grow and the Magnet wait for a tap on a fruit
+  // (tapping them again takes that back); the others act at once. Tapping Rainbow again, before the rainbow drops, takes it back:
   // your fruit returns and so does the power-up.
   usePower(k) {
     const { hand, rewards, clock } = this;
     if (this.over || !this.playing || this.paused || this.blend || this.party) return;
-    if (k === 'pop' || k === 'grow') {
+    if (TAPPED.includes(k)) {
       if (this.mode === k) this.setMode('');
-      else if (rewards.pw[k] > 0 && this.physics.bodies.length) this.setMode(k);
+      else if (rewards.pw[k] > 0 && this.physics.bodies.length && !this.magnet.hop) this.setMode(k);
       return;
     }
     // tapping Rainbow again, before the rainbow drops, takes it back: your fruit returns and so does the power-up
@@ -406,30 +453,44 @@ export class Game {
       this.events.emit('handChanged');
       hand.cool = Math.min(hand.cool, 0.2);
     }
-    if (k === 'magnet') {
-      this.magnet.start(clock.time);
-      for (const b of this.physics.bodies) {
-        b.mood = 'happy';
-        b.moodT = clock.time + 3;
-      }
-      this.announcer.say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
-    }
     rewards.pw[k]--;
     this.setMode('');
     this.events.emit('changed');
     this.events.emit('powerUsed', k);
   }
 
-  // A tap on the jar at (x,y). If Pop or Grow is waiting for one, it's used on the fruit there, if any. Returns whether
-  // the tap was theirs (and so not the start of an aim).
+  // A tap on the jar at (x,y). If Pop, Grow or the Magnet is waiting for one, it's used on the fruit there, if any.
+  // Returns whether the tap was theirs (and so not the start of an aim).
   tap(x, y) {
-    if (this.mode !== 'pop' && this.mode !== 'grow') return false;
-    const b = this.physics.bodies.find(b => b.contains(x, y, 6));
+    if (!TAPPED.includes(this.mode)) return false;
+    const b = this.physics.bodies.find(b => b.contains(x, y, 6) && !b.ghost);
     if (b) {
       if (this.mode === 'pop') this.#pop(b);
-      else this.#grow(b);
+      else if (this.mode === 'grow') this.#grow(b);
+      else this.#magnetOn(b);
     }
     return true;
+  }
+
+  // the Magnet on fruit b: its nearest twin floats onto it and they squish, and every other fruit is pulled towards the
+  // nearest one like it for a few seconds (see magnet.js). A fruit with no twin keeps the Magnet waiting for another tap.
+  #magnetOn(b) {
+    const m = Magnet.twinOf(b, this.physics.bodies),
+      time = this.clock.time;
+    if (!m) {
+      this.announcer.say(b.x, b.y - b.r, b.t < 0 ? 'A rainbow has no twin' : 'No twin in the jar', 20, '#fff');
+      return;
+    }
+    for (const o of this.physics.bodies) {
+      o.mood = 'happy';
+      o.moodT = time + 3;
+    }
+    this.magnet.hopOnto(this, b, m);
+    this.magnet.start(time);
+    this.announcer.say(JW / 2, JH * 0.4, 'Magnet!', 32, '#ff4d6d', true);
+    this.rewards.pw.magnet--;
+    this.setMode('');
+    this.events.emit('powerUsed', 'magnet');
   }
 
   #pop(b) {
@@ -509,7 +570,16 @@ export class Game {
   // ---------- the specials: Fruit Party and Blender ----------
 
   startParty() {
-    if (!this.rewards.pw.party || this.party || this.blend || this.over || !this.playing || this.paused || this.shock)
+    if (
+      !this.rewards.pw.party ||
+      this.party ||
+      this.blend ||
+      this.magnet.hop ||
+      this.over ||
+      !this.playing ||
+      this.paused ||
+      this.shock
+    )
       return;
     if (!FruitParty.pairIn(this.physics.bodies)) {
       this.announcer.say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
@@ -548,7 +618,16 @@ export class Game {
   }
 
   startBlend() {
-    if (!this.rewards.pw.blend || this.blend || this.party || this.shock || this.over || !this.playing || this.paused)
+    if (
+      !this.rewards.pw.blend ||
+      this.blend ||
+      this.party ||
+      this.magnet.hop ||
+      this.shock ||
+      this.over ||
+      !this.playing ||
+      this.paused
+    )
       return;
     // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
     // Blender never costs you the big fruit you're building towards a Mega splash (see specials/blender.js)
@@ -620,6 +699,34 @@ export class Game {
     }
   }
 
+  // whether a and b may merge now: a pair of a kind (or a Rainbow and a fruit), both ripe, in a game that's on
+  #mergeable(a, b) {
+    const time = this.clock.time;
+    return (
+      !this.over &&
+      !this.noMerge &&
+      !a.doom &&
+      !b.doom &&
+      !(a.ripe > time) &&
+      !(b.ripe > time) &&
+      ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)
+    );
+  }
+
+  // whether a touches a fruit lower down than b (y grows downwards) that it could merge with instead
+  #lowerTwin(a, b) {
+    return this.physics.bodies.some(
+      c =>
+        c !== a &&
+        c !== b &&
+        !c.dead &&
+        !c.ghost &&
+        c.y > b.y &&
+        this.#mergeable(a, c) &&
+        this.physics.touching(a, c, reach(a, c)),
+    );
+  }
+
   // how the game takes part in the physics (see physics/world.js)
   #contactRules() {
     const game = this;
@@ -627,14 +734,16 @@ export class Game {
       // the Magnet: each fruit is pulled towards the nearest one like it
       beforeStep(h) {
         if (game.magnet.active(game.clock.time)) game.magnet.pull(game.physics.bodies, h);
+        game.tipper.steer(game.physics.bodies, game.clock.time);
       },
-      // matching fruit merge the moment they touch, anywhere, up above the line too
+      // big fruit of a kind are asked about once they're nearly touching (see NEAR)
+      near: reach,
+      // matching fruit merge the moment they touch, anywhere, up above the line too; a fruit touching two it could
+      // merge with merges with the lower one (that pair is asked too, in the same step)
       touched(a, b) {
-        if (!game.over && !game.noMerge && !a.doom && !b.doom && ((a.t === b.t && a.t >= 0) || a.t < 0 !== b.t < 0)) {
-          game.merge(a, b);
-          return true;
-        }
-        return false;
+        if (!game.#mergeable(a, b) || game.#lowerTwin(a, b) || game.#lowerTwin(b, a)) return false;
+        game.merge(a, b);
+        return true;
       },
       impact(a, b, vn, nx, ny) {
         const ang = Math.atan2(ny, nx);
