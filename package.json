@@ -7,7 +7,7 @@
     "test:only": "node tools/test-changed.cjs --only",
     "test:full": "node --test --test-concurrency=2 tests/unit/*.test.mjs tests/*.test.cjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
-    "lint": "eslint src tests/unit tools/stamp.cjs eslint.config.mjs",
+    "lint": "eslint src tests/unit tools/stamp.cjs tools/climb-sim.mjs eslint.config.mjs",
     "format": "prettier --write src tests/unit",
     "format:check": "prettier --check src tests/unit",
     "stamp": "node tools/stamp.cjs",
@@ -15,7 +15,8 @@
     "style": "python3 tools/fit-sprites.py",
     "template": "python3 tools/make-template.py",
     "icons": "node tools/icons.cjs",
-    "parity": "node tools/parity.cjs"
+    "parity": "node tools/parity.cjs",
+    "climb": "node tools/climb-sim.mjs"
   },
   "type": "module",
   "devDependencies": {

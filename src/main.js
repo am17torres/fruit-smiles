@@ -4,6 +4,7 @@ import { Sfx } from './audio/sfx.js';
 import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
 import { store } from './core/storage.js';
+import { PACES } from './game/climb.js';
 import { Game } from './game/game.js';
 import { FruitShapes } from './physics/shapes.js';
 import { ArtStyle } from './render/art-style.js';
@@ -32,7 +33,23 @@ import { StorePage } from './ui/store-page.js';
 // ---------- the game ----------
 // each fruit's shape in the current style, and the game itself: the jar of fruit and the rules of play
 const shapes = new FruitShapes();
-const game = new Game({ shapes, store });
+// What moves the smallest fruit dealt up the ladder is still being tried out (game/climb.js): an address ending
+// #climb-drops, #climb-merges, #climb-fruit or #climb-off picks one, and #climb-fruit-4 makes it four times as fast.
+// (A hash, not a query, so it reaches the game in Claude's viewer too.) The choice is kept: a phone opened once with
+// the link plays that way from then on.
+{
+  const m = /^#climb-([a-z]+)(?:-(\d+(?:\.\d+)?))?$/.exec(location.hash);
+  if (m && PACES[m[1]]) {
+    store.set('fs_climb', m[1]);
+    store.set('fs_climbSpeed', Math.max(0.1, +m[2] || 1));
+  }
+}
+const game = new Game({
+  shapes,
+  store,
+  climb: PACES[store.get('fs_climb', 'drops')] || PACES.drops,
+  speed: +store.get('fs_climbSpeed', 1) || 1,
+});
 
 // ---------- how it looks and sounds ----------
 // the fruit's look, and the skins (jar, scene, song) picked in the Store
