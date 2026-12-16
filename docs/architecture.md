@@ -205,22 +205,28 @@ gets `pause`/`resume`. `main.js` closes the loop.
 ## The climb (an experiment)
 
 As a game goes on, the smallest fruit dealt moves up the fruit ladder: blueberries come less and less often, then not
-at all, then strawberries go the same way, and there it stops (limes stay). The column beside the jar shows it: the
-fruit that can be dealt sit on a bright band whose top edge slides down through the fruit going out, and a fruit gone
-from the deal falls asleep, grey. A fruit going says goodbye in the jar ("Bye-bye, blueberries!").
+at all, then strawberries go the same way, and there it stops (limes stay). As the strawberries go, apples come in,
+now and then (once an orange has been made): about 1 drop in 100 at drop 200, 1 in 30 at 300, 1 in 10 by 500. The
+column beside the jar shows it: the fruit that can be dealt sit on a bright band whose top edge slides down through
+the fruit going out, and whose bottom edge slides into the apple as apples come in; a fruit gone from the deal falls
+asleep, grey. A fruit going says goodbye in the jar ("Bye-bye, blueberries!").
 
 - The rule is `game/climb.js`. The `Hand` deals by it (`climb.share(t)`), the `Game` counts drops and merges into it
   (`#climbing`), tells `climbed` and `outgrown`, and keeps it in Undo's memento. `Hud.drawLegend()` draws it.
 - What moves it is still being tried out. `PACES` has `drops` (the default), `merges`, `fruit` (big fruit made) and
-  `off` (the deal as it was before). To try one, open the game's address ending `#climb-merges`, or `#climb-merges-4`
+  `off` (the deal as it was before, with no apples). Each pace's `apples` is how often apples come once the
+  strawberries are gone, against the hand's weights (a kiwi's is 2). To try one, open the game's address ending `#climb-merges`, or `#climb-merges-4`
   to make it four times as fast (a hash, so it works in Claude's viewer too, which passes no query string). The choice
   is saved (`fs_climb`, `fs_climbSpeed`), so a phone opened once that way keeps playing it.
 - `node tools/climb-sim.mjs` (or `npm run climb`) plays bot games in Node under each pace and reports when each fruit
-  went, so a new cost can be measured before it's played. `--cost 100,300` tries costs without editing the file.
+  went, and how many apples came, so a new cost can be measured before it's played. `--cost 100,300` and
+  `--apples 0.5` try other numbers without editing the file.
 - What simulated play showed: dropping no small fruit hardly shortens a game (about 270 drops, with or without
   blueberries) and scores about a fifth more, so a rising floor is a convenience more than a tension. Dealing bigger
   fruit at the top is what makes a game harder: with strawberries to apples dealt, games were about 160 drops; with
-  limes to oranges, about 85.
+  limes to oranges, about 85. Hence a few apples, late: with limes the smallest, apples at 0.5 made games about 210
+  drops (from 230), at 1 about 165, at 2 about 158. Over a whole game at the default pace, apples at 1 changed nothing
+  in the bot's games (about 260 drops; an apple or so each): they are for long games, past about 300 drops.
 
 ## Recipes
 

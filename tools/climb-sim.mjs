@@ -4,6 +4,7 @@
 //   node tools/climb-sim.mjs                         every pace, 16 games each
 //   node tools/climb-sim.mjs drops fruit --games 30  the paces named
 //   node tools/climb-sim.mjs drops --cost 100,300    a pace with other costs, to try them before writing them in
+//   node tools/climb-sim.mjs drops --apples 0.5      a pace with late apples at another weight (0: none)
 // The bot drops each fruit where it lands on its twin if it can, else on the lowest part of the pile, and uses no
 // power-ups, so its games are shorter than a person's (about 270 drops, about 4 minutes of play). Each game is
 // seeded, so a run is repeatable; games run on every core at once (about 6 s each).
@@ -20,9 +21,10 @@ if (isMainThread) {
     };
   const games = +(opt('games') || 16),
     cost = opt('cost')?.split(',').map(Number),
+    apples = opt('apples'),
     { PACES } = await import('../src/game/climb.js'),
     paces = args.length ? args : Object.keys(PACES);
-  const jobs = paces.flatMap(by => Array.from({ length: games }, (_, i) => ({ by, cost, seed: i + 1 })));
+  const jobs = paces.flatMap(by => Array.from({ length: games }, (_, i) => ({ by, cost, apples, seed: i + 1 })));
   const results = [];
   await Promise.all(
     Array.from({ length: Math.min(os.availableParallelism(), jobs.length) }, async () => {
@@ -40,9 +42,10 @@ if (isMainThread) {
   for (const by of paces) {
     const rs = results.filter(r => r.by === by);
     console.log(
-      `${by}${cost ? ` (cost ${cost})` : ''}: ${rs.length} games, median ${median(rs.map(r => r.drops))} drops ` +
-        `(${Math.min(...rs.map(r => r.drops))}-${Math.max(...rs.map(r => r.drops))}), ` +
-        `score ${median(rs.map(r => r.score)).toLocaleString('en')}, floor at the end ${median(rs.map(r => r.floor)).toFixed(2)}`,
+      `${by}${cost ? ` (cost ${cost})` : ''}${apples != null ? ` (apples ${apples})` : ''}: ${rs.length} games, ` +
+        `median ${median(rs.map(r => r.drops))} drops (${Math.min(...rs.map(r => r.drops))}-${Math.max(...rs.map(r => r.drops))}), ` +
+        `score ${median(rs.map(r => r.score)).toLocaleString('en')}, floor at the end ${median(rs.map(r => r.floor)).toFixed(2)}, ` +
+        `apples dropped ${median(rs.map(r => r.apples))} (most ${Math.max(...rs.map(r => r.apples))})`,
     );
     MARKS.forEach((m, i) => {
       const at = rs.map(r => r.at[i]).filter(d => d != null);
@@ -50,12 +53,12 @@ if (isMainThread) {
     });
   }
 } else {
-  const { by, cost, seed } = workerData;
+  const { by, cost, apples, seed } = workerData;
   const { PACES } = await import('../src/game/climb.js');
-  const { rad } = await import('../src/content/fruits.js');
+  const { APPLE, rad } = await import('../src/content/fruits.js');
   const { JW } = await import('../src/physics/units.js');
   const { playing, withSeed } = await import('../tests/unit/support.mjs');
-  const pace = cost ? { by: PACES[by].by, cost } : PACES[by];
+  const pace = { ...PACES[by], ...(cost && { cost }), ...(apples != null && { apples: +apples }) };
   // where the bot drops: on a twin it would land on, else low on the pile, never burying a smaller fruit if it can help it
   const aim = game => {
     const t = game.hand.held,
@@ -83,11 +86,13 @@ if (isMainThread) {
   const r = withSeed(seed, () => {
     const { game } = playing({ climb: pace });
     const at = MARKS.map(() => null);
-    let drops = 0;
+    let drops = 0,
+      apples = 0;
     while (!game.over && drops < 3000) {
       for (let i = 0; i < 400 && (game.hand.cool > 0 || game.danger.settling || game.magnet.hop); i++) game.step(1 / 60);
       if (game.over) break;
       game.hand.aimX = aim(game);
+      if (game.hand.held === APPLE) apples++;
       game.drop();
       drops++;
       for (let i = 0; i < 50; i++) game.step(1 / 60); // a person waits for it to land, about a second
@@ -95,7 +100,7 @@ if (isMainThread) {
         if (at[i] == null && game.climb.floor >= m) at[i] = drops;
       });
     }
-    return { by, drops, score: game.scores.score, floor: game.climb.floor, at };
+    return { by, drops, score: game.scores.score, floor: game.climb.floor, at, apples };
   });
   parentPort.postMessage(r);
 }

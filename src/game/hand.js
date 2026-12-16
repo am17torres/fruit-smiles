@@ -1,5 +1,6 @@
 // The fruit in your hand, the one after it, and where you're aiming.
 
+import { APPLE } from '../content/fruits.js';
 import { JW } from '../physics/units.js';
 
 // how often each of the five smallest fruit is dealt, against the others
@@ -22,16 +23,27 @@ export class Hand {
   }
 
   // the biggest fruit dealt now: a lime at first, up to a kiwi once bigger fruit have been made (and never below the
-  // climb's floor)
+  // climb's floor); late in a game, once an orange has been made, now and then an apple
   get top() {
-    return Math.max(2, Math.min(4, this.#scores.biggest - 1), Math.ceil(this.#climb.floor));
+    return this.#apples() ? APPLE : Math.max(2, Math.min(4, this.#scores.biggest - 1), Math.ceil(this.#climb.floor));
+  }
+
+  // how far the top fruit is in the deal: all the way, but for apples coming in (the column draws it)
+  get topShare() {
+    return this.#apples() ? this.#climb.appleShare : 1;
+  }
+
+  // how often apples are dealt now (climb.js), once an orange has been made: bigger fruit come only after bigger fruit
+  #apples() {
+    return this.#scores.biggest > APPLE ? this.#climb.apples : 0;
   }
 
   // a random fruit to drop: one of the five smallest, up to the top, and the smaller ones more often; less and less of
-  // the smallest as the climb goes on, then none of them
+  // the smallest as the climb goes on, then none of them; late in a game, now and then an apple
   deal() {
     const climb = this.#climb,
       w = DEAL.slice(0, this.top + 1).map((v, i) => v * climb.share(i));
+    if (this.top === APPLE) w.push(this.#apples());
     let s = w.reduce((a, b) => a + b),
       r = Math.random() * s;
     for (let i = 0; i < w.length; i++) {

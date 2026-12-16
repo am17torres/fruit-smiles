@@ -5,8 +5,13 @@
 //
 // The floor is how far it has got, in tiers: 0 deals every small fruit as usual; 1.4 deals no blueberries, and
 // strawberries at 60% of their usual chance; 2 deals limes and up.
+//
+// Late in a game, apples come too, now and then: none while blueberries are still dealt, then a few more as the
+// strawberries go, up to the pace's `apples` once they're gone (a weight against the hand's: a kiwi's is 2, so 1 is
+// half as often as kiwis). That is the climb's tension: bigger fruit fill the jar faster.
 
 import { ORANGE } from '../content/fruits.js';
+import { clamp } from '../core/math.js';
 
 // What moves the climb (by), and what each step up costs (cost: one number a step, each step one fruit gone from the
 // deal; as many steps as numbers, so [150, 350] stops at lime). The costs are set so that each pace loses its
@@ -19,10 +24,10 @@ import { ORANGE } from '../content/fruits.js';
 //           a pineapple 8, a watermelon 16, a pumpkin 32, a Mega splash 64). It stands still until you make big fruit
 //   off     it never moves: the deal as it was before the climb
 export const PACES = {
-  drops: { by: 'drops', cost: [150, 350] },
-  merges: { by: 'merges', cost: [130, 350] },
-  fruit: { by: 'fruit', cost: [25, 150] },
-  off: { by: 'off', cost: [] },
+  drops: { by: 'drops', cost: [150, 350], apples: 1 },
+  merges: { by: 'merges', cost: [130, 350], apples: 1 },
+  fruit: { by: 'fruit', cost: [25, 150], apples: 1 },
+  off: { by: 'off', cost: [], apples: 0 },
 };
 
 // what a merge that made fruit t is worth to the 'fruit' pace (t: MAX + 1 for a Mega splash)
@@ -34,7 +39,7 @@ export class Climb {
 
   // pace: one of PACES, or one made up the same way (speed: how many times faster than its costs)
   constructor(pace = PACES.drops, speed = 1) {
-    this.#pace = { by: pace.by, cost: pace.cost.map(c => c / speed) };
+    this.#pace = { by: pace.by, cost: pace.cost.map(c => c / speed), apples: pace.apples || 0 };
   }
 
   get by() {
@@ -63,6 +68,16 @@ export class Climb {
     const f = this.floor,
       i = Math.floor(f);
     return t < i ? 0 : t > i ? 1 : 1 - (f - i);
+  }
+
+  // how far apples have come into the deal: 0 until the blueberries are gone, 1 once the strawberries are too
+  get appleShare() {
+    return this.#pace.apples ? clamp(this.floor - 1, 0, 1) : 0;
+  }
+
+  // how often apples are dealt now, against the hand's weights (see above); fruit t's own weight is the hand's
+  get apples() {
+    return this.#pace.apples * this.appleShare;
   }
 
   // a new game: back to the bottom

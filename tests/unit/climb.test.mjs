@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { BLUE, DRAGON, LIME, MAX, ORANGE, STRAW } from '../../src/content/fruits.js';
+import { APPLE, BLUE, DRAGON, KIWI, LIME, MAX, ORANGE, STRAW } from '../../src/content/fruits.js';
 import { Climb, PACES, bigFruit } from '../../src/game/climb.js';
 import { JW } from '../../src/physics/units.js';
 import { dropAt, playing, run, withSeed } from './support.mjs';
 
 // how often each fruit is dealt in n deals
 function deals(game, n = 4000) {
-  const got = new Array(6).fill(0);
+  const got = new Array(7).fill(0);
   for (let i = 0; i < n; i++) got[game.hand.deal()]++;
   return got;
 }
@@ -56,6 +56,40 @@ test('each pace counts its own thing: drops, merges, or big fruit made (an orang
   assert.equal(off.floor, 0, 'off never moves');
   assert.deepEqual([ORANGE, MAX, MAX + 1].map(bigFruit), [1, 32, 64]);
 });
+
+test('apples come in as the strawberries go: none before, all of their weight once strawberries are gone', () => {
+  const c = new Climb({ by: 'drops', cost: [10, 10], apples: 1 });
+  const at = p => {
+    c.points = p;
+    return [c.appleShare, c.apples];
+  };
+  assert.deepEqual(at(5), [0, 0], 'none while blueberries are still dealt');
+  assert.deepEqual(at(10), [0, 0], 'none as the blueberries go');
+  assert.deepEqual(at(15), [0.5, 0.5], 'half way as the strawberries go');
+  assert.deepEqual(at(40), [1, 1], 'all of it once they are gone');
+  assert.equal(new Climb({ by: 'drops', cost: [1, 1] }).apples, 0, 'a pace without apples never deals them');
+  assert.ok(PACES.drops.apples > 0 && PACES.off.apples === 0);
+});
+
+test('the hand deals a few apples late in a game, once an orange has been made, and never before', () =>
+  withSeed(10, () => {
+    const { game } = playing({ climb: { by: 'drops', cost: [10, 10], apples: 1 } });
+    game.scores.biggest = APPLE; // apples made, but no orange yet
+    game.climb.points = 15;
+    assert.equal(deals(game)[APPLE], 0, 'no apples before an orange');
+    assert.equal(game.hand.top, KIWI);
+    game.scores.biggest = ORANGE;
+    const got = deals(game, 12000);
+    assert.equal(game.hand.top, APPLE);
+    assert.equal(game.hand.topShare, 0.5, 'apples half way in');
+    // weights at floor 1.5: strawberry 2.5, lime 4, plum 3, kiwi 2, apple 0.5: an apple 1 drop in 24
+    const share = got[APPLE] / 12000;
+    assert.ok(share > 0.03 && share < 0.055, `about 4% apples: ${share}`);
+    assert.equal(got[ORANGE], 0, 'nothing bigger than an apple');
+    game.climb.points = 5;
+    assert.equal(deals(game)[APPLE], 0, 'none while blueberries are still dealt');
+    assert.equal(game.hand.topShare, 1);
+  }));
 
 test('speed makes a pace that many times faster', () => {
   const c = new Climb(PACES.drops, 10);
