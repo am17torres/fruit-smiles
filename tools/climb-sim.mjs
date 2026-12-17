@@ -4,7 +4,7 @@
 //   node tools/climb-sim.mjs                         every pace, 16 games each
 //   node tools/climb-sim.mjs drops fruit --games 30  the paces named
 //   node tools/climb-sim.mjs drops --cost 100,300    a pace with other costs, to try them before writing them in
-//   node tools/climb-sim.mjs drops --apples 0.5      a pace with late apples at another weight (0: none)
+//   node tools/climb-sim.mjs drops --apples 0.5      late apples at this weight (the game's -apples: APPLES)
 // The bot drops each fruit where it lands on its twin if it can, else on the lowest part of the pile, and uses no
 // power-ups, so its games are shorter than a person's (about 270 drops, about 4 minutes of play). Each game is
 // seeded, so a run is repeatable; games run on every core at once (about 6 s each).

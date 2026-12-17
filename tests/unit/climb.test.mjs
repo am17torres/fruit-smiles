@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { APPLE, BLUE, DRAGON, KIWI, LIME, MAX, ORANGE, STRAW } from '../../src/content/fruits.js';
-import { Climb, PACES, bigFruit } from '../../src/game/climb.js';
+import { APPLES, Climb, PACES, bigFruit } from '../../src/game/climb.js';
 import { JW } from '../../src/physics/units.js';
 import { dropAt, playing, run, withSeed } from './support.mjs';
 
@@ -68,7 +68,7 @@ test('apples come in as the strawberries go: none before, all of their weight on
   assert.deepEqual(at(15), [0.5, 0.5], 'half way as the strawberries go');
   assert.deepEqual(at(40), [1, 1], 'all of it once they are gone');
   assert.equal(new Climb({ by: 'drops', cost: [1, 1] }).apples, 0, 'a pace without apples never deals them');
-  assert.ok(PACES.drops.apples > 0 && PACES.off.apples === 0);
+  assert.ok(APPLES > 0 && Object.values(PACES).every(p => !p.apples), 'no pace has apples unless they are switched on');
 });
 
 test('the hand deals a few apples late in a game, once an orange has been made, and never before', () =>

@@ -205,19 +205,21 @@ gets `pause`/`resume`. `main.js` closes the loop.
 ## The climb (an experiment)
 
 As a game goes on, the smallest fruit dealt moves up the fruit ladder: blueberries come less and less often, then not
-at all, then strawberries go the same way, and there it stops (limes stay). As the strawberries go, apples come in,
-now and then (once an orange has been made): about 1 drop in 100 at drop 200, 1 in 30 at 300, 1 in 10 by 500. The
-column beside the jar shows it: the fruit that can be dealt sit on a bright band whose top edge slides down through
+at all, then strawberries go the same way, and there it stops (limes stay). With late apples switched on, apples come
+in as the strawberries go, now and then (once an orange has been made): about 1 drop in 100 at drop 200, 1 in 30 at
+300, 1 in 10 by 500. The column beside the jar shows it: the fruit that can be dealt sit on a bright band whose top edge slides down through
 the fruit going out, and whose bottom edge slides into the apple as apples come in; a fruit gone from the deal falls
 asleep, grey. A fruit going says goodbye in the jar ("Bye-bye, blueberries!").
 
 - The rule is `game/climb.js`. The `Hand` deals by it (`climb.share(t)`), the `Game` counts drops and merges into it
   (`#climbing`), tells `climbed` and `outgrown`, and keeps it in Undo's memento. `Hud.drawLegend()` draws it.
-- What moves it is still being tried out. `PACES` has `drops` (the default), `merges`, `fruit` (big fruit made) and
-  `off` (the deal as it was before, with no apples). Each pace's `apples` is how often apples come once the
-  strawberries are gone, against the hand's weights (a kiwi's is 2). To try one, open the game's address ending `#climb-merges`, or `#climb-merges-4`
-  to make it four times as fast (a hash, so it works in Claude's viewer too, which passes no query string). The choice
-  is saved (`fs_climb`, `fs_climbSpeed`), so a phone opened once that way keeps playing it.
+- What moves it is still being tried out, on Claude's experiments page (`docs/experiments.md`). `PACES` has `drops`
+  (the default), `merges`, `fruit` (big fruit made) and `off` (the deal as it was before). A pace's `apples` is how
+  often apples come once the strawberries are gone, against the hand's weights (a kiwi's is 2); no pace has any until
+  they're switched on (`APPLES`). The address picks them: `#climb-merges` plays by merges, `#climb-drops-apples` adds
+  the apples, and a number makes the climb that many times as fast (`#climb-merges-4`). It's a hash, so it works in
+  Claude's viewer too, which passes no query string, and nothing is saved: without one, the game plays by drops with
+  no apples. These switches go when the climb is merged into main (see `docs/experiments.md`).
 - `node tools/climb-sim.mjs` (or `npm run climb`) plays bot games in Node under each pace and reports when each fruit
   went, and how many apples came, so a new cost can be measured before it's played. `--cost 100,300` and
   `--apples 0.5` try other numbers without editing the file.

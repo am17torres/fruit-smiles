@@ -6,9 +6,10 @@
 // The floor is how far it has got, in tiers: 0 deals every small fruit as usual; 1.4 deals no blueberries, and
 // strawberries at 60% of their usual chance; 2 deals limes and up.
 //
-// Late in a game, apples come too, now and then: none while blueberries are still dealt, then a few more as the
+// Late apples can be switched on too (they're tried out apart from the climb, so no pace has them by itself): then
+// apples come now and then late in a game: none while blueberries are still dealt, then a few more as the
 // strawberries go, up to the pace's `apples` once they're gone (a weight against the hand's: a kiwi's is 2, so 1 is
-// half as often as kiwis). That is the climb's tension: bigger fruit fill the jar faster.
+// half as often as kiwis). That would be the climb's tension: bigger fruit fill the jar faster.
 
 import { ORANGE } from '../content/fruits.js';
 import { clamp } from '../core/math.js';
@@ -24,11 +25,14 @@ import { clamp } from '../core/math.js';
 //           a pineapple 8, a watermelon 16, a pumpkin 32, a Mega splash 64). It stands still until you make big fruit
 //   off     it never moves: the deal as it was before the climb
 export const PACES = {
-  drops: { by: 'drops', cost: [150, 350], apples: 1 },
-  merges: { by: 'merges', cost: [130, 350], apples: 1 },
-  fruit: { by: 'fruit', cost: [25, 150], apples: 1 },
-  off: { by: 'off', cost: [], apples: 0 },
+  drops: { by: 'drops', cost: [150, 350] },
+  merges: { by: 'merges', cost: [130, 350] },
+  fruit: { by: 'fruit', cost: [25, 150] },
+  off: { by: 'off', cost: [] },
 };
+
+// the late apples' weight when they're switched on ({ ...PACES.drops, apples: APPLES }): see tools/climb-sim.mjs
+export const APPLES = 1;
 
 // what a merge that made fruit t is worth to the 'fruit' pace (t: MAX + 1 for a Mega splash)
 export const bigFruit = t => (t >= ORANGE ? 2 ** (t - ORANGE) : 0);
