@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- The landing page of Claude's experiments page for Fruit Smiles (docs/experiments.md): Main, the game players have
-     now, and each experiment being tried out, from experiments.json beside it. Each version plays in a frame below a
-     bar back to the list, and its #name is its link (#main, #climb-drops). This copy is the page as it is cleared. -->
+     now (main/), and each experiment being tried out (main/<id>.html), from experiments.json beside it. Each version
+     plays in a frame below a bar back to the list, and its #name is its link (#main, #climb-drops). This copy is the
+     page as it is cleared. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -57,6 +58,7 @@ iframe{flex:1;border:0;width:100%;display:block}
 <section>
 <h2>Main</h2>
 <p>The game as players have it today. Play it to compare.</p>
+<p class="meta" id="mainAt"></p>
 <div class="go"><a class="play" href="#main">Play Main</a></div>
 </section>
 <div id="exps"><section><p class="none">Loading the experiments…</p></section></div>
@@ -71,8 +73,8 @@ iframe{flex:1;border:0;width:100%;display:block}
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const name = s => /^[a-z0-9-]+$/.test(s ?? '') ? s : '';
-  // every version a #name can open: [folder, the game's own hash, what the bar says]
-  const versions = { main: ['main', '', 'Main'] };
+  // every version a #name can open: [its page, the game's own hash, what the bar says]
+  const versions = { main: ['main/index.html', '', 'Main'] };
   let exps = [];
 
   function list() {
@@ -95,7 +97,7 @@ iframe{flex:1;border:0;width:100%;display:block}
       $('list').hidden = false;
       return;
     }
-    const src = `${v[0]}/index.html${v[1] ? '#' + v[1] : ''}`;
+    const src = v[0] + (v[1] ? '#' + v[1] : '');
     if (old?.getAttribute('src') !== src) {
       old?.remove();
       const f = document.createElement('iframe');
@@ -111,19 +113,20 @@ iframe{flex:1;border:0;width:100%;display:block}
 
   async function start(data) {
     if (!location.hash && data?.hash) history.replaceState(null, '', data.hash);
+    let d = {};
     try {
       const r = await fetch('experiments.json', { cache: 'no-store' });
-      exps = r.ok ? await r.json() : [];
-    } catch {
-      exps = [];
-    }
-    if (!Array.isArray(exps)) exps = [];
+      if (r.ok) d = await r.json();
+    } catch {}
+    exps = Array.isArray(d?.experiments) ? d.experiments : [];
+    if (d?.main) $('mainAt').textContent = 'Made from commit ' + String(d.main).slice(0, 7) + ' of main';
     for (const e of exps)
       for (const v of e.variants || []) {
-        const dir = name(e.folder);
-        if (!dir) continue;
-        if (name(v.hash)) versions[v.hash] = [dir, v.hash, `${e.title}: ${v.name}`];
-        if (name(v.quick)) versions[v.quick] = [dir, v.quick, `${e.title}: ${v.name}, ${v.quickName || 'faster'}`];
+        const id = name(e.id);
+        if (!id || id === 'main') continue;
+        const page = `main/${id}.html`;
+        if (name(v.hash)) versions[v.hash] = [page, v.hash, `${e.title}: ${v.name}`];
+        if (name(v.quick)) versions[v.quick] = [page, v.quick, `${e.title}: ${v.name}, ${v.quickName || 'faster'}`];
       }
     list();
     show();
