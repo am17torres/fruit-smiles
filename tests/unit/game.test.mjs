@@ -246,14 +246,34 @@ function dragonAcross(l, r, x, y, tipping) {
   run(game, 3);
   return { d, y: d.y, toEnd: game.tipper.toEnd(d) };
 }
-// a deep gap: between a kiwi and a pineapple, the dragon fruit fits end first and sinks half its size
-const deep = tipping =>
-  dragonAcross(KIWI, PINE, (2 * rad(KIWI) + JW - 2 * rad(PINE)) / 2, JH - 2 * rad(KIWI) - rad(DRAGON), tipping);
+// a deep gap: between a kiwi and a pineapple, the dragon fruit fits end first and sinks half its size; dropped across
+// its middle, or off it by `off` of the dragon fruit's size
+const deep = (tipping, off = 0) =>
+  dragonAcross(
+    KIWI,
+    PINE,
+    (2 * rad(KIWI) + JW - 2 * rad(PINE)) / 2 + off * rad(DRAGON),
+    JH - 2 * rad(KIWI) - rad(DRAGON),
+    tipping,
+  );
 
 test('an oval lying across a gap it fits end first turns that end down and slides in', () =>
   withSeed(13, () => {
     const lying = deep('off'),
       tipped = deep('on');
+    assert.ok(Math.abs(lying.toEnd) > 1, 'without tipping it stays lying across the gap');
+    assert.ok(Math.abs(tipped.toEnd) < 0.6, `tipped end down, near enough (${tipped.toEnd.toFixed(2)} radians off)`);
+    assert.ok(
+      tipped.y > lying.y + rad(DRAGON) / 3,
+      `and sits lower: ${tipped.y.toFixed(0)} against ${lying.y.toFixed(0)}`,
+    );
+  }));
+
+test('an oval lying across a gap off its middle moves over as it turns end down, and slides in', () =>
+  withSeed(13, () => {
+    // 0.4 of its size towards the kiwi: turned end down where it lies, it would catch on the kiwi
+    const lying = deep('off', -0.4),
+      tipped = deep('on', -0.4);
     assert.ok(Math.abs(lying.toEnd) > 1, 'without tipping it stays lying across the gap');
     assert.ok(Math.abs(tipped.toEnd) < 0.6, `tipped end down, near enough (${tipped.toEnd.toFixed(2)} radians off)`);
     assert.ok(

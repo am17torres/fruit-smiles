@@ -88,7 +88,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `overflow.js`: `OverflowJudge`, which decides when a jar too full ends the game.
 - `effects.js`: particles, the announcer (words in the jar) and screen shake.
 - `tipping.js`: `Tipper`, which turns a full-grown oval resting across a gap it fits end first, and can sink a third of its
-  size into, so that end goes down.
+  size into, so that end goes down. It looks a little to either side too, and moves the oval over as it turns.
 - `demos.js`: the demo jars.
 - `specials/`: `Shockwave` (Mega splash), `FruitParty`, `Blender`, `Magnet`. Each is a small state object with its own
   lifecycle. `Hop` (`hop.js`) is a fruit hopping over the pile onto its twin: quick in a Fruit Party, a slow float
