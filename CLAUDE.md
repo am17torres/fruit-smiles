@@ -42,3 +42,23 @@ See `docs/testing.md`. In short:
 - Fredoka ships in `fonts/`; don't load fonts or other assets from third parties, or the layout can differ between
   players and between test machines.
 - `npm run og` remakes the share picture, `npm run icons` the icons, both from the game itself.
+
+## Deploys and artifacts
+
+Players get a change only when it merges into main: GitHub Pages publishes main by itself. A Claude artifact is a
+preview of a branch, for the user to play and share. Publishing one deploys nothing.
+
+- **The artifact is the game itself.** When the user asks to see a change, publish the game from the branch with the
+  change in it. Don't build a separate demo page unless they ask for one.
+- **Publish from files, with everything the game loads:** `index.html`, `css/`, all of `src/`, `fonts/`, `styles/`
+  (the style pictures), `music/`, `icons/`, `manifest.webmanifest`, `og.png` and `favicon.ico`. A single-file publish
+  loads with its modules missing. Leave out `art/`, `tests/`, `tools/`, `docs/` and `node_modules/`.
+- **Before publishing:** `npm run stamp` (the meta test checks it), and the tests that cover the change. Say which ran.
+  `index.html` already makes `og.png` the thumbnail; keep that tag.
+- **One artifact per round of work**, named `Fruit Smiles (<topic>)`, such as `Fruit Smiles (player feedback)`. A new
+  round gets a new artifact; republish the same one as that round's branch moves on. Check `list_artifacts` first, and
+  never republish another round's artifact to show new work.
+- **Sharing is the user's call.** A new artifact starts private to the user, who shares it from its page on claude.ai.
+  Ask before republishing one that is shared or public: a new version reaches everyone with the link at once.
+- **Replays save through the viewer's downloads capability** (`src/replay/instant-replay.js`). Keep that path working
+  when changing how clips are saved.
