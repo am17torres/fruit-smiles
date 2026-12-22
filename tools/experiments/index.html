@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fruit Smiles experiments</title>
-<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. First the game as players have it now; below it, each experiment being tried out, with its variants, each one tap from playing. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
+<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. First the game as players have it now; below it, each experiment being tried out, with its variants, each one tap from playing, with a link to copy and send. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
 <style>
 @font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url('main/fonts/fredoka-latin.woff2') format('woff2')}
 :root{color-scheme:light dark;--sky1:light-dark(#3ec3f0,#0a1838);--sky2:light-dark(#bdf1ff,#2b3f78);--card:light-dark(#fff,#16244d);--ink:light-dark(#1d2b4f,#eef3ff);--soft:light-dark(#4a5a80,#b4c2e8);--coral:#ff4d6d;--line:light-dark(#d9eef8,#2c3d72);--check:light-dark(rgba(255,77,109,.5),rgba(220,60,100,.4));--cloth:light-dark(#fff6ee,#3b2b45)}
@@ -34,7 +34,9 @@ section>p{margin:0 0 16px;color:var(--soft);max-width:65ch}
 a.play,a.fast{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none}
 a.play{background:var(--coral);color:#fff;box-shadow:0 4px 0 #c9304f}
 a.fast{border:2px solid var(--coral);color:var(--coral)}
-a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button.copy{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--line);background:none;color:var(--soft);font:inherit;font-weight:600;cursor:pointer}
+input.link{width:100%;margin-top:8px;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .none{color:var(--soft);margin:0}
 footer{height:46px;background:repeating-conic-gradient(var(--check) 0 25%,var(--cloth) 0 50%) 0 0/32px 32px}
 #play{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--sky1)}
@@ -59,7 +61,7 @@ iframe{flex:1;border:0;width:100%;display:block}
 <section>
 <h2>The game now</h2>
 <p>The game as players have it today. Play it to compare.</p>
-<div class="go"><a class="play" href="#main">Play</a></div>
+<div class="go"><a class="play" href="#main">Play</a><button class="copy" data-hash="main">Copy link</button></div>
 </section>
 <div id="exps"><section><p class="none">Loading the experiments…</p></section></div>
 </main>
@@ -83,7 +85,7 @@ iframe{flex:1;border:0;width:100%;display:block}
 <p>${esc(e.about)}</p>
 ${e.added ? `<p class="meta">Added ${esc(e.added)}</p>` : ''}
 <div class="grid">${(e.variants || []).map(v => `<div class="v"><b>${esc(v.name)}</b><span>${esc(v.about)}</span>
-<div class="go"><a class="play" href="#${name(v.hash)}">Play</a>${v.quick ? `<a class="fast" href="#${name(v.quick)}">${esc(v.quickName || 'Faster')}</a>` : ''}</div></div>`).join('')}</div>
+<div class="go"><a class="play" href="#${name(v.hash)}">Play</a>${v.quick ? `<a class="fast" href="#${name(v.quick)}">${esc(v.quickName || 'Faster')}</a>` : ''}${name(v.hash) ? `<button class="copy" data-hash="${name(v.hash)}">Copy link</button>` : ''}</div></div>`).join('')}</div>
 </section>`).join('') : '<section><p class="none">No experiments right now: only the game as it is today.</p></section>';
   }
 
@@ -130,6 +132,33 @@ ${e.added ? `<p class="meta">Added ${esc(e.added)}</p>` : ''}
     list();
     show();
   }
+
+  // Copy link: the page's own address with the version's #name, to send to someone. The page can't read its claude.ai
+  // address from inside the viewer, so it's written here. If the viewer refuses the copy, the link shows, selected.
+  const LINK = 'https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2';
+  addEventListener('click', async e => {
+    const b = e.target.closest('button.copy');
+    if (!b) return;
+    const url = LINK + '#' + b.dataset.hash;
+    try {
+      await navigator.clipboard.writeText(url);
+      b.textContent = 'Link copied';
+      setTimeout(() => (b.textContent = 'Copy link'), 2000);
+    } catch {
+      let f = b.parentElement.nextElementSibling;
+      if (!f?.matches('input.link')) {
+        f = document.createElement('input');
+        f.className = 'link';
+        f.readOnly = true;
+        f.ariaLabel = 'Link to this version';
+        b.parentElement.after(f);
+      }
+      f.value = url;
+      f.focus();
+      f.select();
+      b.textContent = 'Copy it below';
+    }
+  });
 
   addEventListener('hashchange', show);
   const h = window.claude?.hot;

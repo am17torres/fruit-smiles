@@ -13,7 +13,8 @@ experiment's variants, so they can be played side by side, rather than picking o
 Its landing page lists Main and each experiment's variants. A version plays in a frame below a bar back to the list,
 and its `#name` is its link: the page's link ending `#climb-drops` opens that variant straight away, `#main` opens
 Main. The page shows players no code: Main is "The game now", and the commit and branches in `experiments.json`
-are for Claude, not shown.
+are for Claude, not shown. Each version has a Copy link button for its link (the page's link and its `#name`), to send to
+someone. The page can't read its own claude.ai address inside the viewer, so `LINK` in the landing page holds it.
 
 ## What's in it
 
