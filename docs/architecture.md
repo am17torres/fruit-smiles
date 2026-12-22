@@ -79,7 +79,9 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 - `game.js`: `Game`, the aggregate, with the full list of events in its header.
 - `fruit.js`: `Fruit extends Body`, adding tier, mood and squash.
-- `hand.js`: the fruit in hand and the next one.
+- `hand.js`: the fruit in hand and the next one, and the deal: which fruit come, and how often.
+- `climb.js`: `Climb`, how far the smallest fruit dealt has moved up the fruit ladder this game, by the big fruit made.
+  See "The climb" below.
 - `scores.js`: `Scoreboard` (score, combos, stars) and `RecordBook` (the best game, saved).
 - `rewards.js`: power-ups in hand, and the score thresholds that earn them (each gap a tenth more, plus 600).
 - `undo.js`: `UndoHistory`, the memento of the jar before the last drop.
@@ -144,7 +146,7 @@ some sounds draw random numbers, and the parity probe checks the order of every 
 | listener | events |
 |---|---|
 | `Sfx.listen` (`audio/sfx.js`) | dropped, bonk, merged, cheer, boom, shockPop, partyWon, warning, powerUsed, powerReturned, partyStarted, partyHop, blendStarted, gurgle, kept, gameOver |
-| `Hud.listen` (`ui/hud.js`) | changed, handChanged, seen, starWon, rewarded, unlocked, mode, newGame, undone |
+| `Hud.listen` (`ui/hud.js`) | changed, handChanged, seen, climbed, starWon, rewarded, unlocked, mode, newGame, undone |
 | `InstantReplay.listen` (`replay/instant-replay.js`) | powerUsed, powerReturned (the badges), dropped (where the clip starts) |
 | `Session.listen` (`ui/session.js`) | revived, gameOver |
 
@@ -199,6 +201,28 @@ gets `pause`/`resume`. `main.js` closes the loop.
 - The order of random draws is behaviour. Adding a key to `PNAME` changes which power-ups a given seed rewards (`Rewards`
   draws over `Object.keys(PNAME)`). So do a new random call, or an event listener that draws one. That's fine for a
   feature, but expect a parity probe against an older commit to differ from that point on.
+
+## The climb
+
+As a game goes on, the smallest fruit dealt moves up the fruit ladder: blueberries come less and less often, then not
+at all, then strawberries go the same way, and there it stops (limes stay). What moves it is the big fruit you make: an
+orange counts 1, each size up twice as much (a pumpkin 32, a Mega splash 64), so it stands still until you build big,
+and goes faster the bigger you build. The column beside the jar shows it: the fruit that can be dealt sit on a bright
+band whose top edge slides down through the fruit going out; a fruit gone from the deal falls asleep, grey. A fruit
+going says goodbye in the jar ("Bye-bye, blueberries!").
+
+- The rule is `game/climb.js` (`COST`: what each step costs, in big fruit). The `Hand` deals by it (`climb.share(t)`),
+  the `Game` counts each merge into it (`#climbing`), tells `climbed` and `outgrown`, and keeps it in Undo's memento.
+  `Hud.drawLegend()` draws it.
+- It was chosen on Claude's experiments page (`docs/experiments.md`), where players tried it against a climb by drops,
+  one by merges, and apples now and then late in a game; they picked this one, with no apples.
+- `node tools/climb-sim.mjs` (or `npm run climb`) plays bot games in Node and reports when each fruit went, so a new
+  cost can be measured before it's played: `--cost 20,120` tries one without editing the file.
+- What simulated play showed: dropping no small fruit hardly shortens a game (about 270 drops, with or without
+  blueberries) and scores about a fifth more, so a rising floor is a convenience more than a tension: a reward, here,
+  for making big fruit. Dealing bigger fruit at the top is what makes a game harder: with strawberries to apples dealt,
+  games were about 160 drops; with limes to oranges, about 85. With the bot, blueberries go about 160 drops into a
+  game, and strawberries are rarely half gone by its end (about 240 drops).
 
 ## Recipes
 

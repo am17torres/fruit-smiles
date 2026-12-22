@@ -8,6 +8,8 @@
 //   handChanged              the fruit in hand or the next one changed
 //   mode (m)                 a power-up now waits for a tap on a fruit ('pop', 'grow', 'magnet'), or no longer does ('')
 //   seen (t)                 the biggest fruit seen this game so far is t
+//   climbed (floor)          the smallest fruit dealt moved up the ladder: floor in tiers, with a fraction (climb.js)
+//   outgrown (t)             fruit t will be dealt no more this game (after `climbed`)
 //   newGame                  a new game began (before `changed` and `handChanged`)
 //   dropped                  a fruit was dropped
 //   bonk (v, t)              fruit t knocked into something at speed v
@@ -31,10 +33,11 @@
 //   warning                  the jar is too full: one last drop
 //   gameOver                 the game is over (the score is final)
 
-import { MAX, ORANGE, PUMP, T, WM, rad } from '../content/fruits.js';
+import { LIGHT, MAX, ORANGE, PUMP, T, WM, rad } from '../content/fruits.js';
 import { PNAME } from '../content/powerups.js';
 import { Clock } from '../core/clock.js';
 import { clamp, rnd } from '../core/math.js';
+import { Climb } from './climb.js';
 import { Demos } from './demos.js';
 import { Announcer, Particles, Shake } from './effects.js';
 import { GameEvents } from './events.js';
@@ -72,6 +75,9 @@ const NEAR_FROM = ORANGE,
 // how near a and b must come to merge: touching, or nearly for big fruit (see NEAR)
 const reach = (a, b) => (a.t === b.t && a.t >= NEAR_FROM ? a.r * NEAR : 0);
 
+// a fruit's name for many of them, in lower case: blueberries, limes
+const plural = name => name.toLowerCase().replace(/y$/, 'ie') + 's';
+
 // the shout when a merge makes one of the two biggest fruit
 const SHOUT = {
   [WM]: ['WATERMELON!', '#4fd067'],
@@ -93,15 +99,17 @@ export class Game {
   uid = 0; // the next fruit's id
   #store;
 
-  // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept
-  constructor({ shapes, store }) {
+  // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept; climbCost:
+  // what each step of the climb costs (climb.js's COST, unless a test tries another)
+  constructor({ shapes, store, climbCost }) {
     this.shapes = shapes;
     this.#store = store;
     this.events = new GameEvents();
     this.clock = new Clock();
     this.scores = new Scoreboard();
     this.records = new RecordBook(store);
-    this.hand = new Hand(this.scores);
+    this.climb = new Climb(climbCost);
+    this.hand = new Hand(this.scores, this.climb);
     this.danger = new OverflowJudge();
     this.rewards = new Rewards();
     this.undoHistory = new UndoHistory();
@@ -123,6 +131,7 @@ export class Game {
     this.particles.clear();
     this.announcer.clear();
     this.scores.reset();
+    this.climb.newGame();
     this.hand.newGame();
     this.over = false;
     this.danger.clear();
@@ -247,6 +256,7 @@ export class Game {
       scores: this.scores.snapshot(),
       hand: hand.snapshot(),
       rewards: this.rewards.snapshot(),
+      climb: this.climb.snapshot(),
     });
     this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60);
     hand.passOn();
@@ -254,6 +264,20 @@ export class Game {
     this.events.emit('handChanged');
     this.events.emit('changed');
     this.danger.dropped(this.clock.time);
+  }
+
+  // count moves the climb on (a merge that made big fruit): if the smallest fruit dealt moved up, the page is told, and
+  // a fruit no longer dealt says goodbye
+  #climbing(count) {
+    const was = this.climb.floor;
+    count();
+    const now = this.climb.floor;
+    if (now === was) return;
+    this.events.emit('climbed', now);
+    for (let t = Math.floor(was); t < Math.floor(now); t++) {
+      this.events.emit('outgrown', t);
+      this.announcer.announce(`Bye-bye, ${plural(T[t][0])}!`, 26, LIGHT[t], { after: 0.3, hold: 1.6 });
+    }
   }
 
   // Two fruit merge into the next size up (two pumpkins: a Mega splash). The new fruit is made in the column of the
@@ -313,6 +337,8 @@ export class Game {
       // the secret: squishing two watermelons together unlocks the Blender
       if (t === WM) this.unlockBlender('Secret unlocked: Blender!');
     }
+    // the climb, after the merge's own news: a fruit's goodbye waits behind a Mega splash or the Blender's unlocking
+    this.#climbing(() => this.climb.merged(t + 1));
     scores.score += gain;
     if (this.party) this.party.bump = clock.time;
     else announcer.say(x, y, '+' + gain.toLocaleString(), 18 + Math.min(14, t * 2), '#fff');
@@ -525,8 +551,8 @@ export class Game {
     this.events.emit('powerUsed', 'grow');
   }
 
-  // Undo takes back the last drop: the jar, the score, the hand and the rewards as they were just before it (even a
-  // drop that ended the game)
+  // Undo takes back the last drop: the jar, the score, the hand, the rewards and the climb as they were just before it
+  // (even a drop that ended the game)
   undo() {
     const { clock, rewards, hand } = this;
     if (!this.undoHistory.ready || !rewards.pw.undo || this.blend || this.party || !this.playing || this.paused) return;
@@ -546,6 +572,7 @@ export class Game {
     this.physics.bodies.forEach(b => this.fit(b));
     this.scores.restore(m.scores);
     hand.restore(m.hand);
+    this.climb.restore(m.climb);
     rewards.restore(m.rewards);
     rewards.pw.undo = u;
     this.events.emit('undone');

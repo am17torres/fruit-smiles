@@ -65,6 +65,8 @@ export function testApi({
         last: danger.lastDrop,
         cancelling: aim.pressing && aim.cancelAim,
         shake: shake.amp,
+        climb: game.climb.floor,
+        top: hand.top,
       };
     },
     get ac() {
@@ -124,6 +126,11 @@ export function testApi({
       scores.score = v;
       game.checkPowers();
       hud.refresh();
+    },
+    // moves the climb to this many points (as if that much big fruit had been made: an orange 1, see game/climb.js)
+    setClimb: p => {
+      game.climb.points = p;
+      hud.legDirty = true;
     },
     setStars: n => {
       scores.stars = n;

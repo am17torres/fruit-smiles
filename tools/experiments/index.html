@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- The landing page of Claude's experiments page for Fruit Smiles (docs/experiments.md): Main, the game players have
+     now (main/), and each experiment being tried out (main/<id>.html), from experiments.json beside it. Each version
+     plays in a frame below a bar back to the list, and its #name is its link (#main, #climb-drops). This copy is the
+     page as it is cleared. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruit Smiles experiments</title>
+<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. Main is the game as players have it; below it, each experiment being tried out, with its variants, each one tap from playing. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
+<style>
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url('main/fonts/fredoka-latin.woff2') format('woff2')}
+:root{color-scheme:light dark;--sky1:light-dark(#3ec3f0,#0a1838);--sky2:light-dark(#bdf1ff,#2b3f78);--card:light-dark(#fff,#16244d);--ink:light-dark(#1d2b4f,#eef3ff);--soft:light-dark(#4a5a80,#b4c2e8);--coral:#ff4d6d;--line:light-dark(#d9eef8,#2c3d72);--check:light-dark(rgba(255,77,109,.5),rgba(220,60,100,.4));--cloth:light-dark(#fff6ee,#3b2b45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--sky2) linear-gradient(var(--sky1),var(--sky2)) no-repeat;background-size:100% 900px}
+body{margin:0;color:var(--ink);font:16px/1.5 Fredoka,ui-rounded,system-ui,sans-serif;overflow-x:clip;min-height:100dvh}
+main{max-width:1100px;margin:auto;padding:24px 16px 40px}
+header{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;margin-bottom:28px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 12px;color:#fff;text-shadow:0 3px 0 rgba(29,43,79,.25)}
+header p{margin:0;font-size:18px;color:#fff;max-width:30em;text-shadow:0 1px 2px rgba(29,43,79,.3)}
+header img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:100% 50%;border-radius:28px;box-shadow:0 10px 30px rgba(10,24,56,.25);display:block}
+h2{font-size:26px;line-height:1.1;margin:0 0 4px}
+section{background:var(--card);border-radius:28px;padding:22px;margin-bottom:20px;box-shadow:0 8px 0 rgba(29,43,79,.12)}
+section>p{margin:0 0 16px;color:var(--soft);max-width:65ch}
+.meta{font-size:13px;color:var(--soft);margin:-10px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.v{border:2px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.v b{font-size:19px;font-weight:600}
+.v span{color:var(--soft);flex:1}
+.go{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+a.play,a.fast{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none}
+a.play{background:var(--coral);color:#fff;box-shadow:0 4px 0 #c9304f}
+a.fast{border:2px solid var(--coral);color:var(--coral)}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.none{color:var(--soft);margin:0}
+footer{height:46px;background:repeating-conic-gradient(var(--check) 0 25%,var(--cloth) 0 50%) 0 0/32px 32px}
+#play{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--sky1)}
+#play[hidden]{display:none}
+#bar{display:flex;align-items:center;gap:12px;padding:0 8px;height:48px;background:var(--card);color:var(--ink);flex:none}
+#bar a{flex:none;white-space:nowrap;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;color:var(--coral);font-weight:600;text-decoration:none}
+#bar span{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+iframe{flex:1;border:0;width:100%;display:block}
+@media(max-width:700px){header{grid-template-columns:minmax(0,1fr) 38%;gap:8px 14px;margin-bottom:20px}header div{display:contents}h1{grid-column:1/-1}header p{font-size:16px}header img{aspect-ratio:3/4;object-position:89% 50%;border-radius:20px}}
+</style>
+</head>
+<body>
+<div id="list">
+<main>
+<header>
+<div>
+<h1>Fruit Smiles experiments</h1>
+<p>Versions of the game being tried out, to play beside Main, the game players have now. Merging one into main clears this page, and it starts again from the new Main.</p>
+</div>
+<img src="main/og.png" alt="The jar of Fruit Smiles, full of smiling fruit, under a summer sky" width="1200" height="630">
+</header>
+<section>
+<h2>Main</h2>
+<p>The game as players have it today. Play it to compare.</p>
+<p class="meta" id="mainAt"></p>
+<div class="go"><a class="play" href="#main">Play Main</a></div>
+</section>
+<div id="exps"><section><p class="none">Loading the experiments…</p></section></div>
+</main>
+<footer></footer>
+</div>
+<div id="play" hidden>
+<div id="bar"><a href="#">‹ All versions</a><span id="now"></span></div>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const name = s => /^[a-z0-9-]+$/.test(s ?? '') ? s : '';
+  // every version a #name can open: [its page, the game's own hash, what the bar says]
+  const versions = { main: ['main/index.html', '', 'Main'] };
+  let exps = [];
+
+  function list() {
+    $('exps').innerHTML = exps.length ? exps.map(e => `<section>
+<h2>${esc(e.title)}</h2>
+<p>${esc(e.about)}</p>
+<p class="meta">${[e.added && 'Added ' + esc(e.added), e.branch && 'Branch ' + esc(e.branch)].filter(Boolean).join(' · ')}</p>
+<div class="grid">${(e.variants || []).map(v => `<div class="v"><b>${esc(v.name)}</b><span>${esc(v.about)}</span>
+<div class="go"><a class="play" href="#${name(v.hash)}">Play</a>${v.quick ? `<a class="fast" href="#${name(v.quick)}">${esc(v.quickName || 'Faster')}</a>` : ''}</div></div>`).join('')}</div>
+</section>`).join('') : '<section><p class="none">No experiments right now: Main is all there is.</p></section>';
+  }
+
+  // the #name picks what shows: a version playing in the frame, or the list
+  function show() {
+    const v = versions[location.hash.slice(1)];
+    const old = document.querySelector('iframe');
+    if (!v) {
+      old?.remove();
+      $('play').hidden = true;
+      $('list').hidden = false;
+      return;
+    }
+    const src = v[0] + (v[1] ? '#' + v[1] : '');
+    if (old?.getAttribute('src') !== src) {
+      old?.remove();
+      const f = document.createElement('iframe');
+      f.src = src;
+      f.title = v[2];
+      f.allow = 'autoplay; fullscreen';
+      $('play').append(f);
+    }
+    $('now').textContent = v[2];
+    $('list').hidden = true;
+    $('play').hidden = false;
+  }
+
+  async function start(data) {
+    if (!location.hash && data?.hash) history.replaceState(null, '', data.hash);
+    let d = {};
+    try {
+      const r = await fetch('experiments.json', { cache: 'no-store' });
+      if (r.ok) d = await r.json();
+    } catch {}
+    exps = Array.isArray(d?.experiments) ? d.experiments : [];
+    if (d?.main) $('mainAt').textContent = 'Made from commit ' + String(d.main).slice(0, 7) + ' of main';
+    for (const e of exps)
+      for (const v of e.variants || []) {
+        const id = name(e.id);
+        if (!id || id === 'main') continue;
+        const page = `main/${id}.html`;
+        if (name(v.hash)) versions[v.hash] = [page, v.hash, `${e.title}: ${v.name}`];
+        if (name(v.quick)) versions[v.quick] = [page, v.quick, `${e.title}: ${v.name}, ${v.quickName || 'faster'}`];
+      }
+    list();
+    show();
+  }
+
+  addEventListener('hashchange', show);
+  const h = window.claude?.hot;
+  h?.snapshot(() => ({ hash: location.hash }));
+  h?.ready ? h.ready(start) : start(h?.data ?? {});
+}
+</script>
+</body>
+</html>

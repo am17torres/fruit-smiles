@@ -27,6 +27,6 @@ const module = { ecmaVersion: 2024, sourceType: 'module' };
 export default [
   { files: ['src/**/*.js'], ignores: DOMAIN, languageOptions: { ...module, globals: globals.browser }, rules },
   { files: DOMAIN, languageOptions: { ...module, globals: globals.builtin }, rules },
-  { files: ['tests/unit/**/*.mjs', 'eslint.config.mjs'], languageOptions: { ...module, globals: globals.node }, rules },
+  { files: ['tests/unit/**/*.mjs', 'tools/**/*.mjs', 'eslint.config.mjs'], languageOptions: { ...module, globals: globals.node }, rules },
   { files: ['tools/**/*.cjs'], languageOptions: { ecmaVersion: 2024, sourceType: 'commonjs', globals: globals.node }, rules },
 ];

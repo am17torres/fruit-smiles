@@ -1,5 +1,5 @@
 // Undo takes back the last drop. Just before each drop the game keeps a memento of everything a drop can change (the
-// fruit in the jar, copied, and the scoreboard's, the hand's and the rewards' own snapshots); Undo puts it back. Only
+// fruit in the jar, copied, and the scoreboard's, the hand's, the rewards' and the climb's own snapshots); Undo puts it back. Only
 // the last drop can be taken back, and only once: whatever changes the jar another way (the Blender, a Fruit Party, a
 // new game) forgets it.
 export class UndoHistory {

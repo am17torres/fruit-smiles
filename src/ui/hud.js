@@ -1,6 +1,7 @@
 // The heads-up display around the jar: the score, the best and the stars; the power-up tray (counts, the Blender and
-// Fruit Party, Undo) and its meter, with earned power-ups flying in; the next fruit; the ladder of fruit sizes; and the
-// legend of fruit seen so far. refresh() brings the tray and scores up to date with the game.
+// Fruit Party, Undo) and its meter, with earned power-ups flying in; the next fruit; the row of fruit sizes on the
+// cards; and the fruit ladder beside the jar (the fruit dealt, and how far the smallest dealt has climbed). refresh()
+// brings the tray and scores up to date with the game.
 
 import { MAX, T } from '../content/fruits.js';
 import { PW } from '../content/powerups.js';
@@ -50,6 +51,9 @@ export class Hud {
       .on('seen', () => {
         this.legDirty = true;
       })
+      .on('climbed', () => {
+        this.legDirty = true;
+      })
       .on('starWon', (x, y) => this.flyStar(x, y))
       .on('rewarded', ks => this.award(ks))
       .on('unlocked', k => this.#unlocked(k))
@@ -59,6 +63,7 @@ export class Hud {
         this.pending = {};
       })
       .on('undone', () => {
+        this.legDirty = true;
         this.pending = {};
       });
     return this;
@@ -419,10 +424,13 @@ export class Hud {
     });
   }
 
-  // the fruit guide: a column beside the jar, smallest at the top, biggest at the bottom; ones you haven't made yet are faded
+  // The fruit column beside the jar: the fruit ladder, smallest at the top, biggest at the bottom. The fruit you can be
+  // dealt sit on a bright band. Its top edge is the climb (game/climb.js): it slides down through the smallest fruit as
+  // that fruit goes out of the deal; a fruit gone from it is grey and asleep. Fruit you haven't made yet this game are
+  // faded too.
   drawLegend() {
     const painter = this.#painter,
-      scores = this.#game.scores;
+      { scores, climb, hand } = this.#game;
     this.legDirty = false;
     const c = $('legC'),
       w = c.clientWidth,
@@ -437,22 +445,43 @@ export class Hud {
       rel = i => 0.52 + (0.48 * i) / (n - 1),
       gap = 4,
       k = Math.min((h - gap * n) / T.reduce((a, f, i) => a + rel(i), 0), w - 6);
+    // each fruit's place down the column (the top of it) and its size; edge(i) is the line between fruit i-1 and i
+    const at = [],
+      size = [];
     let y = gap / 2;
     for (let i = 0; i < n; i++) {
-      const d = rel(i) * k;
+      at[i] = y;
+      size[i] = rel(i) * k;
+      y += size[i] + gap;
+    }
+    const edge = i => (i < n ? at[i] : y) - gap / 2;
+    // the band of fruit dealt, from the climb's floor (part way through the fruit going out) to the biggest dealt
+    const floor = climb.floor,
+      f0 = Math.floor(floor),
+      out = floor - f0,
+      top = hand.top,
+      y0 = edge(f0) + (edge(f0 + 1) - edge(f0)) * out,
+      y1 = edge(top + 1);
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.beginPath();
+    g.roundRect(2, y0 + 1, w - 4, y1 - y0 - 2, Math.min((w - 4) / 2, 12));
+    g.fill();
+    for (let i = 0; i < n; i++) {
+      const d = size[i],
+        gone = i < f0 ? 1 : i === f0 ? out : 0;
       if (i) {
         g.fillStyle = 'rgba(29,43,79,.28)';
         g.beginPath();
-        g.moveTo(w / 2 - 3, y - gap / 2 - 1.2);
-        g.lineTo(w / 2, y - gap / 2 + 1.2);
-        g.lineTo(w / 2 + 3, y - gap / 2 - 1.2);
+        g.moveTo(w / 2 - 3, at[i] - gap / 2 - 1.2);
+        g.lineTo(w / 2, at[i] - gap / 2 + 1.2);
+        g.lineTo(w / 2 + 3, at[i] - gap / 2 - 1.2);
         g.fill();
       }
       g.save();
-      g.globalAlpha = i <= Math.max(2, scores.seen) ? 1 : 0.32;
-      painter.icon(g, i, w / 2, y + d / 2, d * 1.06, d * 1.06);
+      g.globalAlpha = gone ? 1 - 0.6 * gone : i <= Math.max(2, scores.seen) ? 1 : 0.32;
+      if (gone) g.filter = `grayscale(${gone})`;
+      painter.icon(g, i, w / 2, at[i] + d / 2, d * 1.06, d * 1.06, gone === 1 ? 'sleep' : 'happy');
       g.restore();
-      y += d + gap;
     }
   }
 

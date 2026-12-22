@@ -2,6 +2,9 @@
 
 import { JW } from '../physics/units.js';
 
+// how often each of the five smallest fruit is dealt, against the others
+const DEAL = [5, 5, 4, 3, 2];
+
 export class Hand {
   held = 0; // the fruit to drop (tier; -1: a Rainbow)
   next = 0;
@@ -9,24 +12,33 @@ export class Hand {
   aimX = JW / 2; // where it drops, across the jar
   cool = 0; // seconds until the next drop is allowed
   #scores;
+  #climb;
 
-  // scores: the game's Scoreboard (bigger fruit are dealt once bigger fruit have been made)
-  constructor(scores) {
+  // scores: the game's Scoreboard (bigger fruit are dealt once bigger fruit have been made); climb: how far the smallest
+  // fruit dealt has moved up (climb.js)
+  constructor(scores, climb) {
     this.#scores = scores;
+    this.#climb = climb;
   }
 
-  // a random fruit to drop: one of the five smallest, the bigger of them only once bigger fruit have been made, and
-  // the smaller ones more often
+  // the biggest fruit dealt now: a lime at first, up to a kiwi once bigger fruit have been made (and never below the
+  // climb's floor)
+  get top() {
+    return Math.max(2, Math.min(4, this.#scores.biggest - 1), Math.ceil(this.#climb.floor));
+  }
+
+  // a random fruit to drop: one of the five smallest, up to the top, and the smaller ones more often; less and less of
+  // the smallest as the climb goes on, then none of them
   deal() {
-    const top = Math.max(2, Math.min(4, this.#scores.biggest - 1));
-    const w = [5, 5, 4, 3, 2].slice(0, top + 1);
+    const climb = this.#climb,
+      w = DEAL.slice(0, this.top + 1).map((v, i) => v * climb.share(i));
     let s = w.reduce((a, b) => a + b),
       r = Math.random() * s;
     for (let i = 0; i < w.length; i++) {
       r -= w[i];
-      if (r <= 0) return i;
+      if (r <= 0 && w[i] > 0) return i;
     }
-    return 0;
+    return w.findIndex(v => v > 0);
   }
 
   // a new game: two new fruit (once the scoreboard has been reset)

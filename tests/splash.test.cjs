@@ -76,7 +76,8 @@ describe('MEGA SPLASH', () => {
     const g = await openGame();
     // two watermelons squish into a pumpkin (that unlocks the Blender), and another pumpkin lands on it moments later
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 100, f.JH - 99, 0); f.spawn(f.WM, 280, f.JH - 99, 0); f.spawn(1, 25, f.JH - 25, 0); f.spawn(f.MAX, 190, f.JH - 380, 0); });
-    const w = await stageWatch(g, 7000);
+    // 9 s: long enough for all of it, the blueberries' goodbye included (the pumpkin and the splash move the climb)
+    const w = await stageWatch(g, 9000);
     assert.equal(w.most, 1, 'one announcement at a time: ' + JSON.stringify(w));
     assert.equal(w.seen[0], 'MEGA SPLASH!', 'the splash goes first, ahead of the Blender news queued before it: ' + JSON.stringify(w.seen));
     for (const m of ['Secret unlocked: Blender!', 'You won a Fruit Party!']) assert.ok(w.seen.includes(m), m + ' ' + JSON.stringify(w.seen));
