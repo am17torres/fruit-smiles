@@ -50,7 +50,7 @@ fs.rmSync(out, { recursive: true, force: true });
 if (id === 'main') {
   // Main after a merge: every file that changed since the commit its copy was made from, at the new main
   const from = opt('from');
-  if (!from) throw new Error('main needs --from <commit>: the commit Main was made from (the page shows it)');
+  if (!from) throw new Error('main needs --from <commit>: the commit Main was made from ("main" in experiments.json on the page)');
   const to = blobs(base),
     gone = [...blobs(from).keys()].filter(p => !to.has(p));
   for (const p of changed(blobs(from), to)) put('main/' + p, git('show', `${base}:${p}`));

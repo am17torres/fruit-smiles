@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <!-- The landing page of Claude's experiments page for Fruit Smiles (docs/experiments.md): Main, the game players have
      now (main/), and each experiment being tried out (main/<id>.html), from experiments.json beside it. Each version
-     plays in a frame below a bar back to the list, and its #name is its link (#main, #climb-drops). This copy is the
-     page as it is cleared. -->
+     plays in a frame below a bar back to the list, and its #name is its link (#main, #climb-drops). It shows players
+     no code: Main is "The game now", and experiments.json's commit and branches are for Claude, not shown. This copy
+     is the page as it is cleared. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fruit Smiles experiments</title>
-<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. Main is the game as players have it; below it, each experiment being tried out, with its variants, each one tap from playing. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
+<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. First the game as players have it now; below it, each experiment being tried out, with its variants, each one tap from playing. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
 <style>
 @font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url('main/fonts/fredoka-latin.woff2') format('woff2')}
 :root{color-scheme:light dark;--sky1:light-dark(#3ec3f0,#0a1838);--sky2:light-dark(#bdf1ff,#2b3f78);--card:light-dark(#fff,#16244d);--ink:light-dark(#1d2b4f,#eef3ff);--soft:light-dark(#4a5a80,#b4c2e8);--coral:#ff4d6d;--line:light-dark(#d9eef8,#2c3d72);--check:light-dark(rgba(255,77,109,.5),rgba(220,60,100,.4));--cloth:light-dark(#fff6ee,#3b2b45)}
@@ -51,15 +52,14 @@ iframe{flex:1;border:0;width:100%;display:block}
 <header>
 <div>
 <h1>Fruit Smiles experiments</h1>
-<p>Versions of the game being tried out, to play beside Main, the game players have now. Merging one into main clears this page, and it starts again from the new Main.</p>
+<p>Versions of the game being tried out, to play and compare with the game as players have it now.</p>
 </div>
 <img src="main/og.png" alt="The jar of Fruit Smiles, full of smiling fruit, under a summer sky" width="1200" height="630">
 </header>
 <section>
-<h2>Main</h2>
+<h2>The game now</h2>
 <p>The game as players have it today. Play it to compare.</p>
-<p class="meta" id="mainAt"></p>
-<div class="go"><a class="play" href="#main">Play Main</a></div>
+<div class="go"><a class="play" href="#main">Play</a></div>
 </section>
 <div id="exps"><section><p class="none">Loading the experiments…</p></section></div>
 </main>
@@ -74,17 +74,17 @@ iframe{flex:1;border:0;width:100%;display:block}
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const name = s => /^[a-z0-9-]+$/.test(s ?? '') ? s : '';
   // every version a #name can open: [its page, the game's own hash, what the bar says]
-  const versions = { main: ['main/index.html', '', 'Main'] };
+  const versions = { main: ['main/index.html', '', 'The game now'] };
   let exps = [];
 
   function list() {
     $('exps').innerHTML = exps.length ? exps.map(e => `<section>
 <h2>${esc(e.title)}</h2>
 <p>${esc(e.about)}</p>
-<p class="meta">${[e.added && 'Added ' + esc(e.added), e.branch && 'Branch ' + esc(e.branch)].filter(Boolean).join(' · ')}</p>
+${e.added ? `<p class="meta">Added ${esc(e.added)}</p>` : ''}
 <div class="grid">${(e.variants || []).map(v => `<div class="v"><b>${esc(v.name)}</b><span>${esc(v.about)}</span>
 <div class="go"><a class="play" href="#${name(v.hash)}">Play</a>${v.quick ? `<a class="fast" href="#${name(v.quick)}">${esc(v.quickName || 'Faster')}</a>` : ''}</div></div>`).join('')}</div>
-</section>`).join('') : '<section><p class="none">No experiments right now: Main is all there is.</p></section>';
+</section>`).join('') : '<section><p class="none">No experiments right now: only the game as it is today.</p></section>';
   }
 
   // the #name picks what shows: a version playing in the frame, or the list
@@ -119,7 +119,6 @@ iframe{flex:1;border:0;width:100%;display:block}
       if (r.ok) d = await r.json();
     } catch {}
     exps = Array.isArray(d?.experiments) ? d.experiments : [];
-    if (d?.main) $('mainAt').textContent = 'Made from commit ' + String(d.main).slice(0, 7) + ' of main';
     for (const e of exps)
       for (const v of e.variants || []) {
         const id = name(e.id);

@@ -12,7 +12,8 @@ experiment's variants, so they can be played side by side, rather than picking o
 
 Its landing page lists Main and each experiment's variants. A version plays in a frame below a bar back to the list,
 and its `#name` is its link: the page's link ending `#climb-drops` opens that variant straight away, `#main` opens
-Main.
+Main. The page shows players no code: Main is "The game now", and the commit and branches in `experiments.json`
+are for Claude, not shown.
 
 ## What's in it
 
