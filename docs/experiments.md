@@ -55,6 +55,17 @@ full every file it publishes that it didn't write. An experiment that holds only
 switches, e.g. `#climb-drops-apples`), and is also its `#name` on the landing page, so start each with the
 experiment's id. `quick` is optional: a faster version of the same variant, for a quick look.
 
+The `title`, `about`, `name` and `quickName` are for the people who play it, who don't know the code: write them in
+their words. Say what they'll see on screen and how to make it happen, using the fruit's names and plain verbs ("lands
+across a gap", "drops in"). Leave out words from the code ("tip", "squeeze", "end down"), tuning numbers ("8%",
+"0.35"), and "before" or "Main" with nothing to say what they mean: say "the game now" or "the old way". Keep a
+variant's `name` to a few words that set it apart, with the difference itself in its `about`. Before uploading, look at
+the landing page with the new entry, at phone width too.
+
+For example, players couldn't follow "Looks to either side (as on Main): an oval just off a gap's middle is tried a
+little to either side, and moved over to the gap as it turns." They could follow "The game now: a fruit lying across a
+gap, even a little off to one side of it, turns on its end, shifts over and drops in."
+
 ## Adding an experiment (from its thread)
 
 1. Give the game its switches as address hashes, if it has variants (the climb's are an example: `src/main.js` at
@@ -63,7 +74,8 @@ experiment's id. `quick` is optional: a faster version of the same variant, for 
 2. Commit (after `npm run stamp`: the tool reads the last commit), and `git fetch origin main`.
 3. `npm run experiment -- <id>` writes the experiment's page and changed files to a temp folder and lists them.
 4. Read in full each listed file you didn't write yourself.
-5. Read the live `experiments.json` (`read_file`), and add the experiment's entry (replace it, if it's already there).
+5. Read the live `experiments.json` (`read_file`), and add the experiment's entry (replace it, if it's already there),
+   written for players (above).
 6. One `publish_files` call to the page (`base_version` from `get_artifact`): the listed files and `experiments.json`.
    Sending an experiment again after more commits: also `remove` its files that no longer differ from Main.
 7. Give the user the page's link, with a variant's `#name` to open it directly.
