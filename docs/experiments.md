@@ -54,8 +54,9 @@ experiment's id. `quick` is optional: a faster version of the same variant, for 
 
 ## Adding an experiment (from its thread)
 
-1. Give the game its switches as address hashes, if it has variants (see `#climb-…` in `src/main.js`): read on each
-   load, never saved, and the plain address plays the default.
+1. Give the game its switches as address hashes, if it has variants (the climb's are an example: `src/main.js` at
+   commit `eeb1eaa`, `git show eeb1eaa:src/main.js`): read on each load, never saved, and the plain address plays the
+   default.
 2. Commit (after `npm run stamp`: the tool reads the last commit), and `git fetch origin main`.
 3. `npm run experiment -- <id>` writes the experiment's page and changed files to a temp folder and lists them.
 4. Read in full each listed file you didn't write yourself.

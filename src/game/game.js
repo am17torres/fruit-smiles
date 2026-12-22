@@ -37,7 +37,7 @@ import { LIGHT, MAX, ORANGE, PUMP, T, WM, rad } from '../content/fruits.js';
 import { PNAME } from '../content/powerups.js';
 import { Clock } from '../core/clock.js';
 import { clamp, rnd } from '../core/math.js';
-import { Climb, PACES } from './climb.js';
+import { Climb } from './climb.js';
 import { Demos } from './demos.js';
 import { Announcer, Particles, Shake } from './effects.js';
 import { GameEvents } from './events.js';
@@ -99,16 +99,16 @@ export class Game {
   uid = 0; // the next fruit's id
   #store;
 
-  // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept; climb: what
-  // moves the smallest fruit dealt up the ladder, and how fast (one of climb.js's PACES, times speed)
-  constructor({ shapes, store, climb = PACES.drops, speed = 1 }) {
+  // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept; climbCost:
+  // what each step of the climb costs (climb.js's COST, unless a test tries another)
+  constructor({ shapes, store, climbCost }) {
     this.shapes = shapes;
     this.#store = store;
     this.events = new GameEvents();
     this.clock = new Clock();
     this.scores = new Scoreboard();
     this.records = new RecordBook(store);
-    this.climb = new Climb(climb, speed);
+    this.climb = new Climb(climbCost);
     this.hand = new Hand(this.scores, this.climb);
     this.danger = new OverflowJudge();
     this.rewards = new Rewards();
@@ -259,7 +259,6 @@ export class Game {
       climb: this.climb.snapshot(),
     });
     this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60);
-    this.#climbing(() => this.climb.dropped());
     hand.passOn();
     this.events.emit('dropped');
     this.events.emit('handChanged');
@@ -267,8 +266,8 @@ export class Game {
     this.danger.dropped(this.clock.time);
   }
 
-  // count moves the climb on (a drop or a merge): if the smallest fruit dealt moved up, the page is told, and a fruit no
-  // longer dealt says goodbye
+  // count moves the climb on (a merge that made big fruit): if the smallest fruit dealt moved up, the page is told, and
+  // a fruit no longer dealt says goodbye
   #climbing(count) {
     const was = this.climb.floor;
     count();

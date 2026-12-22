@@ -127,7 +127,7 @@ export function testApi({
       game.checkPowers();
       hud.refresh();
     },
-    // moves the climb to this many points (as if that many drops, merges or big fruit had counted)
+    // moves the climb to this many points (as if that much big fruit had been made: an orange 1, see game/climb.js)
     setClimb: p => {
       game.climb.points = p;
       hud.legDirty = true;

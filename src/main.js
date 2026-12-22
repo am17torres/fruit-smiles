@@ -4,7 +4,6 @@ import { Sfx } from './audio/sfx.js';
 import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
 import { store } from './core/storage.js';
-import { APPLES, PACES } from './game/climb.js';
 import { Game } from './game/game.js';
 import { FruitShapes } from './physics/shapes.js';
 import { ArtStyle } from './render/art-style.js';
@@ -33,20 +32,7 @@ import { StorePage } from './ui/store-page.js';
 // ---------- the game ----------
 // each fruit's shape in the current style, and the game itself: the jar of fruit and the rules of play
 const shapes = new FruitShapes();
-// What moves the smallest fruit dealt up the ladder is still being tried out (game/climb.js), on Claude's experiments
-// page (docs/experiments.md). An address ending #climb-merges, #climb-fruit or #climb-off plays that pace in place of
-// drops; -apples adds the late apples (#climb-drops-apples), and a number makes the climb that many times as fast
-// (#climb-fruit-4, #climb-drops-apples-5). A hash, not a query, so it reaches the game in Claude's viewer too. Nothing
-// is kept: an address without one plays by drops, with no apples.
-const climbLink = /^#climb-([a-z]+)((?:-[a-z0-9.]+)*)$/.exec(location.hash),
-  climbOpts = climbLink ? climbLink[2].split('-') : [],
-  pace = (climbLink && PACES[climbLink[1]]) || PACES.drops;
-const game = new Game({
-  shapes,
-  store,
-  climb: climbOpts.includes('apples') ? { ...pace, apples: APPLES } : pace,
-  speed: Math.max(0.1, +climbOpts.find(o => /^\d/.test(o)) || 1),
-});
+const game = new Game({ shapes, store });
 
 // ---------- how it looks and sounds ----------
 // the fruit's look, and the skins (jar, scene, song) picked in the Store

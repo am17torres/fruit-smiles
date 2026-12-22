@@ -455,14 +455,13 @@ export class Hud {
       y += size[i] + gap;
     }
     const edge = i => (i < n ? at[i] : y) - gap / 2;
-    // the band of fruit dealt, from the climb's floor (part way through the fruit going out) to the biggest dealt (part
-    // way into apples coming in, late in a game)
+    // the band of fruit dealt, from the climb's floor (part way through the fruit going out) to the biggest dealt
     const floor = climb.floor,
       f0 = Math.floor(floor),
       out = floor - f0,
       top = hand.top,
       y0 = edge(f0) + (edge(f0 + 1) - edge(f0)) * out,
-      y1 = edge(top) + (edge(top + 1) - edge(top)) * hand.topShare;
+      y1 = edge(top + 1);
     g.fillStyle = 'rgba(255,255,255,.85)';
     g.beginPath();
     g.roundRect(2, y0 + 1, w - 4, y1 - y0 - 2, Math.min((w - 4) / 2, 12));
