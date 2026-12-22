@@ -307,9 +307,10 @@ describe('score and best', () => {
 });
 
 describe('jar too full', () => {
-  // three pumpkins stacked (merging switched off) poke well above the line
+  // four pumpkins stacked (merging switched off) poke well above the line, and stay over it once the tower slumps
+  // against the wall: two can't sit side by side. (Three slumped to just under the line once fruit got 2% smaller.)
   async function overfill(g) {
-    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); [116, 346, 576].forEach(d => f.spawn(f.MAX, 190, f.JH - d, 0)); });
+    await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); [116, 346, 576, 806].forEach(d => f.spawn(f.MAX, 190, f.JH - d, 0)); });
     await g.page.waitForFunction(() => window.__fs.s.last === 1, null, { timeout: 5000 });
   }
 
