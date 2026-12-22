@@ -294,7 +294,6 @@ export class Game {
     const wa = (a.R * a.R) / (1 + Math.hypot(a.vx, a.vy) / STILL),
       wb = (b.R * b.R) / (1 + Math.hypot(b.vx, b.vy) / STILL);
     scores.merged(clock.time, this.party ? FruitParty.MAX : Infinity);
-    this.#climbing(() => this.climb.merged(t + 1));
     const base = (((t + 1) * (t + 2)) / 2) * 2;
     let gain = base * scores.combo;
     if (t === MAX) {
@@ -338,6 +337,8 @@ export class Game {
       // the secret: squishing two watermelons together unlocks the Blender
       if (t === WM) this.unlockBlender('Secret unlocked: Blender!');
     }
+    // the climb, after the merge's own news: a fruit's goodbye waits behind a Mega splash or the Blender's unlocking
+    this.#climbing(() => this.climb.merged(t + 1));
     scores.score += gain;
     if (this.party) this.party.bump = clock.time;
     else announcer.say(x, y, '+' + gain.toLocaleString(), 18 + Math.min(14, t * 2), '#fff');
