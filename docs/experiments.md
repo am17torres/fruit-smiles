@@ -1,11 +1,14 @@
 # The experiments page
 
-Versions of the game being tried out are played on one private Claude artifact, side by side with Main. Its address
-stays the same; experiments come and go. Add each experiment to it: don't make a new artifact for an idea.
+Versions of the game being tried out are played on one public Claude artifact, side by side with Main. Its address
+stays the same; experiments come and go. Add each experiment to it: don't make a new artifact for an idea. When a change
+has more than one version worth trying (two ways to do it, or a setting with more than one good value), make them one
+experiment's variants, so they can be played side by side, rather than picking one alone.
 
 - Title: Fruit Smiles (experiments)
 - Slug: `97456754-39c0-42de-975b-f289a0aa56ff`
-- Link: https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2 (only its owner can open it, unless they share it)
+- Link: https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2 (public: anyone with the link can open it, and each upload
+  reaches them at once)
 
 Its landing page lists Main and each experiment's variants. A version plays in a frame below a bar back to the list,
 and its `#name` is its link: the page's link ending `#climb-drops` opens that variant straight away, `#main` opens

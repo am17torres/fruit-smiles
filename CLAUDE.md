@@ -45,7 +45,9 @@ See `docs/testing.md`. In short:
 
 ## Trying things out: the experiments page
 
-Versions being tried out are played on one private Claude artifact, "Fruit Smiles (experiments)"
-(https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2, slug `97456754-39c0-42de-975b-f289a0aa56ff`), beside Main. Add each
-experiment there, in one upload (`npm run experiment -- <id>`); never make a new artifact for an idea. Merging into main
-drops the merged experiment's switches first, then clears the page. `docs/experiments.md` has both procedures.
+Versions being tried out are played on one public Claude artifact, "Fruit Smiles (experiments)"
+(https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2, slug `97456754-39c0-42de-975b-f289a0aa56ff`), beside Main. Anyone
+with its link can play it, and each upload reaches them at once. Add each experiment there, in one upload
+(`npm run experiment -- <id>`); never make a new artifact for an idea. When a change has more than one version worth
+trying, make them one experiment's variants rather than picking one alone. Merging into main drops the merged
+experiment's switches first, then clears the page. `docs/experiments.md` has both procedures.
