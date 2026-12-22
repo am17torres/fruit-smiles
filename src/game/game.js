@@ -101,8 +101,9 @@ export class Game {
 
   // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept; climbCost:
   // what each step of the climb costs (climb.js's COST, unless a test tries another); tipping and deal: how ovals tip
-  // into gaps (tipping.js's TIPPING) and how often each fruit is dealt (hand.js), as tried out on the experiments page
-  constructor({ shapes, store, climbCost, tipping, deal }) {
+  // into gaps (tipping.js's TIPPING), how often each fruit is dealt and how the one in hand is held (hand.js), as tried
+  // out on the experiments page
+  constructor({ shapes, store, climbCost, tipping, deal, hold }) {
     this.shapes = shapes;
     this.#store = store;
     this.events = new GameEvents();
@@ -110,7 +111,7 @@ export class Game {
     this.scores = new Scoreboard();
     this.records = new RecordBook(store);
     this.climb = new Climb(climbCost);
-    this.hand = new Hand(this.scores, this.climb, deal);
+    this.hand = new Hand(this.scores, this.climb, deal, hold);
     this.danger = new OverflowJudge();
     this.rewards = new Rewards();
     this.undoHistory = new UndoHistory();
@@ -226,6 +227,12 @@ export class Game {
     return b;
   }
 
+  // the angle the fruit in hand is held at (see hand.js's HOLDS)
+  heldAngle() {
+    const t = this.hand.held;
+    return this.hand.angle(t >= 0 ? this.tipper.toEnd({ t, a: 0 }) : 0, this.clock.time);
+  }
+
   // the fruit becomes tier t (it grows to its new size)
   setTier(b, t) {
     b.t = t;
@@ -259,7 +266,9 @@ export class Game {
       rewards: this.rewards.snapshot(),
       climb: this.climb.snapshot(),
     });
-    this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60);
+    // it drops upright, unless it's held turned (see hand.js's HOLDS)
+    const a = hand.turns ? this.heldAngle() : undefined;
+    this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60, undefined, a);
     hand.passOn();
     this.events.emit('dropped');
     this.events.emit('handChanged');

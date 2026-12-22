@@ -84,7 +84,7 @@ export class JarRenderer {
           if (cx) ctx.globalAlpha = 0.35;
           ctx.translate(x, y);
           ctx.scale(e, e);
-          ctx.rotate(Math.sin(clock.time * 3) * 0.12);
+          ctx.rotate(game.heldAngle());
           painter.paint(ctx, hand.held, r, 'normal', false, 0, 1);
           ctx.restore();
         }

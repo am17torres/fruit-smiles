@@ -5,7 +5,7 @@ import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
 import { store } from './core/storage.js';
 import { Game } from './game/game.js';
-import { DEAL, OVALS } from './game/hand.js';
+import { DEAL, HOLDS, OVALS } from './game/hand.js';
 import { TIPPING } from './game/tipping.js';
 import { FruitShapes } from './physics/shapes.js';
 import { ArtStyle } from './render/art-style.js';
@@ -34,17 +34,20 @@ import { StorePage } from './ui/store-page.js';
 // ---------- the game ----------
 // each fruit's shape in the current style, and the game itself: the jar of fruit and the rules of play
 const shapes = new FruitShapes();
-// How ovals tip into gaps is being tried out (game/tipping.js), on Claude's experiments page (docs/experiments.md). An
-// address ending #oval-before plays the rules from before ovals looked to either side, #oval-squeeze lets them squeeze
-// into a gap a little too narrow, and #oval-side plays the game's own; -ovals deals only strawberries, limes and kiwis,
-// to see more of them sooner (#oval-before-ovals). A hash, not a query, so it reaches the game in Claude's viewer too.
-// Nothing is kept: an address without one plays the game's own rules, and deals as usual.
+// How ovals get into gaps is being tried out (game/tipping.js, game/hand.js), on Claude's experiments page
+// (docs/experiments.md). An address ending #oval-before plays the rules from before ovals looked to either side,
+// #oval-squeeze lets them squeeze into a gap a little too narrow, and #oval-side plays the game's own; #oval-turn and
+// #oval-swing play the game's own in the jar, and a lime or kiwi in hand turns onto its end by itself, or swings onto
+// it and back, and drops as it's held. -ovals deals only strawberries, limes and kiwis, to see more of them sooner
+// (#oval-before-ovals). A hash, not a query, so it reaches the game in Claude's viewer too. Nothing is kept: an address
+// without one plays the game's own rules, and deals as usual.
 const ovalLink = /^#oval-([a-z]+)((?:-[a-z]+)*)$/.exec(location.hash);
 const game = new Game({
   shapes,
   store,
   tipping: (ovalLink && TIPPING[ovalLink[1]]) || TIPPING.side,
   deal: ovalLink?.[2].split('-').includes('ovals') ? OVALS : DEAL,
+  hold: HOLDS.includes(ovalLink?.[1]) ? ovalLink[1] : null,
 });
 
 // ---------- how it looks and sounds ----------

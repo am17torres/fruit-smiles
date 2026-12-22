@@ -282,6 +282,40 @@ test('an oval lying across a gap off its middle moves over as it turns end down,
     );
   }));
 
+// a lime is held for `wait` s, then dropped: how far it is from end down as it drops, and whether it drops at the angle
+// it was drawn at
+const heldLime = (hold, wait) =>
+  withSeed(14, () => {
+    const { game } = playing({ hold });
+    game.hand.held = LIME;
+    run(game, wait);
+    const shown = game.heldAngle();
+    dropAt(game, JW / 2);
+    const [b] = game.physics.bodies;
+    return { toEnd: Math.abs(game.tipper.toEnd(b)), asShown: Math.abs(b.a - shown) < 1e-9 };
+  });
+
+test('held as ever, a lime drops upright, lying down, whatever its sway', () => {
+  const { toEnd } = heldLime(null, 1.5);
+  assert.ok(toEnd > Math.PI / 2 - 0.05, `lying down (${toEnd.toFixed(2)} radians from end down)`);
+});
+
+test('held turned (experiments page: #oval-turn), a lime turns onto its end in hand, and drops as it was shown', () => {
+  const soon = heldLime('turn', 0.1),
+    later = heldLime('turn', 1.5);
+  assert.ok(soon.toEnd > 1.2, `just up, it's still lying down (${soon.toEnd.toFixed(2)} radians from end down)`);
+  assert.ok(later.toEnd < 0.13, `a moment later, it's on its end, swaying (${later.toEnd.toFixed(2)})`);
+  assert.ok(soon.asShown && later.asShown, 'it drops at the angle it was drawn at');
+});
+
+test('held swinging (#oval-swing), a lime swings onto its end and back, and drops as it was shown', () => {
+  const on = heldLime('swing', 1.2),
+    back = heldLime('swing', 2.4);
+  assert.ok(on.toEnd < 0.13, `halfway through a swing, on its end (${on.toEnd.toFixed(2)} radians from end down)`);
+  assert.ok(back.toEnd > Math.PI / 2 - 0.13, `a whole swing on, lying down again (${back.toEnd.toFixed(2)})`);
+  assert.ok(on.asShown && back.asShown, 'it drops at the angle it was drawn at');
+});
+
 test('a gap it could sink into only a little is not worth turning for', () =>
   withSeed(13, () => {
     // between an orange and an apple, end down it would reach the floor after a quarter of its size
