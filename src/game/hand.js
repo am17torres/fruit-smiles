@@ -3,7 +3,9 @@
 import { JW } from '../physics/units.js';
 
 // how often each of the five smallest fruit is dealt, against the others
-const DEAL = [5, 5, 4, 3, 2];
+export const DEAL = [5, 5, 4, 3, 2];
+// only the ovals among them (strawberries, limes and kiwis), for the experiments page's quick look at ovals tipping
+export const OVALS = [0, 5, 4, 0, 2];
 
 export class Hand {
   held = 0; // the fruit to drop (tier; -1: a Rainbow)
@@ -13,12 +15,14 @@ export class Hand {
   cool = 0; // seconds until the next drop is allowed
   #scores;
   #climb;
+  #deal;
 
   // scores: the game's Scoreboard (bigger fruit are dealt once bigger fruit have been made); climb: how far the smallest
-  // fruit dealt has moved up (climb.js)
-  constructor(scores, climb) {
+  // fruit dealt has moved up (climb.js); deal: how often each is dealt (DEAL, or OVALS)
+  constructor(scores, climb, deal = DEAL) {
     this.#scores = scores;
     this.#climb = climb;
+    this.#deal = deal;
   }
 
   // the biggest fruit dealt now: a lime at first, up to a kiwi once bigger fruit have been made (and never below the
@@ -31,7 +35,7 @@ export class Hand {
   // the smallest as the climb goes on, then none of them
   deal() {
     const climb = this.#climb,
-      w = DEAL.slice(0, this.top + 1).map((v, i) => v * climb.share(i));
+      w = this.#deal.slice(0, this.top + 1).map((v, i) => v * climb.share(i));
     let s = w.reduce((a, b) => a + b),
       r = Math.random() * s;
     for (let i = 0; i < w.length; i++) {

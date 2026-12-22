@@ -100,8 +100,9 @@ export class Game {
   #store;
 
   // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept; climbCost:
-  // what each step of the climb costs (climb.js's COST, unless a test tries another)
-  constructor({ shapes, store, climbCost }) {
+  // what each step of the climb costs (climb.js's COST, unless a test tries another); tipping and deal: how ovals tip
+  // into gaps (tipping.js's TIPPING) and how often each fruit is dealt (hand.js), as tried out on the experiments page
+  constructor({ shapes, store, climbCost, tipping, deal }) {
     this.shapes = shapes;
     this.#store = store;
     this.events = new GameEvents();
@@ -109,7 +110,7 @@ export class Game {
     this.scores = new Scoreboard();
     this.records = new RecordBook(store);
     this.climb = new Climb(climbCost);
-    this.hand = new Hand(this.scores, this.climb);
+    this.hand = new Hand(this.scores, this.climb, deal);
     this.danger = new OverflowJudge();
     this.rewards = new Rewards();
     this.undoHistory = new UndoHistory();
@@ -117,7 +118,7 @@ export class Game {
     this.announcer = new Announcer(this.clock);
     this.shake = new Shake();
     this.magnet = new Magnet();
-    this.tipper = new Tipper(shapes);
+    this.tipper = new Tipper(shapes, tipping);
     this.demos = new Demos(this);
     this.physics = new PhysicsWorld({ shapeOf: b => shapes.of(b.t), listener: this.#contactRules() });
   }

@@ -31,12 +31,24 @@ const LONG = 1.1, // an oval: its body this much longer one way than the other
   FOR = 0.6,
   SLIDE = 60; // moving over to a gap to one side as it turns: TURN units a second for each unit to go, up to this many
 
+// The ways of tipping tried out on Claude's experiments page (docs/experiments.md); the game plays `side`.
+//   before   tried only where it lies, and turned there (the rules before ovals looked to either side)
+//   side     tried a little to either side too, and moved over to the gap as it turns
+//   squeeze  as side, and a gap it would push its neighbours aside to fit, by up to 8% of its size, counts too
+export const TIPPING = {
+  before: { side: [0], squeeze: 0 },
+  side: { side: SIDE, squeeze: 0 },
+  squeeze: { side: SIDE, squeeze: 0.08 },
+};
+
 export class Tipper {
   #shapes;
+  #rules;
 
-  // shapes: each fruit's shape (physics/shapes.js)
-  constructor(shapes) {
+  // shapes: each fruit's shape (physics/shapes.js); rules: one of TIPPING
+  constructor(shapes, rules = TIPPING.side) {
     this.#shapes = shapes;
+    this.#rules = rules;
   }
 
   // once a frame, after the physics: each full-grown oval at rest across a gap it fits starts to tip
@@ -48,7 +60,9 @@ export class Tipper {
       if (was && (was.tipped ? Math.hypot(b.x - was.x, b.y - was.y) < b.r * MOVED : time < was.time + AGAIN)) continue;
       const d = this.toEnd(b);
       if (Math.abs(d) < TILTED) continue;
-      const k = SIDE.find(k => this.#clear(b, bodies, d, k * b.r, 0) && this.#clear(b, bodies, d, k * b.r, b.r * DOWN)),
+      const k = this.#rules.side.find(
+          k => this.#clear(b, bodies, d, k * b.r, 0) && this.#clear(b, bodies, d, k * b.r, b.r * DOWN),
+        ),
         tipped = k !== undefined;
       b.tipAt = { x: b.x, y: b.y, time, tipped };
       if (tipped) b.tip = { to: b.a + d, x: k ? b.x + k * b.r : null, until: time + FOR };
@@ -85,20 +99,21 @@ export class Tipper {
   // other bodies
   #clear(b, bodies, d, dx, dy) {
     const H = this.#shapes.of(b.t),
-      { x, y, a } = b;
+      { x, y, a } = b,
+      clear = Math.max(CLEAR, this.#rules.squeeze * b.r);
     b.a = a + d;
     b.x = x + dx;
     b.y = y + dy;
     b.fit(H);
     let ok = b.P.every(p => {
       const hw = extent(p, 1, 0);
-      return p.x - hw > -CLEAR && p.x + hw < JW + CLEAR && p.y + extent(p, 0, 1) < JH + CLEAR;
+      return p.x - hw > -clear && p.x + hw < JW + clear && p.y + extent(p, 0, 1) < JH + clear;
     });
     for (const o of bodies) {
       if (!ok) break;
       if (o === b || o.dead || o.ghost || Math.hypot(o.x - b.x, o.y - b.y) >= o.e + b.e) continue;
       o.place();
-      ok = b.P.every(p => o.P.every(q => !(overlap(p, q)?.[2] > CLEAR)));
+      ok = b.P.every(p => o.P.every(q => !(overlap(p, q)?.[2] > clear)));
     }
     b.a = a;
     b.x = x;
