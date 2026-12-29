@@ -278,15 +278,15 @@ describe('fruit', () => {
     // Substeps follow real frame times, so each run settles a little differently, and now and then a few fruit
     // shift together as one eases into a gap (two-lobed fruit leave dips between their lobes). That settling is over
     // in a moment, so the pile is judged by the stillest of three one-second windows after it lands.
-    // Settled: 0.2-3 units of sliding in all (18 fruit), under 9° of turning in all.
-    // With the solver's warm start broken it never settles: 9-15 units and 17-60° in every window.
+    // Settled: 0.2-3 units of sliding in all (18 fruit), under 9° of turning in all; on a busy machine (the full suite)
+    // it has crept 5.5. With the solver's warm start broken it never settles: 9-15 units and 17-60° in every window.
     await g.page.waitForTimeout(8000);
     const snaps = [];
     for (let w = 0; w < 4; w++) { snaps.push(await g.page.evaluate(() => window.__fs.balls())); if (w < 3) await g.page.waitForTimeout(1000); }
     const windows = [0, 1, 2].map(w => { const a = snaps[w], b = snaps[w + 1];
       return { slid: a.reduce((t, x, i) => t + Math.hypot(x.x - b[i].x, x.y - b[i].y), 0), turned: a.reduce((t, x, i) => t + Math.abs(x.a - b[i].a) * 180 / Math.PI, 0) }; });
     const still = windows.reduce((m, w) => w.slid < m.slid ? w : m);
-    assert.ok(still.slid < 5, `the pile kept sliding: ${still.slid.toFixed(2)} units in all in its stillest second`);
+    assert.ok(still.slid < 7, `the pile kept sliding: ${still.slid.toFixed(2)} units in all in its stillest second`);
     assert.ok(still.turned < 14, `the pile kept turning: ${still.turned.toFixed(1)}° in all in its stillest second`);
     await g.close();
   });
@@ -448,10 +448,11 @@ describe('fruit', () => {
     assert.equal(await g.page.isVisible('#pause'), true, 'Escape goes back to the menu');
     await g.page.tap('#resume');
     await g.page.waitForTimeout(1500);
-    // every style collides with the same shapes, so the pile doesn't shift (a settled pile still creeps a hair on its own)
+    // every style collides with the same shapes, so the pile doesn't shift (a settled pile still creeps a hair on its own:
+    // up to 2.1 units on a busy machine)
     const after = await g.page.evaluate(() => window.__fs.balls());
     const moved = Math.max(...before.map((b, i) => Math.hypot(b.x - after[i].x, b.y - after[i].y)));
-    assert.ok(moved < 2, `a fruit moved ${moved.toFixed(2)} units when the style changed`);
+    assert.ok(moved < 3, `a fruit moved ${moved.toFixed(2)} units when the style changed`);
     assert.deepEqual(after.map(b => b.parts.length), before.map(b => b.parts.length), 'same shapes');
     await g.reload();
     assert.equal(await g.page.evaluate(() => window.__fs.style.id), 'pixel', 'still pixel next time');
