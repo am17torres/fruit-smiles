@@ -44,7 +44,8 @@ const painter = new FruitPainter({ art, clock: game.clock, shapes });
 // music
 const sound = new AudioEngine({
   muted: store.get('fs_mute', false),
-  vol: Math.min(100, Math.max(0, +store.get('fs_vol', 80) || 0)),
+  // the volume slider starts at 0 for a new player: no music or sound until they turn it up in the pause menu
+  vol: Math.min(100, Math.max(0, +store.get('fs_vol', 0) || 0)),
   onContext: () => music.lost(),
   onRunning: () => session.musicSync(),
 });

@@ -1,4 +1,5 @@
 // Sound: music, effects, the volume slider, and coming back after interruptions.  Run: npm run test:only -- audio
+// A new player's volume is 0 (silent), so the tests that listen start as a player who turned it up: openGame({ vol: 80 }).
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { openGame, closeBrowser } = require('./helpers.cjs');
@@ -7,23 +8,27 @@ const { AUDIBLE, SILENT } = require('./game-helpers.cjs');
 after(closeBrowser);
 
 describe('audio', () => {
-  test('a fresh load plays the first song at the starting volume, with effects on', async () => {
+  test('a fresh load starts silent, the volume at 0, with effects on; turned up, the first song plays', async () => {
     const g = await openGame();
     const s = await g.state();
-    assert.equal(s.musicOn, true);
+    assert.equal(s.vol, 0);
+    assert.equal(s.musicOn, false);
     assert.equal(s.track, 'sunday-orchard-combo');
-    assert.equal(s.vol, 80);
     assert.equal(s.muted, false);
-    assert.ok(await g.peakLevel() > AUDIBLE, 'music should be audible');
+    assert.ok(await g.peakLevel() < SILENT, 'silent');
     await g.page.tap('#pauseB');
+    assert.equal(await g.page.inputValue('#oVol'), '0');
     assert.equal(await g.page.textContent('#oSfx'), 'Effects on');
     assert.equal(await g.page.isVisible('[data-kind=music][data-id=none]'), false);
+    await g.page.fill('#oVol', '80');
+    await g.page.waitForTimeout(300);
+    assert.ok(await g.peakLevel() > AUDIBLE, 'turned up, the music plays, heard right there in the pause menu');
     assert.deepEqual(g.errors, []);
     await g.close();
   });
 
   test('with music on, pressing Play starts music you can hear', async () => {
-    const g = await openGame();
+    const g = await openGame({ vol: 80 });
     const s = await g.state();
     assert.equal(s.acState, 'running');
     assert.equal(s.musOn, true);
@@ -33,7 +38,7 @@ describe('audio', () => {
   });
 
   test('the Store sells six soundtracks with their covers; picking one plays it there and in the game, and is remembered', async () => {
-    const g = await openGame();
+    const g = await openGame({ vol: 80 });
     await g.page.tap('#pauseB');
     await g.page.tap('#oStore');
     const ids = await g.page.$$eval('[data-kind=music]', bs => bs.map(b => b.dataset.id));
@@ -61,7 +66,7 @@ describe('audio', () => {
   });
 
   test('one volume slider sets the level of the music and the sound effects, and is remembered', async () => {
-    const g = await openGame();
+    const g = await openGame({ vol: 80 });
     const loud = await g.peakLevel();
     await g.page.tap('#pauseB');
     assert.equal(await g.page.inputValue('#oVol'), '80');
@@ -84,7 +89,7 @@ describe('audio', () => {
   });
 
   test('music stops while the page is hidden, and carries on from there when it comes back', async () => {
-    const g = await openGame();
+    const g = await openGame({ vol: 80 });
     await g.page.waitForFunction(() => window.__fs.s.musAt > 1);
     const hide = h => g.page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
     await hide(true);
@@ -101,7 +106,7 @@ describe('audio', () => {
   });
 
   test('sound wakes up after the phone interrupts it', async () => {
-    const g = await openGame();
+    const g = await openGame({ vol: 80 });
     // what iPhone Safari does on an app switch or lock screen: the context goes to the
     // iOS-only 'interrupted' state (not 'suspended'), and stays there until resumed
     await g.page.evaluate(async () => {
@@ -119,7 +124,7 @@ describe('audio', () => {
   });
 
   test('music keeps playing while paused, and stops on game over', async () => {
-    const g = await openGame();
+    const g = await openGame({ vol: 80 });
     await g.page.tap('#pauseB');
     assert.ok(await g.peakLevel() > AUDIBLE, 'playing in the pause menu');
     await g.page.tap('#resume');

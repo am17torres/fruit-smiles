@@ -48,16 +48,18 @@ async function closeBrowser() {
 // share: 'ok', 'cancel' or 'needsTap' gives the page a phone's share sheet (see shareSide);
 // style: a fruit style to open with (?style=, e.g. 'classic' for the drawn-in-code shapes the shape tests measure);
 // colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
-async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, colorScheme, noWebp, style } = {}) {
+async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, colorScheme, noWebp, style, vol } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
   if (colorScheme) opts.colorScheme = colorScheme;
   const context = await b.newContext(opts);
   // every page in this context (a reload, or a second copy of the game) gets the same set-up
-  await context.addInitScript(() => {
+  // vol: the volume the first load starts with, as if the player had set it (a new player's is 0, silent); a reload
+  // keeps what the game saved
+  await context.addInitScript(vol => {
     window.__FS_TEST__ = true;
-    try { if (!localStorage.getItem('__fs_test')) { localStorage.clear(); localStorage.setItem('__fs_test', '1'); } } catch (e) {}
+    try { if (!localStorage.getItem('__fs_test')) { localStorage.clear(); localStorage.setItem('__fs_test', '1'); if (vol != null) localStorage.setItem('fs_vol', JSON.stringify(vol)); } } catch (e) {}
     const A = window.AudioContext;
     window.__ctxs = [];
     window.AudioContext = class extends A {
@@ -83,7 +85,7 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       for (const x of d) s += x * x;
       return Math.sqrt(s / d.length);
     };
-  });
+  }, vol ?? null);
   if (downloads) await context.addInitScript(downloadsSide, downloads);
   if (share) await context.addInitScript(shareSide, share);
   if (noWebp) await context.addInitScript(() => {

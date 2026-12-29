@@ -19,7 +19,8 @@ export class AudioEngine {
     this.#onRunning = onRunning;
   }
 
-  // the slider's 0-100 as a gain: squared, so it feels even to the ear; 80, where it starts, is the game's full level
+  // the slider's 0-100 as a gain: squared, so it feels even to the ear; 80 is the game's full level (it starts at 0,
+  // silent, until the player turns it up)
   get gain() {
     return (this.vol / 80) ** 2;
   }
