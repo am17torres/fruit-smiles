@@ -37,12 +37,11 @@ export function memoryStore(init = {}) {
 }
 
 // a game under way in the Cartoon style, with every event it tells kept in `heard` ([name, ...args]); climbCost: what
-// each step of the climb costs (game/climb.js), as in production if left out; hold: how the fruit in hand is held
-// (game/hand.js's HOLDS), as ever if left out
-export function playing({ store = memoryStore(), climbCost, hold } = {}) {
+// each step of the climb costs (game/climb.js), as in production if left out
+export function playing({ store = memoryStore(), climbCost } = {}) {
   const shapes = new FruitShapes();
   shapes.use(STYLES.cartoon);
-  const game = new Game({ shapes, store, climbCost, hold });
+  const game = new Game({ shapes, store, climbCost });
   const heard = [];
   const emit = game.events.emit.bind(game.events);
   game.events.emit = (name, ...args) => {

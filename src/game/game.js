@@ -100,10 +100,8 @@ export class Game {
   #store;
 
   // shapes: each fruit's shape (physics/shapes.js); store: where the record and what's been found are kept; climbCost:
-  // what each step of the climb costs (climb.js's COST, unless a test tries another); tipping and deal: how ovals tip
-  // into gaps (tipping.js's TIPPING), how often each fruit is dealt and how the one in hand is held (hand.js), as tried
-  // out on the experiments page
-  constructor({ shapes, store, climbCost, tipping, deal, hold }) {
+  // what each step of the climb costs (climb.js's COST, unless a test tries another)
+  constructor({ shapes, store, climbCost }) {
     this.shapes = shapes;
     this.#store = store;
     this.events = new GameEvents();
@@ -111,7 +109,7 @@ export class Game {
     this.scores = new Scoreboard();
     this.records = new RecordBook(store);
     this.climb = new Climb(climbCost);
-    this.hand = new Hand(this.scores, this.climb, deal, hold);
+    this.hand = new Hand(this.scores, this.climb);
     this.danger = new OverflowJudge();
     this.rewards = new Rewards();
     this.undoHistory = new UndoHistory();
@@ -119,7 +117,7 @@ export class Game {
     this.announcer = new Announcer(this.clock);
     this.shake = new Shake();
     this.magnet = new Magnet();
-    this.tipper = new Tipper(shapes, tipping);
+    this.tipper = new Tipper(shapes);
     this.demos = new Demos(this);
     this.physics = new PhysicsWorld({ shapeOf: b => shapes.of(b.t), listener: this.#contactRules() });
   }
@@ -227,7 +225,7 @@ export class Game {
     return b;
   }
 
-  // the angle the fruit in hand is held at (see hand.js's HOLDS)
+  // the angle the fruit in hand is held at: it sways, and a lime or kiwi swings onto its end and back (see hand.js)
   heldAngle() {
     const t = this.hand.held;
     return this.hand.angle(t >= 0 ? this.tipper.toEnd({ t, a: 0 }) : 0, this.clock.time);
@@ -266,9 +264,8 @@ export class Game {
       rewards: this.rewards.snapshot(),
       climb: this.climb.snapshot(),
     });
-    // it drops upright, unless it's held turned (see hand.js's HOLDS)
-    const a = hand.turns ? this.heldAngle() : undefined;
-    this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60, undefined, a);
+    // it drops at the angle it's held at: let go of a lime on its end, and it drops in skinny (see hand.js)
+    this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60, undefined, this.heldAngle());
     hand.passOn();
     this.events.emit('dropped');
     this.events.emit('handChanged');

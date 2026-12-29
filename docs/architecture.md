@@ -79,7 +79,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 - `game.js`: `Game`, the aggregate, with the full list of events in its header.
 - `fruit.js`: `Fruit extends Body`, adding tier, mood and squash.
-- `hand.js`: the fruit in hand and the next one, and the deal: which fruit come, and how often.
+- `hand.js`: the fruit in hand and the next one, and the deal: which fruit come, and how often. How the one in hand is
+  held: it sways, and a lime or kiwi swings onto its end and back; it drops at the angle it's held at (`Game.heldAngle`).
 - `climb.js`: `Climb`, how far the smallest fruit dealt has moved up the fruit ladder this game, by the big fruit made.
   See "The climb" below.
 - `scores.js`: `Scoreboard` (score, combos, stars) and `RecordBook` (the best game, saved).
