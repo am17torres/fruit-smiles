@@ -116,6 +116,10 @@ export function testApi({
     set noMerge(v) {
       game.noMerge = v;
     },
+    // the fruit in hand (a tier), for a test that needs to drop a particular one
+    set held(t) {
+      hand.held = t;
+    },
     set shapes(v) {
       game.showShapes = v;
     },

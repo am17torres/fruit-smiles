@@ -60,6 +60,9 @@ describe('recording', () => {
 
   test('a wait with nothing moving is cut to a moment before the next drop', async () => {
     const g = await openGame();
+    // a lime, which lies still once it lands: a blueberry dropped alone can seem to stop, then roll on half its width a
+    // moment later, and the replay rightly keeps that (too little was cut in 2 of 6 tries with a blueberry, 0 of 6 here)
+    await g.page.evaluate(() => { const f = window.__fs; f.held = f.tier('Lime'); });
     await g.tapWorld(190, 200);
     // the jar settles, then sits still for a few seconds
     await g.page.waitForFunction(() => window.__fs.clip.idle >= 8, null, { timeout: 15000 });
