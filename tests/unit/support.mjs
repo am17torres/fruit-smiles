@@ -1,6 +1,7 @@
 // Helpers for the unit tests: a seeded Math.random (the game's randomness, made repeatable), a store kept in memory
 // (in place of localStorage), and a game with nobody watching, to play by script.
 import { STYLES } from '../../src/content/styles.js';
+import { TICK } from '../../src/core/clock.js';
 import { Game } from '../../src/game/game.js';
 import { FruitShapes } from '../../src/physics/shapes.js';
 
@@ -53,14 +54,14 @@ export function playing({ store = memoryStore(), climbCost } = {}) {
   return { game, heard, store };
 }
 
-// lets s seconds of play go by, a frame at a time (the frame the browser would give: 1/60 s)
+// lets s seconds of play go by
 export function run(game, s) {
-  for (let i = 0, n = Math.round(s * 60); i < n; i++) game.step(1 / 60);
+  for (let i = 0, n = Math.round(s / TICK); i < n; i++) game.step();
 }
 
 // drops the fruit in hand at x, once a drop is allowed (waiting up to 3 s for it)
 export function dropAt(game, x) {
-  for (let i = 0; i < 180 && game.hand.cool > 0; i++) game.step(1 / 60);
+  for (let i = 0; i < 180 && game.hand.cool > 0; i++) game.step();
   game.hand.aimX = x;
   const n = game.physics.bodies.length;
   game.drop();

@@ -35,7 +35,7 @@
 
 import { LIGHT, MAX, ORANGE, PUMP, T, WM, rad } from '../content/fruits.js';
 import { PNAME } from '../content/powerups.js';
-import { Clock } from '../core/clock.js';
+import { Clock, TICK } from '../core/clock.js';
 import { clamp, rnd } from '../core/math.js';
 import { Climb } from './climb.js';
 import { Demos } from './demos.js';
@@ -57,6 +57,10 @@ import { PhysicsWorld } from '../physics/world.js';
 
 // a parent moving this fast (units/s) counts half as much as one at rest in how a merged fruit moves on (see merge)
 const STILL = 60;
+
+// the physics takes this many steps a tick (of 1/240 s: a fast fruit moves little enough in one to never pass through
+// another, and piles hold still)
+const STEPS = 4;
 
 // the power-ups that wait for a tap on a fruit
 const TAPPED = ['pop', 'grow', 'magnet'];
@@ -161,33 +165,33 @@ export class Game {
     this.events.emit('gameOver');
   }
 
-  // a frame of dt seconds, not paused: the clock moves on, and with it the physics, the special under way, the
+  // a tick (see core/clock.js), not paused: the clock moves on, and with it the physics, the special under way, the
   // effects, and the judging of a too-full jar
-  step(dt) {
-    this.clock.advance(dt);
+  step() {
+    this.clock.tick();
+    for (const b of this.physics.bodies) b.remember();
     if (this.playing) {
       if (this.blend) {
-        if (!this.blend.update(dt)) this.#endBlend();
+        if (!this.blend.update(TICK)) this.#endBlend();
       } else {
-        const n = Math.ceil(dt / (1 / 240));
-        for (let i = 0; i < n; i++) this.physics.step(dt / n);
+        for (let i = 0; i < STEPS; i++) this.physics.step(TICK / STEPS);
         this.tipper.check(this.physics.bodies, this.clock.time);
-        if (this.party && !this.party.update(dt)) this.#endParty();
-        this.magnet.update(dt);
+        if (this.party && !this.party.update(TICK)) this.#endParty();
+        this.magnet.update(TICK);
         if (this.shock) this.#shockTick();
       }
     }
-    this.hand.update(dt);
-    this.shake.update();
-    this.particles.update(dt);
-    this.announcer.update(dt);
+    this.hand.update(TICK);
+    this.particles.update(TICK);
+    this.announcer.update(TICK);
     // a jar too full: one last drop, then the jar is judged (see overflow.js)
     if (this.playing && !this.over && !this.blend && !this.party) {
-      const verdict = this.danger.judge(dt, this.clock.time, this.physics.bodies);
+      const verdict = this.danger.judge(TICK, this.clock.time, this.physics.bodies);
       if (verdict === 'over') this.end();
       else if (verdict === 'safe') this.announcer.say(JW / 2, JH * 0.4, 'Phew! Keep going', 30, '#9be055', true);
       else if (verdict === 'warning') this.events.emit('warning');
     }
+    this.shake.update();
   }
 
   // the demo is over: the game proper starts
@@ -225,10 +229,11 @@ export class Game {
     return b;
   }
 
-  // the angle the fruit in hand is held at: it sways, and a lime or kiwi swings onto its end and back (see hand.js)
-  heldAngle() {
+  // the angle the fruit in hand is held at, now or `ago` seconds ago: it sways, and a lime or kiwi swings onto its end
+  // and back (see hand.js)
+  heldAngle(ago = 0) {
     const t = this.hand.held;
-    return this.hand.angle(t >= 0 ? this.tipper.toEnd({ t, a: 0 }) : 0, this.clock.time);
+    return Hand.angle(t >= 0 ? this.tipper.toEnd({ t, a: 0 }) : 0, this.hand.age - ago, this.clock.time - ago);
   }
 
   // the fruit becomes tier t (it grows to its new size)

@@ -150,6 +150,7 @@ export class Demos {
     for (const b of g.physics.bodies) {
       b.vx = b.vy = b.w = 0;
       b.born = g.clock.time - 5;
+      b.remember();
       b.moodT = 0;
       b.hit = 0;
       b.sqT = -9;

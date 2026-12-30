@@ -157,7 +157,7 @@ test('a fruit dropped onto one of its kind merges in the column it was dropped i
     let born, last;
     for (let i = 0; i < 120 && !born; i++) {
       last = { x: dropped.x, y: dropped.y };
-      game.step(1 / 60);
+      game.step();
       born = game.physics.bodies.find(b => b.t === PLUM + 1);
     }
     assert.ok(born, 'they merged');
@@ -167,7 +167,7 @@ test('a fruit dropped onto one of its kind merges in the column it was dropped i
     assert.ok(Math.abs(born.y - y) < rad(PLUM) * 0.2, `born at y ${born.y}; the plum in the jar was at ${y}`);
     let top = born.y;
     for (let i = 0; i < 90; i++) {
-      game.step(1 / 60);
+      game.step();
       top = Math.min(top, born.y);
     }
     assert.ok(top > born.y - 3, `it never rose above where it rests (${top} vs ${born.y})`);
@@ -196,7 +196,7 @@ test('a fruit that touches two of its kind merges with the lower one', () =>
     const dropped = game.spawn(ORANGE, mx + uy * h, my - ux * h, 0, 0, null, 0);
     assert.ok(game.physics.touching(dropped, low) && game.physics.touching(dropped, high), 'it touches both');
     game.noMerge = false;
-    game.step(1 / 60);
+    game.step();
     assert.ok(dropped.dead && low.dead, 'it merged with the lower one');
     assert.ok(!high.dead, 'the higher one is still there');
   }));
@@ -429,7 +429,7 @@ test('while the Magnet works the jar settles softly into the gap the twin leaves
     game.tap(l.x, l.y); // the right coconut floats away from under them
     let fastest = 0;
     for (let i = 0; i < 120; i++) {
-      game.step(1 / 60);
+      game.step();
       for (const b of above) fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
     }
     assert.ok(
@@ -443,7 +443,7 @@ test('while the Magnet works the jar settles softly into the gap the twin leaves
     const d = game.physics.bodies[game.physics.bodies.length - 1];
     let fall = 0;
     for (let i = 0; i < 30; i++) {
-      game.step(1 / 60);
+      game.step();
       fall = Math.max(fall, d.vy);
     }
     assert.ok(fall > 500, `the dropped fruit fell at up to ${fall.toFixed(0)} units/s`);

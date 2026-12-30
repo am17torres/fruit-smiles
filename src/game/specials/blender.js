@@ -97,7 +97,7 @@ export class Blender {
     }
   }
 
-  // a frame of dt seconds; returns false once the smoothie has drained
+  // a tick of dt seconds; returns false once the smoothie has drained
   update(dt) {
     const game = this.#game;
     this.t += dt;
@@ -108,6 +108,7 @@ export class Blender {
       const K = this.keep,
         b = K.b,
         u = ss(0, 0.75, t);
+      b.remember(); // it's out of the jar, so the game doesn't
       K.al = u;
       b.x = K.x0 + (CX - K.x0) * u;
       b.y = K.y0 + (K.ky - K.y0) * u + Math.sin(t * 2.4) * 4 * u;

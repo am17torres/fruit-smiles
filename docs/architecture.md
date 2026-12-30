@@ -58,7 +58,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 `core/`: helpers with no game in them.
 
-- `clock.js`: game time, separate from the wall clock.
+- `clock.js`: game time, separate from the wall clock, and the length of a tick (`TICK`).
 - `math.js`: `clamp`, `rnd`, `ss`...
 - `color.js`: `mix`.
 - `dom.js`: `$`.
@@ -99,7 +99,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 - `art-style.js`: the current art style, plus loading its sprite sheet.
 - `fruit-painter.js`: draws a fruit (drawn in code, or from a sprite) with its face, and makes the icons.
-- `jar-renderer.js`: draws a frame of the jar: the fruit, the specials, the words, the aim line.
+- `jar-renderer.js`: draws a frame of the jar: the fruit (between their last two ticks), the specials, the words, the
+  aim line.
 
 `audio/`:
 
@@ -117,7 +118,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `skins.js`: applies the chosen jar, scene and song.
 - `session.js`: `Session`: start, pause, restart, game over, Undo, demos, the music following the game's state.
 - `controls.js`: `Aim` (press, drag, cancel) and `Controls`, which wires every input to the objects above.
-- `frame-loop.js`: `FrameLoop`, one `requestAnimationFrame` per frame.
+- `frame-loop.js`: `FrameLoop`: each frame of the screen, runs the ticks of play now due and draws.
 
 `replay/`:
 
@@ -136,7 +137,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 `Game` (`game/game.js`) owns everything the rules touch: the clock, the physics, the hand, scores and records, rewards,
 Undo, the overflow judge, the specials, and the particles, words and shake that are part of the game's state. Code
 outside changes the game only through its methods, such as `drop()`, `usePower(k)`, `tap(x, y)`, `undo()`,
-`startParty()`, `startBlend()`, `newGame()` and `step(dt)`. It reads the state (`game.physics.bodies`,
+`startParty()`, `startBlend()`, `newGame()` and `step()` (one tick). It reads the state (`game.physics.bodies`,
 `game.scores.score`, `game.rewards.pw`...) to draw it.
 
 The game tells the rest what happened through `game.events`, a `GameEvents` (`on(name, fn)` and `emit(name, ...args)`).
@@ -153,19 +154,30 @@ some sounds draw random numbers, and the parity probe checks the order of every 
 
 ## One frame, one tap
 
+Screens differ: a phone shows 60 or 120 frames a second, a laptop 144, a phone saving its battery 30. The game doesn't.
+It moves in ticks of 1/60 s (`TICK`) on every device, so the same drops make the same game everywhere. The physics adds
+up small corrections each step, so steps of another length would pile the fruit a little differently.
+
 Each frame, `FrameLoop`:
 
 1. `layout.check()`: refits if the screen changed.
-2. Takes dt from the wall clock, capped at 34 ms. If paused, it draws and stops there.
-3. `game.step(dt)`:
+2. Takes the time since the last frame, at most two ticks' worth (a slow device plays slower rather than jumping ahead).
+   If paused, it draws and stops there.
+3. Runs the ticks now due: none, one or two calls of `game.step()`, each of which
    - Advances the game clock.
-   - Runs the physics in substeps of at most 1/240 s, then lets the `Tipper` look for ovals lying across gaps; or runs
-     the Blender instead.
-   - Updates the Fruit Party, the shockwave, the hand, the shake, the particles and the words.
-   - Asks the overflow judge.
+   - Runs the physics in 4 steps of 1/240 s, then lets the `Tipper` look for ovals lying across gaps; or runs the
+     Blender instead.
+   - Updates the Fruit Party, the shockwave, the hand, the particles and the words.
+   - Asks the overflow judge, and moves the shake on.
 4. `hud.drawLegend()`, if it is out of date.
-5. `renderer.draw()`.
+5. `renderer.draw(ago)`. The game is now up to a tick ahead of the moment this frame shows, by `ago` seconds, so
+   whatever moves is drawn where it was then: a fruit between its last two ticks (`Fruit.remember()` keeps the one
+   before), a droplet back along its path. That keeps play smooth on a 144 Hz screen.
 6. `replay.grab()`: keeps the frame for the instant replay.
+
+Anything that changes with time belongs in a tick (`update(dt)`, called from `Game.step`), never in a frame, or it runs
+twice as fast on a 120 Hz phone. `tests/unit/frame-loop.test.mjs` plays the same drops at 30, 60, 90, 120 and 144 Hz and
+checks that the games match exactly.
 
 A tap or drag goes through `Controls`:
 
@@ -197,8 +209,9 @@ gets `pause`/`resume`. `main.js` closes the loop.
 
 - The rules use `Math.random()` (through `rnd()` in `core/math.js`) and the game clock. Neither the physics nor the
   rules read the wall clock.
-- A seeded `Math.random` and fixed steps give the same game every time. The unit tests rely on this (`withSeed` in
-  `tests/unit/support.mjs`), and so does the parity probe.
+- The game moves in ticks of one length and draws no random numbers while drawing, so a seeded `Math.random` and the
+  same taps give the same game every time, on any screen. The unit tests rely on this (`withSeed` in
+  `tests/unit/support.mjs`), and so do the browser suites and the parity probe.
 - The order of random draws is behaviour. Adding a key to `PNAME` changes which power-ups a given seed rewards (`Rewards`
   draws over `Object.keys(PNAME)`). So do a new random call, or an event listener that draws one. That's fine for a
   feature, but expect a parity probe against an older commit to differ from that point on.
@@ -260,7 +273,7 @@ going says goodbye in the jar ("Bye-bye, blueberries!").
 2. In `Game`:
    - A field (`this.party`...).
    - A `startX()` that checks it may start, uses the power-up, and emits.
-   - The `update` call in `step(dt)`.
+   - The `update` call in `step()`.
    - An `#endX()`.
    - The guards in the other `start`s, in `usePower` and in the overflow check: specials don't overlap.
 3. Drawing: `JarRenderer` reads the special's fields (`game.blend.L`...). The game never draws.
@@ -294,7 +307,7 @@ going says goodbye in the jar ("Bye-bye, blueberries!").
 | while working | `npm test` (picks suites from what changed; the unit tests always run), `npm run test:unit` | seconds to minutes |
 | before committing | `npm run lint`, `npm run format:check` (`npm run format` fixes); CI runs both | seconds |
 | a change that should not change behaviour | `node tools/parity.cjs --base <commit>`: plays scripted sessions on both and compares state, pixels, markup and sounds exactly | about 1 minute |
-| before merging into main | `npm run test:full` | about 4.5 minutes |
+| before merging into main | `npm run test:full` | about 2 minutes |
 
 ## Known gaps (things a next step could take on)
 

@@ -80,12 +80,12 @@ if (isMainThread) {
     const at = MARKS.map(() => null);
     let drops = 0;
     while (!game.over && drops < 3000) {
-      for (let i = 0; i < 400 && (game.hand.cool > 0 || game.danger.settling || game.magnet.hop); i++) game.step(1 / 60);
+      for (let i = 0; i < 400 && (game.hand.cool > 0 || game.danger.settling || game.magnet.hop); i++) game.step();
       if (game.over) break;
       game.hand.aimX = aim(game);
       game.drop();
       drops++;
-      for (let i = 0; i < 50; i++) game.step(1 / 60); // a person waits for it to land, about a second
+      for (let i = 0; i < 50; i++) game.step(); // a person waits for it to land, about a second
       MARKS.forEach((m, i) => {
         if (at[i] == null && game.climb.floor >= m) at[i] = drops;
       });

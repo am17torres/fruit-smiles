@@ -168,9 +168,11 @@ export class Announcer {
   }
 }
 
-// how far the jar shakes, in jar units: set by a jolt, dying away over a few frames
+// how far the jar shakes, in jar units: set by a jolt, dying away over a few ticks; (x, y): where it's shaken to now
 export class Shake {
   amp = 0;
+  x = 0;
+  y = 0;
 
   // shakes at least this hard
   atLeast(a) {
@@ -180,5 +182,7 @@ export class Shake {
   update() {
     this.amp *= 0.86;
     if (this.amp < 0.3) this.amp = 0;
+    this.x = this.amp && rnd(-this.amp, this.amp);
+    this.y = this.amp && rnd(-this.amp, this.amp);
   }
 }

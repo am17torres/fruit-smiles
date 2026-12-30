@@ -2,9 +2,12 @@
 // the fruit in hand and where it's aimed, the Blender's smoothie and the kept fruit's bubble, the Magnet's pull, the
 // particles and words, and the warnings at the top. It only reads the game. Its canvas is in jar units, scaled to the
 // screen by the layout (view).
+// The game moves in ticks, and a frame may show a moment up to a tick before the game's own (see ui/frame-loop.js): what
+// moves is drawn where it was then, `ago` seconds back.
 
 import { T, rad } from '../content/fruits.js';
-import { clamp, rnd } from '../core/math.js';
+import { TICK } from '../core/clock.js';
+import { clamp } from '../core/math.js';
 import { CX } from '../game/specials/blender.js';
 import { Magnet } from '../game/specials/magnet.js';
 import { HEAD, JH, JW } from '../physics/units.js';
@@ -18,6 +21,8 @@ export class JarRenderer {
   #view;
   #aim;
   #jarSkin;
+  #ago = 0; // how long before the game's own time the moment drawn is
+  #time = 0; // the moment drawn, in game time
 
   constructor({ canvas, ctx, game, painter, shapes, view, aim, jarSkin }) {
     this.#canvas = canvas;
@@ -30,14 +35,17 @@ export class JarRenderer {
     this.#jarSkin = jarSkin;
   }
 
-  draw() {
+  // draws the jar as it was `ago` seconds ago, less than a tick
+  draw(ago = 0) {
+    this.#ago = ago;
+    this.#time = this.#game.clock.time - ago;
     const ctx = this.#ctx,
       game = this.#game,
       painter = this.#painter,
       shapes = this.#shapes,
       view = this.#view,
       aim = this.#aim,
-      clock = this.#game.clock,
+      time = this.#time,
       physics = this.#game.physics,
       scores = this.#game.scores,
       hand = this.#game.hand,
@@ -46,11 +54,16 @@ export class JarRenderer {
       announcer = this.#game.announcer,
       shake = this.#game.shake,
       cv = this.#canvas;
-    const sx = shake.amp ? rnd(-shake.amp, shake.amp) : 0,
-      sy = shake.amp ? rnd(-shake.amp, shake.amp) : 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.setTransform(view.dpr * view.S, 0, 0, view.dpr * view.S, view.dpr * (view.OX + sx), view.dpr * (view.OY + sy));
+    ctx.setTransform(
+      view.dpr * view.S,
+      0,
+      0,
+      view.dpr * view.S,
+      view.dpr * (view.OX + shake.x),
+      view.dpr * (view.OY + shake.y),
+    );
     this.jar(ctx);
     if (game.blend) {
       const bk = physics.bodies.filter(b => b.depth < 0).sort((a, b) => a.depth - b.depth);
@@ -84,7 +97,7 @@ export class JarRenderer {
           if (cx) ctx.globalAlpha = 0.35;
           ctx.translate(x, y);
           ctx.scale(e, e);
-          ctx.rotate(game.heldAngle());
+          ctx.rotate(game.heldAngle(ago));
           painter.paint(ctx, hand.held, r, 'normal', false, 0, 1);
           ctx.restore();
         }
@@ -101,22 +114,24 @@ export class JarRenderer {
       this.#drawBall(b);
     ctx.restore();
     if (game.blend && game.blend.keep) this.#drawKeep(game.blend.keep);
-    if (game.magnet.active(clock.time)) {
-      ctx.strokeStyle = 'rgba(255,77,109,' + (0.5 + 0.2 * Math.sin(clock.time * 4)) + ')'; // a slow, soft pulse
+    if (game.magnet.active(time)) {
+      ctx.strokeStyle = 'rgba(255,77,109,' + (0.5 + 0.2 * Math.sin(time * 4)) + ')'; // a slow, soft pulse
       ctx.lineWidth = 4;
       ctx.setLineDash([3, 9]);
       ctx.lineCap = 'round';
       for (const a of physics.bodies)
         if (a.mag && (a.mag.mag !== a || a.id < a.mag.id)) {
+          const from = this.#pose(a),
+            to = this.#pose(a.mag);
           ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(a.mag.x, a.mag.y);
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(to.x, to.y);
           ctx.stroke();
         }
       ctx.setLineDash([]);
     }
     for (const p of particles.list) {
-      const k = p.life / p.max;
+      const k = Math.min(1, (p.life + ago) / p.max);
       ctx.globalAlpha = Math.max(0, k);
       if (p.ring) {
         ctx.strokeStyle = p.c;
@@ -127,7 +142,7 @@ export class JarRenderer {
       } else {
         ctx.fillStyle = p.c;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (0.4 + k * 0.6), 0, 7);
+        ctx.arc(p.x - p.vx * ago, p.y - p.vy * ago, p.r * (0.4 + k * 0.6), 0, 7);
         ctx.fill();
       }
     }
@@ -150,7 +165,7 @@ export class JarRenderer {
     ctx.globalAlpha = 1;
     // the party's running total, up where the fruit you're holding usually waits
     if (game.party && scores.score > game.party.pts) {
-      const k = 1 + Math.max(0, 0.16 - (clock.time - game.party.bump)) * 1.6,
+      const k = 1 + Math.max(0, 0.16 - (time - game.party.bump)) * 1.6,
         tx = 'Party +' + (scores.score - game.party.pts).toLocaleString();
       ctx.save();
       ctx.translate(JW / 2, -HEAD * 0.42);
@@ -173,7 +188,7 @@ export class JarRenderer {
     }
     if (danger.lastDrop && !game.over) {
       const m = danger.lastDrop === 1 ? 'Too full! One last drop' : 'Will it fit?',
-        k = danger.lastDrop === 1 ? 1 + 0.05 * Math.sin(clock.time * 8) : 1;
+        k = danger.lastDrop === 1 ? 1 + 0.05 * Math.sin(time * 8) : 1;
       ctx.save();
       ctx.translate(JW / 2, -HEAD + 16);
       ctx.scale(k, k);
@@ -187,20 +202,32 @@ export class JarRenderer {
     }
   }
 
+  // where fruit b is at the moment drawn, how it's turned, and its size: between its last two ticks
+  #pose(b) {
+    const k = this.#ago / TICK;
+    return {
+      x: b.x + (b.xWas - b.x) * k,
+      y: b.y + (b.yWas - b.y) * k,
+      a: b.a + (b.aWas - b.a) * k,
+      r: b.r + (b.rWas - b.r) * k,
+    };
+  }
+
   #drawBall(b) {
     const ctx = this.#ctx,
       game = this.#game,
       painter = this.#painter,
       shapes = this.#shapes,
-      clock = this.#game.clock,
-      hand = this.#game.hand;
+      time = this.#time,
+      hand = this.#game.hand,
+      { x, y, a, r } = this.#pose(b);
     if (game.blend && b.pr) {
       const c = b.t < 0 ? '#fff' : T[b.t][2];
       ctx.strokeStyle = c;
       ctx.lineCap = 'round';
       for (let q = 0; q < 3; q++) {
         ctx.globalAlpha = 0.3 - q * 0.08;
-        ctx.lineWidth = b.r * (1.5 - q * 0.35);
+        ctx.lineWidth = r * (1.5 - q * 0.35);
         ctx.beginPath();
         ctx.ellipse(CX, b.py, b.pr, b.pr * 0.18, 0, b.pa - 0.35 - q * 0.35, b.pa - 0.05 - q * 0.35);
         ctx.stroke();
@@ -208,34 +235,34 @@ export class JarRenderer {
       ctx.globalAlpha = 1;
     }
     ctx.save();
-    ctx.translate(b.x, b.y);
+    ctx.translate(x, y);
     const k = this.squash(b);
     if (k) {
       ctx.rotate(b.sqA);
       ctx.scale(1 - k, 1 + k * 0.7);
       ctx.rotate(-b.sqA);
     }
-    ctx.rotate(b.a);
-    const dx = hand.aimX - b.x,
-      dy = -80 - b.y,
+    ctx.rotate(a);
+    const dx = hand.aimX - x,
+      dy = -80 - y,
       dl = Math.hypot(dx, dy) || 1,
-      ca = Math.cos(-b.a),
-      sa = Math.sin(-b.a),
+      ca = Math.cos(-a),
+      sa = Math.sin(-a),
       lx = dx / dl,
       ly = dy / dl;
-    const bl = (clock.time + b.blink) % 4 < 0.12;
-    painter.paint(ctx, b.t, b.r, this.#moodOf(b), bl, lx * ca - ly * sa, lx * sa + ly * ca);
+    const bl = (time + b.blink) % 4 < 0.12;
+    painter.paint(ctx, b.t, r, this.#moodOf(b), bl, lx * ca - ly * sa, lx * sa + ly * ca);
     // a power-up waits for a tap: the fruit it can be used on glow (for the Magnet, those with a twin)
     if (game.mode && (game.mode !== 'magnet' || Magnet.twinOf(b, game.physics.bodies))) {
       const B = shapes.of(b.t).box;
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(clock.time * 10)) + ')';
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * Math.sin(time * 10)) + ')';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(
-        (b.r * (B[0] + B[2])) / 2,
-        (b.r * (B[1] + B[3])) / 2,
-        (b.r * (B[2] - B[0])) / 2 + 4,
-        (b.r * (B[3] - B[1])) / 2 + 4,
+        (r * (B[0] + B[2])) / 2,
+        (r * (B[1] + B[3])) / 2,
+        (r * (B[2] - B[0])) / 2 + 4,
+        (r * (B[3] - B[1])) / 2 + 4,
         0,
         0,
         7,
@@ -258,8 +285,7 @@ export class JarRenderer {
 
   // the jar, in the look picked in the Store; still: a picture of it (the Store's), with no fill line warning
   jar(g, sk = this.#jarSkin(), still) {
-    const clock = this.#game.clock,
-      danger = this.#game.danger;
+    const danger = this.#game.danger;
     g.fillStyle = 'rgba(0,30,50,.18)';
     g.beginPath();
     g.ellipse(JW / 2, JH + 16, JW * 0.62, 18, 0, 0, 7);
@@ -327,7 +353,7 @@ export class JarRenderer {
     g.lineTo(JW + 6, -6);
     g.stroke();
     const dang = !still && (danger.dangerT > 0 || danger.lastDrop);
-    g.strokeStyle = dang ? `rgba(255,60,90,${0.6 + 0.4 * Math.sin(clock.time * 18)})` : 'rgba(255,255,255,.55)';
+    g.strokeStyle = dang ? `rgba(255,60,90,${0.6 + 0.4 * Math.sin(this.#time * 18)})` : 'rgba(255,255,255,.55)';
     g.lineWidth = dang ? 4 : 3;
     g.setLineDash([10, 9]);
     g.beginPath();
@@ -339,20 +365,19 @@ export class JarRenderer {
 
   // a bump squashes a fruit a little: one quick squish and a small rebound, then it's still (not a jelly wobble)
   squash(b) {
-    const clock = this.#game.clock;
-    const age = clock.time - b.sqT;
+    const age = Math.max(0, this.#time - b.sqT); // (the bump may have come after the moment drawn)
     return age < 0.45 && b.sqK > 0 ? b.sqK * Math.cos(age * 24) * Math.exp(-age * 13) : 0;
   }
 
   #moodOf(b) {
     const game = this.#game,
-      clock = this.#game.clock;
+      time = this.#time;
     if (b.dizzy) return 'dizzy';
     if (game.over) return 'sad';
     if (game.paused) return 'sleep';
-    if (clock.time < b.hit) return 'ouch';
-    if (clock.time < b.moodT) return b.mood;
-    if (b.top() < 10 && clock.time - b.born > 1) return 'worry';
+    if (time < b.hit) return 'ouch';
+    if (time < b.moodT) return b.mood;
+    if (b.top() < 10 && time - b.born > 1) return 'worry';
     return 'normal';
   }
 
@@ -362,7 +387,8 @@ export class JarRenderer {
     const ctx = this.#ctx,
       shapes = this.#shapes;
     const b = K.b,
-      R = b.r * shapes.reach(b.t) + 9;
+      { x, y, r } = this.#pose(b),
+      R = r * shapes.reach(b.t) + 9;
     this.#drawBall(b);
     ctx.save();
     ctx.globalAlpha = K.al;
@@ -370,33 +396,37 @@ export class JarRenderer {
     ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(b.x, b.y, R, 0, 7);
+    ctx.arc(x, y, R, 0, 7);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.75)';
     ctx.beginPath();
-    ctx.ellipse(b.x - R * 0.45, b.y - R * 0.52, R * 0.2, R * 0.09, -0.65, 0, 7);
+    ctx.ellipse(x - R * 0.45, y - R * 0.52, R * 0.2, R * 0.09, -0.65, 0, 7);
     ctx.fill();
     ctx.restore();
   }
 
+  // the smoothie's surface at x: how high it is
   #surfY(x, B) {
-    const clock = this.#game.clock;
     const y0 = JH - B.L,
       u = (x - CX) / (48 + B.vd * 0.25);
     return (
       y0 +
       B.vd * Math.exp(-u * u) +
-      Math.sin(x * 0.045 + B.spin * 0.7) * 4 * (1 - B.vd / 200) +
-      Math.sin(x * 0.025 - clock.time * 5) * 3
+      Math.sin(x * 0.045 + this.#spin(B) * 0.7) * 4 * (1 - B.vd / 200) +
+      Math.sin(x * 0.025 - this.#time * 5) * 3
     );
   }
 
+  // how far the smoothie has spun, at the moment drawn
+  #spin(B) {
+    return B.spin - B.w * this.#ago;
+  }
+
   #drawSmoothie(g) {
-    const game = this.#game,
-      clock = this.#game.clock;
-    const B = game.blend;
+    const B = this.#game.blend;
     if (!B) return;
+    const spin = this.#spin(B);
     if (B.L > 0.5) {
       const y0 = JH - B.L;
       g.save();
@@ -439,7 +469,7 @@ export class JarRenderer {
         const col = i % 2 ? '#fff' : B.cols[(i >> 1) % B.cols.length];
         g.strokeStyle = col;
         for (let y = y0 - 6; y < JH; y += 10) {
-          const ph = B.spin + (i * Math.PI * 2) / N + (y - y0) * 0.02,
+          const ph = spin + (i * Math.PI * 2) / N + (y - y0) * 0.02,
             c = Math.cos(ph);
           if (c <= 0.05) continue;
           const ph2 = ph + 0.2,
@@ -460,7 +490,7 @@ export class JarRenderer {
         g.globalAlpha = 0.55;
         g.beginPath();
         for (let s2 = 0; s2 <= 1; s2 += 0.04) {
-          const a = B.spin * 1.25 + k * 2.094 + s2 * 5,
+          const a = spin * 1.25 + k * 2.094 + s2 * 5,
             rr = 6 + s2 * (half - 10),
             px = CX + Math.cos(a) * rr;
           g.lineTo(px, this.#surfY(px, B) - Math.sin(a) * rr * 0.12 + 3);
@@ -470,8 +500,8 @@ export class JarRenderer {
       g.globalAlpha = 1;
       g.fillStyle = 'rgba(255,255,255,.5)';
       for (let k = 0; k < 18; k++) {
-        const by = JH - ((clock.time * 80 + k * 53) % Math.max(1, B.L)),
-          bx = CX + Math.sin(B.spin * 0.8 + k * 2.3) * (half - 10) * (0.3 + (k % 5) * 0.15);
+        const by = JH - ((this.#time * 80 + k * 53) % Math.max(1, B.L)),
+          bx = CX + Math.sin(spin * 0.8 + k * 2.3) * (half - 10) * (0.3 + (k % 5) * 0.15);
         g.beginPath();
         g.arc(bx, by, 2 + (k % 4), 0, 7);
         g.fill();
@@ -482,7 +512,7 @@ export class JarRenderer {
     g.translate(CX, JH - 14);
     g.fillStyle = 'rgba(154,163,184,.95)';
     for (let k = 0; k < 2; k++) {
-      const a = B.spin * 2.6 + k * Math.PI,
+      const a = spin * 2.6 + k * Math.PI,
         c = Math.cos(a);
       g.beginPath();
       g.ellipse(c * 28, Math.sin(a) * 4, Math.abs(c) * 28 + 3, 6, 0, 0, 7);

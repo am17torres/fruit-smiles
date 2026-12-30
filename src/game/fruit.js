@@ -19,6 +19,11 @@ export class Fruit extends Body {
   tip; // an oval turning end down into a gap: { to (the angle), x (the gap's, if to one side), until } (see tipping.js)
   tipAt; // when and where it was last tried for a gap, and whether it tipped: { x, y, time, tipped }
   ripe; // made by a merge: the game time it can merge from (see RIPEN in game.js)
+  // where it was a tick ago, how it was turned and its size: it's drawn between there and here (see jar-renderer.js)
+  xWas;
+  yWas;
+  aWas;
+  rWas;
   // the Blender's whirl: its place in the jar, angle, lift and radius in the spin, height, size before, depth, dizzy face
   order;
   pa;
@@ -43,6 +48,15 @@ export class Fruit extends Body {
     this.born = born;
     this.moodT = born + 0.7;
     this.blink = blink;
+    this.remember();
+  }
+
+  // a tick begins: where it is now is where it was
+  remember() {
+    this.xWas = this.x;
+    this.yWas = this.y;
+    this.aWas = this.a;
+    this.rWas = this.r;
   }
 
   // a fruit as it was when copied ({...fruit}, for Undo), with some fields changed

@@ -7,6 +7,24 @@ const { perFrame, extent, flatness } = require('./game-helpers.cjs');
 after(closeBrowser);
 
 describe('core play', () => {
+  test('on a fast screen a falling fruit is drawn further down every frame, by as much as it fell', async () => {
+    for (const hz of [90, 120, 144]) {
+      const g = await openGame({ hz });
+      await g.page.evaluate(() => {
+        const f = window.__fs, draw = CanvasRenderingContext2D.prototype.translate;
+        f.clear(); f.spawn(f.tier('Lime'), 100, -40, 0);
+        // where the jar draws it: the one thing drawn at x 100
+        CanvasRenderingContext2D.prototype.translate = function (x, y) { if (this.canvas.id === 'c' && Math.abs(x - 100) < 1) window.__drawnAt = y; return draw.call(this, x, y); };
+      });
+      const y = (await perFrame(g, 400, () => ({ y: window.__drawnAt }))).map(f => f.y), fell = y.slice(1).map((v, i) => v - y[i]);
+      assert.ok(y[y.length - 1] > 60, `${hz} Hz: it fell to ${y[y.length - 1]}`);
+      // it falls faster and faster, by a little more each frame: never standing still for a frame, then jumping two
+      // (0.4 of a unit is under half a pixel on a phone)
+      for (let i = 1; i < fell.length; i++) assert.ok(fell[i] > 0 && Math.abs(fell[i] - fell[i - 1]) < 0.4, `${hz} Hz: frame ${i} moved it ${fell[i].toFixed(2)}, the one before ${fell[i - 1].toFixed(2)}`);
+      await g.close();
+    }
+  });
+
   test('two matching fruits merge into the next size', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(0, 100, f.JH - 17); f.spawn(0, 125, f.JH - 17); });

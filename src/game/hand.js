@@ -31,10 +31,10 @@ export class Hand {
     this.#climb = climb;
   }
 
-  // the angle the fruit in hand is held at, at this time (see SWING); d: the turn (radians) that would stand it on its
-  // end (0 for one that hangs on its end, or a round one)
-  angle(d, time) {
-    return (d * (1 - Math.cos((this.age * 2 * Math.PI) / SWING))) / 2 + Math.sin(time * 3) * SWAY;
+  // the angle the fruit in hand is held at, at this age and game time (see SWING); d: the turn (radians) that would
+  // stand it on its end (0 for one that hangs on its end, or a round one)
+  static angle(d, age, time) {
+    return (d * (1 - Math.cos((age * 2 * Math.PI) / SWING))) / 2 + Math.sin(time * 3) * SWAY;
   }
 
   // the biggest fruit dealt now: a lime at first, up to a kiwi once bigger fruit have been made (and never below the
