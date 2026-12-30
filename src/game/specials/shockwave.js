@@ -4,7 +4,7 @@
 // is still spreading joins it.
 
 // how fast the shockwave spreads, in jar units a second
-export const WAVE = 900;
+const WAVE = 900;
 
 export class Shockwave {
   pts = 0; // what the fruit it burst were worth

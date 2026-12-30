@@ -48,10 +48,7 @@ export class Scoreboard {
     return { score: this.score, stars: this.stars, biggest: this.biggest, topCombo: this.topCombo };
   }
   restore(m) {
-    this.score = m.score;
-    this.biggest = m.biggest;
-    this.topCombo = m.topCombo;
-    this.stars = m.stars || 0;
+    Object.assign(this, m);
   }
 }
 

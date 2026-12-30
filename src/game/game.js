@@ -95,7 +95,6 @@ export class Game {
   mode = ''; // a power-up waiting for a tap on a fruit: 'pop', 'grow' or 'magnet'
   demo = false; // the jar is a demo's, and the game proper starts when it ends
   noMerge = false; // fruit don't merge (while a demo jar is built; tests)
-  showShapes = false; // outline what collides (tests and tuning only)
   // the specials under way, if any
   shock = null; // a Mega splash's shockwave (specials/shockwave.js)
   party = null; // a Fruit Party (specials/party.js)
@@ -124,6 +123,16 @@ export class Game {
     this.tipper = new Tipper(shapes);
     this.demos = new Demos(this);
     this.physics = new PhysicsWorld({ shapeOf: b => shapes.of(b.t), listener: this.#contactRules() });
+    // the best game is saved as it's played, so a closed tab loses nothing (a demo doesn't count)
+    this.events.on('changed', () => {
+      const { stars, score } = this.scores;
+      if (!this.demo && this.records.beatenBy(stars, score)) this.records.save(stars, score);
+    });
+  }
+
+  // whether the player can act: a game is on, not paused, with no Blender or Fruit Party under way
+  get #inPlay() {
+    return this.playing && !this.over && !this.paused && !this.blend && !this.party;
   }
 
   // ---------- the game ----------
@@ -152,7 +161,7 @@ export class Game {
     this.setMode('');
   }
 
-  // a power-up waiting for a tap on a fruit ('pop', 'grow'), or none ('')
+  // a power-up waiting for a tap on a fruit ('pop', 'grow', 'magnet'), or none ('')
   setMode(m) {
     this.mode = m;
     this.events.emit('mode', m);
@@ -248,17 +257,7 @@ export class Game {
   // drops the fruit in hand where it's aimed, if a drop is allowed now
   drop() {
     const { hand, shapes } = this;
-    if (
-      this.over ||
-      !this.playing ||
-      hand.cool > 0 ||
-      this.mode ||
-      this.blend ||
-      this.party ||
-      this.magnet.hop ||
-      this.danger.settling
-    )
-      return;
+    if (!this.#inPlay || hand.cool > 0 || this.mode || this.magnet.hop || this.danger.settling) return;
     const r = rad(hand.held),
       hx = r * shapes.halfWidth(hand.held);
     hand.aimX = clamp(hand.aimX, hx, JW - hx);
@@ -306,12 +305,9 @@ export class Game {
     const wa = (a.R * a.R) / (1 + Math.hypot(a.vx, a.vy) / STILL),
       wb = (b.R * b.R) / (1 + Math.hypot(b.vx, b.vy) / STILL);
     scores.merged(clock.time, this.party ? FruitParty.MAX : Infinity);
-    const base = (((t + 1) * (t + 2)) / 2) * 2;
-    let gain = base * scores.combo;
-    if (t === MAX) {
-      gain = 3000 * scores.combo;
-      this.#megaSplash(x, y);
-    } else {
+    const gain = (t === MAX ? 3000 : (t + 1) * (t + 2)) * scores.combo;
+    if (t === MAX) this.#megaSplash(x, y);
+    else {
       const nt = t + 1;
       // an oval is born lying along the line between its two parents, so it fills the space they left (a sprite's fruit is born upright)
       let ang = 0;
@@ -448,11 +444,10 @@ export class Game {
   // ---------- power-ups ----------
 
   // power-up k from the tray (not the Blender or a Fruit Party): Pop, Grow and the Magnet wait for a tap on a fruit
-  // (tapping them again takes that back); the others act at once. Tapping Rainbow again, before the rainbow drops, takes it back:
-  // your fruit returns and so does the power-up.
+  // (tapping them again takes that back); the others act at once.
   usePower(k) {
     const { hand, rewards, clock } = this;
-    if (this.over || !this.playing || this.paused || this.blend || this.party) return;
+    if (!this.#inPlay) return;
     if (TAPPED.includes(k)) {
       if (this.mode === k) this.setMode('');
       else if (rewards.pw[k] > 0 && this.physics.bodies.length && !this.magnet.hop) this.setMode(k);
@@ -609,17 +604,7 @@ export class Game {
   // ---------- the specials: Fruit Party and Blender ----------
 
   startParty() {
-    if (
-      !this.rewards.pw.party ||
-      this.party ||
-      this.blend ||
-      this.magnet.hop ||
-      this.over ||
-      !this.playing ||
-      this.paused ||
-      this.shock
-    )
-      return;
+    if (!this.#inPlay || !this.rewards.pw.party || this.magnet.hop || this.shock) return;
     if (!FruitParty.pairIn(this.physics.bodies)) {
       this.announcer.say(JW / 2, JH * 0.5, 'No pairs yet: save it!', 24, '#fff', true);
       return;
@@ -657,17 +642,7 @@ export class Game {
   }
 
   startBlend() {
-    if (
-      !this.rewards.pw.blend ||
-      this.blend ||
-      this.party ||
-      this.magnet.hop ||
-      this.shock ||
-      this.over ||
-      !this.playing ||
-      this.paused
-    )
-      return;
+    if (!this.#inPlay || !this.rewards.pw.blend || this.magnet.hop || this.shock) return;
     // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
     // Blender never costs you the big fruit you're building towards a Mega splash (see specials/blender.js)
     const keep = this.physics.bodies

@@ -133,6 +133,24 @@ test('the score earns power-ups at each threshold, and the HUD is told', () =>
     assert.ok(game.rewards.nextPower > 500);
   }));
 
+test('the best game is saved as it is played, unless it is a demo', () =>
+  withSeed(4, () => {
+    const { game, store } = playing(),
+      pair = () => {
+        for (const y of [100, 160]) game.spawn(PLUM, JW / 2, JH - y, 0, 0, null, 0);
+        run(game, 1);
+      };
+    pair();
+    const { score } = game.scores;
+    assert.ok(score > 0, 'the plums merged');
+    assert.equal(game.records.score, score);
+    assert.deepEqual(store.get('fs_record'), { score, stars: 0 }, 'saved at once, not at the end of the game');
+    game.demo = true;
+    pair();
+    assert.ok(game.scores.score > score);
+    assert.equal(game.records.score, score, 'a demo doesn’t count');
+  }));
+
 test('a new game empties the jar and resets the score, and keeps the record', () =>
   withSeed(9, () => {
     const { game } = playing();

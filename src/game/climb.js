@@ -66,6 +66,6 @@ export class Climb {
     return { points: this.points };
   }
   restore(m) {
-    this.points = m?.points ?? 0;
+    Object.assign(this, m);
   }
 }

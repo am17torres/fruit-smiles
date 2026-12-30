@@ -64,6 +64,20 @@ describe('layout', () => {
     await g.close();
   });
 
+  test('turning the phone on the start card draws its row of fruit again, to the new width', async () => {
+    const g = await openGame({ start: false });
+    const row = () => g.page.evaluate(() => { const c = document.getElementById('lad1'); return { drawn: c.width, shown: Math.floor(c.clientWidth * devicePixelRatio) }; });
+    await g.play(100);
+    const upright = await row();
+    assert.equal(upright.drawn, upright.shown);
+    await g.page.setViewportSize({ width: 844, height: 390 });
+    await g.play(100);
+    const turned = await row();
+    assert.ok(turned.shown > upright.shown, 'the card is wider now');
+    assert.equal(turned.drawn, turned.shown);
+    await g.close();
+  });
+
   // the edges of things, in screen pixels
   const grid = g => g.page.evaluate(() => {
     const box = e => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };

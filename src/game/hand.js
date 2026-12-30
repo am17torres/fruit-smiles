@@ -89,8 +89,6 @@ export class Hand {
     return { held: this.held, next: this.next, wildFrom: this.wildFrom };
   }
   restore(m) {
-    this.held = m.held;
-    this.next = m.next;
-    this.wildFrom = m.wildFrom ?? null;
+    Object.assign(this, m);
   }
 }

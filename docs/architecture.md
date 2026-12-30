@@ -110,7 +110,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 `ui/`: the page around the jar.
 
-- `layout.js`: `Viewport` (sizes and scale, plus `toWorld`) and `Layout` (fitting the canvas and HUD to the screen).
+- `layout.js`: `Viewport` (sizes and scale, plus `toWorld`) and `Layout` (fitting the canvas and HUD to the screen). It
+  looks every frame whether the screen changed, so it needs no resize or rotation events (phones send them late).
 - `hud.js`: `Hud`: the score box, the tray of power-ups, the meter, the next-fruit and legend pictures, stars flying.
 - `pages.js`: `Pages`, the menu pages; one is open at a time and Back returns to where it came from.
 - `guide.js`: the fruit guide and the power-ups page.
@@ -244,19 +245,18 @@ going says goodbye in the jar ("Bye-bye, blueberries!").
 
 1. `content/powerups.js`: add `[key, label, svg]` to `PW` (the tray's order), the name to `PNAME`, and the line for the
    power-ups page to `PDESC`.
-2. `game/rewards.js`: add the key to the zero counts in `newGame()`. `#pick()` already draws over `PNAME`.
-3. `game/game.js`, `usePower(k)`: add its branch. Add its effect on the game's state, then the shared end
+2. `game/game.js`, `usePower(k)`: add its branch. Add its effect on the game's state, then the shared end
    (`rewards.pw[k]--`, `changed`, `powerUsed`) runs for it. A power-up that waits for a tap goes in `TAPPED` with
    `pop`, `grow` and `magnet`, through `setMode(k)` and `tap()`, and its hint in `HINT` (`ui/hud.js`).
-4. `audio/sfx.js`, `power(k)`: its sound.
-5. Free, from `PW`: its tray button (`Hud.buildTray`, `#p_<key>`), its click (`Controls`), its row on the power-ups page
-   (`Guide`) and its replay badge (`InstantReplay`).
-6. CSS only if its icon needs it.
-7. Tests:
+3. `audio/sfx.js`, `power(k)`: its sound.
+4. Free, from `PNAME`: `Rewards` counts it and gives it as a reward. Free, from `PW`: its tray button (`Hud.buildTray`,
+   `#p_<key>`), its click (`Controls`), its row on the power-ups page (`Guide`) and its replay badge (`InstantReplay`).
+5. CSS only if its icon needs it.
+6. Tests:
    - A unit test in `tests/unit/game.test.mjs`. Give it one (`game.rewards.pw.key = 1`), call `game.usePower('key')`,
      and check the state and `heard`.
    - A browser test in `tests/powerups.test.cjs` if the tray or the page needs checking.
-8. `npm run stamp`, `npm test`.
+7. `npm run stamp`, `npm test`.
 
 ### A new event
 

@@ -119,6 +119,15 @@ export class Hud {
     }
   }
 
+  // the layout changed: everything drawn or measured to its size is redone
+  fitted() {
+    this.legDirty = true;
+    this.drawNext();
+    if ($('lad1').clientWidth) this.ladder($('lad1')); // (not while the start card is hidden)
+    this.trayFit();
+    this.refresh();
+  }
+
   refresh() {
     const game = this.#game,
       scores = this.#game.scores,
@@ -127,7 +136,6 @@ export class Hud {
       rewards = this.#game.rewards,
       undoHistory = this.#game.undoHistory;
     this.meter();
-    if (!game.demo && records.beatenBy(scores.stars, scores.score)) records.save(scores.stars, scores.score);
     const st = scores.score.toLocaleString();
     $('score').textContent = st;
     $('best').textContent = records.score.toLocaleString();
@@ -368,7 +376,6 @@ export class Hud {
     };
   }
 
-  // the best is the highest score in this browser, whichever copy of the game made it: read what is stored before writing over it
   // stars beside a label: redrawn only when the count changes, so a star still arriving keeps its place
   starRow(el, n) {
     if (el.childElementCount === n) return;

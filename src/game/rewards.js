@@ -20,17 +20,7 @@ export class Rewards {
     this.nextPower = 500;
     this.powerFrom = 0;
     this.recent = [];
-    this.pw = {
-      pop: 0,
-      grow: 0,
-      swap: 0,
-      magnet: 0,
-      shake: 0,
-      wild: 0,
-      undo: 0,
-      blend: 0,
-      party: 0,
-    };
+    this.pw = Object.fromEntries([...Object.keys(PNAME), 'blend', 'party'].map(k => [k, 0]));
   }
 
   // gives every reward a score has earned and not yet had; returns their keys, in order
@@ -52,10 +42,7 @@ export class Rewards {
     return { nextPower: this.nextPower, powerFrom: this.powerFrom, pw: { ...this.pw }, recent: [...this.recent] };
   }
   restore(m) {
-    this.nextPower = m.nextPower;
-    this.powerFrom = m.powerFrom;
-    this.recent = [...(m.recent || [])];
-    this.pw = { ...m.pw };
+    Object.assign(this, m);
   }
 
   #pick() {

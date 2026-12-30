@@ -270,17 +270,6 @@ export class JarRenderer {
       ctx.stroke();
     }
     ctx.restore();
-    if (game.showShapes) {
-      ctx.save();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#ff0';
-      for (const p of b.place()) {
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y, p.hx, p.hy, b.a, 0, 7);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
   }
 
   // the jar, in the look picked in the Store; still: a picture of it (the Store's), with no fill line warning

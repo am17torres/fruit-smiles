@@ -161,23 +161,10 @@ export class Layout {
       f.style.width = f.style.height = '';
       hud.meter();
     } // the progress fill runs up instead of across on its side
-    hud.legDirty = true;
-    hud.drawNext();
-    hud.trayFit();
-    hud.refresh();
+    hud.fitted();
   }
 
-  // after a resize, a turn or a change of the visual viewport: lay out again (frame() calls check() too, every frame)
-  watch() {
-    addEventListener('resize', () => this.fit());
-    // after a turn, look again as things settle; check() in every frame catches anything later still
-    for (const ev of ['resize', 'orientationchange'])
-      addEventListener(ev, () => {
-        for (const ms of [100, 300, 800]) setTimeout(() => this.check(), ms);
-      });
-    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.check());
-  }
-
+  // every frame: lays out again if the screen changed (a resize, a turn, full screen, a browser bar sliding away)
   check() {
     const view = this.#view;
     if (this.#key() !== view.laidFor) this.fit();

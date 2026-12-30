@@ -93,7 +93,6 @@ const storePage = new StorePage({
 });
 skins.applyScene();
 hud.buildTray();
-layout.watch();
 
 // the fruit's style changed: every picture of a fruit is drawn again
 function artChanged() {
@@ -129,7 +128,6 @@ new Controls({
   sound,
   sfx,
   hud,
-  layout,
   pages,
   guide,
   storePage,
@@ -177,7 +175,4 @@ storePage.preload();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   layout.fit();
   replay.bg = null;
-  hud.ladder($('lad1'));
-  hud.drawNext();
 });
-setTimeout(() => hud.ladder($('lad1')), 300);

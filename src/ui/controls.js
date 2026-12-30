@@ -21,7 +21,6 @@ export class Controls {
   #sound;
   #sfx;
   #hud;
-  #layout;
   #pages;
   #guide;
   #storePage;
@@ -30,9 +29,9 @@ export class Controls {
   #titleTaps = 0; // quick taps on the title so far
   #titleT = 0; // when the last one was
 
-  // canvas, view: where the jar is; aim: the press on it; game, sound, sfx, hud, layout,
+  // canvas, view: where the jar is; aim: the press on it; game, sound, sfx, hud,
   // pages, guide, storePage, session, replay: what the controls work
-  constructor({ canvas, view, aim, game, sound, sfx, hud, layout, pages, guide, storePage, session, replay }) {
+  constructor({ canvas, view, aim, game, sound, sfx, hud, pages, guide, storePage, session, replay }) {
     this.#canvas = canvas;
     this.#view = view;
     this.#aim = aim;
@@ -40,7 +39,6 @@ export class Controls {
     this.#sound = sound;
     this.#sfx = sfx;
     this.#hud = hud;
-    this.#layout = layout;
     this.#pages = pages;
     this.#guide = guide;
     this.#storePage = storePage;
@@ -244,7 +242,6 @@ export class Controls {
   #options() {
     const sound = this.#sound,
       sfx = this.#sfx,
-      layout = this.#layout,
       session = this.#session;
     $('oVol').oninput = e => {
       sound.wake();
@@ -282,10 +279,7 @@ export class Controls {
       } catch (e) {}
     };
     for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
-      document.addEventListener(ev, () => {
-        session.labelSwitches();
-        setTimeout(() => layout.fit(), 60);
-      });
+      document.addEventListener(ev, () => session.labelSwitches());
   }
 
   // five quick taps on the title start the Blender demo; Play and the address start the demos by link

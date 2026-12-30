@@ -120,25 +120,14 @@ export function testApi({
     set held(t) {
       hand.held = t;
     },
-    set shapes(v) {
-      game.showShapes = v;
-    },
-    set roll(v) {
-      physics.roll = v;
-    },
     setScore: v => {
       scores.score = v;
       game.checkPowers();
-      hud.refresh();
-    },
-    // moves the climb to this many points (as if that much big fruit had been made: an orange 1, see game/climb.js)
-    setClimb: p => {
-      game.climb.points = p;
-      hud.legDirty = true;
+      game.events.emit('changed');
     },
     setStars: n => {
       scores.stars = n;
-      hud.refresh();
+      game.events.emit('changed');
     },
     toScreen: (x, y) => ({ x: view.OX + x * view.S, y: view.OY + y * view.S }),
     JW,

@@ -20,13 +20,15 @@ import { G, JH, JW } from './units.js';
 // the jar's walls and floor, as a body that never moves
 const WALL = { im: 0, ii: 0, x: 0, y: 0, vx: 0, vy: 0, w: 0 };
 
+// rolling resistance: bodies in contact stop rocking and rolling instead of see-sawing forever
+const ROLL = 0.98;
+
 // a knock between two bodies closing faster than this is reported (impact); on the floor, faster than LANDING
 const KNOCK = -170,
   LANDING = -200;
 
 export class PhysicsWorld {
   bodies = []; // in the order they were added; a body marked dead leaves at the end of the step
-  roll = 0.98; // rolling resistance: bodies in contact stop rocking and rolling instead of see-sawing forever
   #contacts = [];
   #warm = new Map(); // each contact's impulses from the step before, by its key
   #shapeOf;
@@ -62,7 +64,7 @@ export class PhysicsWorld {
       b.vy += this.#gravity * h;
       b.vx *= 0.9995;
       b.vy *= 0.9995;
-      b.w = clamp(b.w * (b.touch ? this.roll : 0.999), -20, 20);
+      b.w = clamp(b.w * (b.touch ? ROLL : 0.999), -20, 20);
       b.touch = 0;
       b.r += (b.R - b.r) * Math.min(1, h * 14);
       b.fit(this.#shapeOf(b));
