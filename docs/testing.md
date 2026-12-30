@@ -69,7 +69,7 @@ There are two other checks:
   `npm run format:check` (Prettier) cover `src/` and `tests/unit/`.
 - For a change that should not change behaviour (a refactor), `node tools/parity.cjs --base <commit>` plays scripted
   sessions on both commits and compares the game state, the canvas pixels, the markup, saved data and the sounds,
-  exactly, every few frames (about 1 minute).
+  exactly, every few frames (about 1 minute). It uses the browser tests' clock and seeded chance.
 
 This is a quick check while you work. It can miss things, which is why the full suite is the gate to the live site.
 

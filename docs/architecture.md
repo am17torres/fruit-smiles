@@ -309,24 +309,16 @@ going says goodbye in the jar ("Bye-bye, blueberries!").
 | a change that should not change behaviour | `node tools/parity.cjs --base <commit>`: plays scripted sessions on both and compares state, pixels, markup and sounds exactly | about 1 minute |
 | before merging into main | `npm run test:full` | about 2 minutes |
 
-## Known gaps (things a next step could take on)
+## Known gaps
 
-- **Power-ups as Commands.** `Game.usePower(k)` is still one method with a branch per key. The plan's Command objects
-  (`canUse()`/`use()` per power-up, in `game/powerups/`) were not done overnight. Doing them changes no behaviour,
-  but the branches share early returns and the end of the method in ways the parity probe would need to confirm. When
-  there are more power-ups, or ones with more logic, it is the next refactor to do.
-- **No injected random source.** The rules call `Math.random()` as the original did, so the parity probe could compare
-  bit for bit. An injected `Rng` (seedable in production, for shared daily jars or replays from a seed) is a small
-  change once parity against the original no longer matters.
-- **No silent sound object.** The unit tests don't need one, because the `Game` makes no sound. A Null Object `Sfx`
-  would matter only for running the page headless without audio.
-- **Big classes.** `game.js` (763 lines), `fruit-painter.js` (611), `jar-renderer.js` (501), `instant-replay.js`
-  (539) and `hud.js` (473) are each one class with a clear job, but long. Candidates to split: the Mega splash and
-  shockwave rules out of `Game`; the replay dialog out of `InstantReplay`; the tray out of `Hud`.
-- **Fruit art is a branch, not a Strategy.** `FruitPainter` checks `art.sheet` and draws a sprite or draws in vector.
-  A third kind of art (animated, say) would be the time to make each a painter object behind one interface.
-- **No type checking.** Lint catches undefined names and unused code. JSDoc types with `tsc --checkJs`, or TypeScript
-  with a build step, would catch wrong property names in rarely run branches.
-- **First load is ~17% slower** on a cold cache (more files, each compressed alone, comments included). Gameplay is
-  unchanged. A bundled, minified deploy from a GitHub Action would win it back. The options are in
-  `refactor/LOG.md`, under Performance.
+Things to know, and what would make each worth doing. None of them affects players today.
+
+- **`Game.usePower(k)` has a branch per power-up.** With four that act at once, that reads better than an object for
+  each. If they grow logic of their own, move them to one file each in `game/powerups/`.
+- **Long classes.** `game.js`, `fruit-painter.js`, `instant-replay.js`, `jar-renderer.js` and `hud.js` are 500 to 800
+  lines, each with one clear job. The natural seams, if one keeps growing: the Mega splash out of `Game`, the replay
+  dialog out of `InstantReplay`, the tray out of `Hud`.
+- **No type checking.** Lint catches undefined names and unused code, not a wrong property name in a branch that
+  rarely runs. JSDoc types with `tsc --checkJs` would, with no build step.
+- **The first load fetches many small files**, about 17% slower on a cold cache than the single file it used to be.
+  Play is unaffected. A bundled deploy would win it back; the options are in `refactor/LOG.md`, under Performance.

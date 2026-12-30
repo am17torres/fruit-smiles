@@ -37,7 +37,7 @@ export class FruitParty {
     return best.a.y >= best.b.y ? [best.a, best.b] : [best.b, best.a];
   }
 
-  // a frame of dt seconds; returns false once there's nothing left to squish
+  // a tick of dt seconds; returns false once there's nothing left to squish
   update(dt) {
     const game = this.#game;
     if (this.hop) {

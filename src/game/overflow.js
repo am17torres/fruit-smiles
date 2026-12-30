@@ -26,7 +26,7 @@ export class OverflowJudge {
     }
   }
 
-  // A frame of dt seconds at game time `time`, with these fruit in the jar. Returns what happened: 'over' (the game
+  // A tick of dt seconds at game time `time`, with these fruit in the jar. Returns what happened: 'over' (the game
   // is lost), 'safe' (the last drop settled under the line), 'warning' (the jar just got too full), or nothing.
   judge(dt, time, bodies) {
     const risky = bodies.some(b => !b.doom && !b.ghost && b.top() < 0 && time - b.born > 1.2 && Math.abs(b.vy) < 120);

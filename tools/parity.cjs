@@ -1,5 +1,5 @@
 // The parity probe: plays the same scripted sessions on two copies of the game, an older commit and the working tree,
-// with seeded randomness and a virtual clock (tools/parity/page.cjs), and checks they behave identically: game state
+// with the browser tests' clock and seeded chance (tests/page-clock.cjs), and checks they behave identically: game state
 // (exact positions and speeds of every fruit, score, power-ups...), the pixels of every canvas, the page's markup,
 // focus and saved data, sampled every few frames. Made for refactoring: a change that only moves code around must pass.
 //
@@ -16,11 +16,13 @@ const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
 const serve = require('./serve.cjs');
-const { deterministicPage } = require('./parity/page.cjs');
+const { pageClock } = require('../tests/page-clock.cjs');
+const { probedPage } = require('./parity/page.cjs');
 const { pixelsApart } = require('./parity/png.cjs');
 const SCENARIOS = require('./parity/scenarios.cjs');
 const { SETUP } = SCENARIOS;
 
+const HZ = 60;
 const ROOT = path.resolve(__dirname, '..');
 const TMP = path.join(os.tmpdir(), 'fruit-smiles-parity');
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -41,6 +43,7 @@ function checkout(ref) {
 
 // one sample of everything observable, taken inside the page
 async function SAMPLE(opts) {
+  await new Promise(done => setTimeout(done)); // what the tap just before set off at once (its first sound) is done
   const f = window.__fs;
   const s = { ...f.s };
   for (const k of ['pending', 'musAt', 'acState', 'musOn']) delete s[k]; // timing of sound and of animations in real time
@@ -79,7 +82,8 @@ async function play(browser, url, name, dump) {
     viewport: setup.viewport || { width: 390, height: 844 }, deviceScaleFactor: setup.dpr || 1,
     reducedMotion: 'reduce', colorScheme: 'light', acceptDownloads: true,
   });
-  await context.addInitScript(deterministicPage, setup.seed || 1);
+  await context.addInitScript(pageClock, { hz: HZ, seed: setup.seed || 1 });
+  await context.addInitScript(probedPage);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -104,7 +108,7 @@ async function play(browser, url, name, dump) {
     async run(n, every = 10) {
       for (let done = 0; done < n;) {
         const k = Math.min(every, n - done);
-        await page.evaluate(k => window.__vt.frames(k), k);
+        await page.evaluate(ms => window.__clock.run(ms), (k * 1000) / HZ);
         frame += k; done += k;
         await take('run');
       }
@@ -125,16 +129,9 @@ async function play(browser, url, name, dump) {
     },
     eval: (fn, arg) => page.evaluate(fn, arg),
     mark: (label, opts) => take(label, opts, true),
-    // waits in real time for something outside the virtual clock (pictures arriving), without advancing the game
-    async waitReal(fn, ms = 15000) {
+    // waits in real time for something the clock doesn't move (pictures arriving, a GIF being made): the game stands still
+    async waitReal(fn, ms = 60000) {
       for (const t0 = Date.now(); !(await page.evaluate(fn)); await sleep(30)) if (Date.now() - t0 > ms) throw new Error(`${name}: timed out waiting for ${fn}`);
-    },
-    // runs only timers (not frames) until fn holds: work that steps by setTimeout(0), such as making a GIF
-    async until(fn, ms = 60000) {
-      for (const t0 = Date.now(); !(await page.evaluate(fn)); await sleep(5)) {
-        await page.evaluate(() => window.__vt.timers(0));
-        if (Date.now() - t0 > ms) throw new Error(`${name}: timed out waiting for ${fn}`);
-      }
     },
   };
   await page.goto(url + (setup.style ? `?style=${setup.style}` : ''));
@@ -193,14 +190,15 @@ function compare(name, A, B) {
 
 async function perf(browser, url) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
-  await context.addInitScript(deterministicPage, 5);
+  await context.addInitScript(pageClock, { hz: HZ, seed: 5 });
+  await context.addInitScript(probedPage);
   const page = await context.newPage();
   await page.goto(url);
   for (const t0 = Date.now(); !(await page.evaluate(() => window.__fs && window.__fs.style.loaded)) && Date.now() - t0 < 15000;) await new Promise(r => setTimeout(r, 30));
   await page.click('#play');
-  await page.evaluate(() => { window.__vt.frames(10); window.__fs.seedParty(); window.__vt.frames(30); });
+  await page.evaluate(async () => { await window.__clock.run(150); window.__fs.seedParty(); await window.__clock.run(500); });
   const runs = [];
-  for (let k = 0; k < 7; k++) runs.push(await page.evaluate(() => { const t = window.__vt.realNow(); window.__vt.frames(120); return (window.__vt.realNow() - t) / 120; }));
+  for (let k = 0; k < 7; k++) runs.push(await page.evaluate(async () => { const real = () => Performance.prototype.now.call(performance), t = real(); await window.__clock.run(2000); return (real() - t) / 120; }));
   const balls = await page.evaluate(() => window.__fs.s.n);
   await context.close();
   runs.sort((a, b) => a - b);
@@ -219,14 +217,20 @@ async function perf(browser, url) {
   let failed = 0;
   const t0 = Date.now();
   try {
-    for (const name of names) {
+    // two sessions at a time (four pages), the longest first; the pages' clock is the probe's, so none slows another
+    const queue = [...names].sort((a, b) => (b === 'overflow') - (a === 'overflow'));
+    const player = async () => {
+      const name = queue.shift();
+      if (!name) return;
       const t = Date.now();
       const [A, B] = await Promise.all([play(browser, old.url, name, path.join(out, `${name}.old`)), play(browser, cur.url, name, path.join(out, `${name}.new`))]);
       const { n, errs } = compare(name, A, B);
       console.log(`  ${errs.length ? 'DIFFERS' : 'same   '} ${name.padEnd(9)} ${String(n).padStart(4)} samples  ${((Date.now() - t) / 1000).toFixed(1)}s`);
       for (const e of errs) console.log('    ' + e);
       if (errs.length) failed++;
-    }
+      await player();
+    };
+    await Promise.all([player(), player()]);
     if (PERF) {
       const [a, b] = [await perf(browser, old.url), await perf(browser, cur.url)];
       console.log(`  frame time on a packed jar (${a.balls} fruit, 2x pixels): old ${a.median.toFixed(2)} ms (best ${a.best.toFixed(2)}), new ${b.median.toFixed(2)} ms (best ${b.best.toFixed(2)})`);

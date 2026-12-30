@@ -35,7 +35,7 @@ export class Hop {
     this.#spin = style.spin;
   }
 
-  // a frame of dt seconds: 'hopping', 'landed' (the two have squished), or 'gone' (one of them went another way, in a
+  // a tick of dt seconds: 'hopping', 'landed' (the two have squished), or 'gone' (one of them went another way, in a
   // Mega splash's shockwave say: the one hopping drops from where it is)
   update(dt) {
     const game = this.#game,

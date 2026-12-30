@@ -1,7 +1,7 @@
 // Ovals tip into gaps thin end first. A long fruit (a strawberry, lime, kiwi, dragon fruit or pumpkin: one whose body
 // is at least a tenth longer one way than the other) that has come to rest lying across a gap it would fit through end
 // first turns that end down and slides in, instead of staying across the top of it.
-// How it knows: once a frame, each oval at rest and full grown is tried out turned end down, where it lies and then a
+// How it knows: once a tick, each oval at rest and full grown is tried out turned end down, where it lies and then a
 // little to either side, and each time a third of its size lower too. If both poses are clear of the walls, the floor
 // and every other fruit, there's a gap under it that its end fits, deep enough to be worth turning for. It is then
 // turned towards end down for a moment, and moved over to the gap if it found it to one side, and the physics does the
@@ -39,7 +39,7 @@ export class Tipper {
     this.#shapes = shapes;
   }
 
-  // once a frame, after the physics: each full-grown oval at rest across a gap it fits starts to tip
+  // once a tick, after the physics: each full-grown oval at rest across a gap it fits starts to tip
   check(bodies, time) {
     for (const b of bodies) {
       if (b.tip || b.ghost || b.dead || b.doom || b.t < 0 || !b.touch || b.r < b.R) continue;

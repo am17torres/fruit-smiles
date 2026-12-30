@@ -32,6 +32,7 @@ function pageClock({ hz, seed }) {
     return id;
   };
   window.clearTimeout = id => timers.delete(id);
+  window.setInterval = () => { throw new Error('the test clock has no setInterval: the game uses none'); };
   window.requestAnimationFrame = fn => (waiting.push([--ids, fn]), ids);
   window.cancelAnimationFrame = id => (waiting = waiting.filter(w => w[0] !== id));
 

@@ -56,7 +56,7 @@ export class Magnet {
     this.until = 0;
   }
 
-  // a frame of dt seconds: the twin hops on
+  // a tick of dt seconds: the twin hops on
   update(dt) {
     if (this.hop && this.hop.update(dt) !== 'hopping') this.hop = null;
   }
