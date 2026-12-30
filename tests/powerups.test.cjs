@@ -508,6 +508,20 @@ describe('undo', () => {
     assert.equal(await g.page.isVisible('#over'), false);
     await g.close();
   });
+
+  test('a game rescued before the game-over card comes up goes on without it', async () => {
+    const g = await openGame();
+    await g.page.evaluate(() => window.__fs.give('undo'));
+    await g.tapWorld(190, 100);
+    await g.play(500);
+    await g.page.evaluate(() => window.__fs.gameOver());
+    await g.play(300);
+    await g.page.tap('#pUndo');
+    await g.play(1500);
+    assert.equal((await g.state()).over, false);
+    assert.equal(await g.page.isVisible('#over'), false, 'no game-over card over a game being played');
+    await g.close();
+  });
 });
 
 describe('Undo in the power-up tray', () => {

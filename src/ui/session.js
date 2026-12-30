@@ -133,6 +133,7 @@ export class Session {
     ou.hidden = !(undoHistory.ready && rewards.pw.undo);
     ou.textContent = 'Undo last drop (' + rewards.pw.undo + ' left)';
     setTimeout(() => {
+      if (!this.#game.over) return; // an Undo rescued it in the meantime
       $('over').hidden = false;
       hud.ladder($('lad2'));
     }, 900);
