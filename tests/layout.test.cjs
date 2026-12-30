@@ -10,7 +10,7 @@ describe('layout', () => {
     for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 932, height: 430 }]) {
       const g = await openGame({ viewport });
       await g.page.evaluate(() => { const f = window.__fs; f.give('pop'); f.give('grow'); f.give('undo'); });
-      await g.page.waitForTimeout(300);
+      await g.play(300);
       const r = await g.page.evaluate(() => {
         const b = e => { const q = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, h: q.height }; };
         const f = window.__fs;
@@ -48,16 +48,16 @@ describe('layout', () => {
     // and the real height comes through a moment later with no second resize event
     await g.page.evaluate(() => { window.__ih = Object.getOwnPropertyDescriptor(window, 'innerHeight'); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 664 }); });
     await g.page.setViewportSize({ width: 844, height: 390 });
-    await g.page.waitForTimeout(50);
+    await g.play(50);
     await g.page.evaluate(() => Object.defineProperty(window, 'innerHeight', window.__ih));
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     let j = await jar();
     assert.equal(j.H, 390);
     assert.ok(onScreen(j), 'the jar is on screen on its side: ' + JSON.stringify(j));
     assert.ok(j.b - j.t > 260, 'and takes most of the height, with the bars beside it: ' + JSON.stringify(j));
     assert.equal(j.cw, Math.round(844 * Math.min(2, await g.page.evaluate(() => devicePixelRatio))), 'and the canvas fills the new width');
     await g.page.setViewportSize({ width: 390, height: 664 });
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     j = await jar();
     assert.ok(onScreen(j), 'and again when turned back: ' + JSON.stringify(j));
     assert.deepEqual(g.errors, []);
@@ -154,9 +154,9 @@ describe('layout', () => {
   test('the Blender arrives in the first slot, and the tray scrolls back to show it', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { for (const k of ['undo', 'pop', 'grow', 'swap', 'magnet', 'shake', 'wild']) window.__fs.give(k); const t = document.getElementById('tray'); t.scrollLeft = t.scrollWidth; });
-    await g.page.waitForTimeout(200);
+    await g.play(200);
     await g.page.evaluate(() => window.__fs.give('blend'));
-    await g.page.waitForFunction(() => document.getElementById('tray').scrollLeft < 1, null, { timeout: 2000 });
+    await g.until(() => document.getElementById('tray').scrollLeft < 1, null, 2000);
     const r = await grid(g), first = await g.page.evaluate(() => [...document.querySelectorAll('#tray .pw')].find(b => !b.hidden).id);
     assert.equal(first, 'blendB');
     const b = await g.page.evaluate(() => document.getElementById('blendB').getBoundingClientRect().left);
@@ -232,7 +232,7 @@ describe('HUD', () => {
         await g.page.evaluate(r => localStorage.setItem('fs_record', JSON.stringify(r)), rec);
         await g.reload(); await g.page.tap('#play');
         await g.page.evaluate(([sc, st]) => { window.__fs.setStars(st); window.__fs.setScore(sc); }, [sc, st]);
-        await g.page.waitForTimeout(600); // stars popped in
+        await g.play(600); // stars popped in
         const r = await g.page.evaluate(() => { const box = document.getElementById('tScore'), b = box.getBoundingClientRect(), d = document.getElementById('tBest').getBoundingClientRect();
           const shown = [...box.querySelectorAll('small, b, .stars svg, i')].filter(e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
           const fs = id => parseFloat(getComputedStyle(document.getElementById(id)).fontSize);

@@ -11,7 +11,7 @@ function downloadsSide(mode) {
       window.__offers++;
       if (typeof filename !== 'string' || !/\.(gif|webp)$/.test(filename)) throw err('rejected_extension');
       if (!(data instanceof Blob) || !data.size) throw err('bad_request');
-      await new Promise(r => setTimeout(r, 30));
+      await new Promise(r => setTimeout(r, 0));
       if (mode === 'decline') throw err('declined', 'the viewer said no');
       window.__saved.push({ filename, blob: data });
       return { status: 'saved' };
@@ -20,7 +20,7 @@ function downloadsSide(mode) {
   const prev = window.claude;
   window.claude = {
     use: async cap => {
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 0));
       if (cap === 'downloads') return mode === 'none' ? null : api;
       return prev && prev.use ? prev.use(cap) : null;
     },
@@ -37,7 +37,7 @@ function shareSide(mode) {
   navigator.canShare = (d = {}) => Array.isArray(d.files) && d.files.length > 0 && d.files.every(f => f instanceof File);
   navigator.share = async (d = {}) => {
     window.__shareCalls++;
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise(r => setTimeout(r, 0));
     if (mode === 'cancel') throw err('AbortError');
     if (mode === 'needsTap' && window.__shareCalls === 1) throw err('NotAllowedError');
     window.__shared.push(...d.files);

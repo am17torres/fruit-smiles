@@ -15,16 +15,16 @@ const clipOf = g => g.page.evaluate(() => window.__fs.clip);
 const visible = (g, sel) => g.page.evaluate(s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
 const box = (g, sel) => g.page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }, sel);
 // play until the replay holds at least `secs` seconds
-const playFor = (g, secs) => g.page.waitForFunction(s => window.__fs.clip.span >= s, secs, { timeout: 15000 });
+const playFor = (g, secs) => g.until(s => window.__fs.clip.span >= s, secs, 15000);
 async function openReplay(g) {
   await g.page.tap('#clipB');
-  await g.page.waitForFunction(() => window.__fs.clip.open);
+  await g.until(() => window.__fs.clip.open);
 }
 // drop a few fruit (and a pumpkin, sitting at the bottom) so the replay has something to show
 const busyJar = g => g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 120, 0); for (let i = 0; i < 8; i++) f.spawn(i % 5, 40 + i * 40, 60 + (i % 3) * 40); });
 // the n-th file the game offered, decoded; plus how far its last frame is from the last frame kept, and the colour at one spot
 async function savedFile(g, i, at) {
-  await g.page.waitForFunction(n => window.__saved.length > n, i, { timeout: 30000 });
+  await g.eventually(n => window.__saved.length > n, i, 30000);
   return g.page.evaluate(async ([i, src, at]) => {
     const describe = (0, eval)('(' + src + ')'), s = window.__saved[i];
     const d = await describe(s.blob, s.blob.type);
@@ -44,7 +44,7 @@ describe('recording', () => {
     assert.equal(await g.page.evaluate(() => document.getElementById('clipB').disabled), false, 'the camera is ready after a moment');
     for (const x of [100, 280, 190]) {
       await g.tapWorld(x, 200);
-      await g.page.waitForTimeout(1200);
+      await g.play(1200);
     }
     const c = await clipOf(g);
     assert.equal(c.drops.length, 2, 'the last two drops');
@@ -53,8 +53,15 @@ describe('recording', () => {
     const gaps = c.ts.slice(1).map((t, i) => t - c.ts[i]).sort((a, b) => a - b),
       fps = 1 / gaps[gaps.length >> 1];
     assert.ok(fps > 13 && fps < 15.5, `${fps.toFixed(1)} frames a second`);
-    assert.ok(c.cost < 10, `each frame kept costs ${c.cost.toFixed(2)}ms`);
     assert.deepEqual(g.errors, []);
+    await g.close();
+  });
+
+  test('keeping a frame is quick, so recording never slows the game', async () => {
+    const g = await openGame({ realTime: true }); // what it costs is the browser's own time
+    await playFor(g, 1);
+    const c = await clipOf(g);
+    assert.ok(c.cost > 0 && c.cost < 10, `each frame kept costs ${c.cost.toFixed(2)}ms`);
     await g.close();
   });
 
@@ -65,14 +72,14 @@ describe('recording', () => {
     await g.page.evaluate(() => { const f = window.__fs; f.held = f.tier('Lime'); });
     await g.tapWorld(190, 200);
     // the jar settles, then sits still for a few seconds
-    await g.page.waitForFunction(() => window.__fs.clip.idle >= 8, null, { timeout: 15000 });
-    await g.page.waitForTimeout(3000);
+    await g.until(() => window.__fs.clip.idle >= 8, null, 15000);
+    await g.play(3000);
     const c = await clipOf(g);
     assert.ok(c.idle <= 0.6 * 15 + 1, `${c.idle} frames of the wait kept`);
     assert.ok(c.span - c.dur > 2.5, `plays ${c.dur.toFixed(1)}s of ${c.span.toFixed(1)}s`);
     // the next drop: the moment before it stays, as its lead-in
     await g.tapWorld(100, 200);
-    await g.page.waitForTimeout(400);
+    await g.play(400);
     const d = await clipOf(g),
       drop = d.drops[d.drops.length - 1],
       before = d.ts.filter(t => t < drop && t > drop - 0.7).length;
@@ -86,12 +93,12 @@ describe('recording', () => {
     await playFor(g, 1.5);
     await g.page.tap('#pauseB');
     const a = await clipOf(g);
-    await g.page.waitForTimeout(2000);
+    await g.play(2000);
     const b = await clipOf(g);
     assert.equal(b.n, a.n);
     assert.equal(b.last, a.last);
     await g.page.tap('#resume');
-    await g.page.waitForTimeout(600);
+    await g.play(600);
     assert.ok((await clipOf(g)).last > a.last, 'recording carries on');
     await g.close();
   });
@@ -113,13 +120,13 @@ describe('recording', () => {
     await busyJar(g);
     await playFor(g, 2);
     await g.page.evaluate(() => window.__fs.gameOver());
-    await g.page.waitForTimeout(3500);
+    await g.play(3500);
     const c = await clipOf(g);
     assert.ok(c.last <= c.overT + 1.25 && c.last > c.overT, `last frame ${(c.last - c.overT).toFixed(2)}s after the end`);
     assert.equal(await visible(g, '#over'), true);
     assert.equal(await visible(g, '#oClip'), true);
     await g.page.tap('#oClip');
-    await g.page.waitForFunction(() => window.__fs.clip.open);
+    await g.until(() => window.__fs.clip.open);
     await g.page.tap('#clipBack');
     assert.equal(await visible(g, '#clip'), false);
     assert.equal(await visible(g, '#over'), true, 'back to the game-over card');
@@ -150,15 +157,15 @@ describe('the replay screen', () => {
     const balls = () => g.page.evaluate(() => JSON.stringify(window.__fs.balls().map(b => [b.x.toFixed(2), b.y.toFixed(2)])));
     const sig = () => g.page.evaluate(() => { const d = document.getElementById('clipC').getContext('2d').getImageData(0, 0, 240, 380).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; });
     const b0 = await balls(), p0 = await sig();
-    await g.page.waitForTimeout(500);
+    await g.play(500);
     assert.equal(await balls(), b0, 'the fruit wait');
     assert.notEqual(await sig(), p0, 'the replay moves');
     const last = (await clipOf(g)).last;
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     assert.equal((await clipOf(g)).last, last, 'nothing is recorded while it is open');
     await g.page.tap('#clipBack');
     assert.equal((await g.state()).paused, false);
-    await g.page.waitForTimeout(500);
+    await g.play(500);
     assert.ok((await clipOf(g)).last > last, 'recording carries on');
     assert.deepEqual(g.errors, []);
     await g.close();
@@ -169,11 +176,11 @@ describe('the replay screen', () => {
     await g.page.click('#play');
     await playFor(g, 1);
     await g.page.click('#clipB');
-    await g.page.waitForFunction(() => window.__fs.clip.open);
+    await g.until(() => window.__fs.clip.open);
     const n = (await g.state()).n;
     await g.page.keyboard.press(' ');
     await g.page.keyboard.press('z');
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     assert.equal((await g.state()).n, n, 'no fruit dropped');
     await g.page.keyboard.press('Escape');
     assert.equal(await visible(g, '#clip'), false);
@@ -187,7 +194,7 @@ describe('the replay screen', () => {
       if (o.start === false) await g.page.click('#play');
       await playFor(g, 1);
       await g.page.evaluate(() => document.getElementById('clipB').click());
-      await g.page.waitForTimeout(500);
+      await g.play(500);
       const c = await box(g, '#clip .card'), back = await box(g, '#clipBack'), h = o.viewport.height;
       assert.ok(c.top >= 0 && back.bottom <= h, `${JSON.stringify(o.viewport)}: card ${c.top}..${c.bottom}, Back ends ${back.bottom}`);
       await g.close();
@@ -220,7 +227,7 @@ describe('saving', () => {
     assert.match(await g.page.getAttribute('#clipImg', 'src'), /^blob:/);
     // saving again offers the same file, without making it again
     await g.page.tap('#clipGif');
-    await g.page.waitForFunction(() => window.__saved.length === 2);
+    await g.eventually(() => window.__saved.length === 2);
     assert.equal((await clipOf(g)).made, 1);
     assert.deepEqual(g.errors, []);
     await g.close();
@@ -254,7 +261,7 @@ describe('saving', () => {
     await playFor(g, 1);
     await openReplay(g);
     await g.page.tap('#clipGif');
-    await g.page.waitForFunction(() => window.__offers === 1 && !window.__fs.clip.busy);
+    await g.eventually(() => window.__offers === 1 && !window.__fs.clip.busy);
     assert.equal(await g.page.textContent('#clipMsg'), 'Not saved.');
     assert.equal(await g.page.evaluate(() => document.getElementById('clipGif').disabled), false);
     await g.close();
@@ -263,12 +270,12 @@ describe('saving', () => {
   test('inside Claude without file saving, the replay is still made and shown, with how to keep it', async () => {
     for (const downloads of ['none']) {
       const g = await openGame({ downloads });
-      await g.page.waitForFunction(() => window.__fs.clip.dl !== 'pending');
+      await g.eventually(() => window.__fs.clip.dl !== 'pending');
       await playFor(g, 1);
       await openReplay(g);
       assert.equal(await g.page.textContent('#clipGif'), 'Make GIF');
       await g.page.tap('#clipGif');
-      await g.page.waitForFunction(() => !document.getElementById('clipImg').hidden);
+      await g.eventually(() => !document.getElementById('clipImg').hidden);
       assert.match(await g.page.getAttribute('#clipImg', 'src'), /^blob:/);
       assert.match(await g.page.textContent('#clipMsg'), /Press and hold/);
       const ok = await g.page.evaluate(() => new Promise(r => { const i = document.getElementById('clipImg'); i.decode().then(() => r(i.naturalWidth), () => r(0)); }));
@@ -301,7 +308,7 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
     await busyJar(g);
     await playFor(g, 2);
     await g.page.click('#clipB');
-    await g.page.waitForFunction(() => window.__fs.clip.open);
+    await g.until(() => window.__fs.clip.open);
     assert.equal(await g.page.textContent('#clipGif'), 'Save GIF');
     for (const [btn, ext, head] of [['#clipGif', 'gif', 'GIF89a'], ['#clipWebp', 'webp', 'RIFF']]) {
       const [dl] = await Promise.all([g.page.waitForEvent('download', { timeout: 30000 }), g.page.click(btn)]);
@@ -310,7 +317,7 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
       assert.equal(bytes.subarray(0, head.length).toString('latin1'), head, `a real ${ext} file`);
       if (ext === 'webp') assert.equal(bytes.subarray(8, 12).toString('latin1'), 'WEBP');
       assert.ok(bytes.length > 2000, `${bytes.length} bytes`);
-      await g.page.waitForFunction(() => /Saved!/.test(document.getElementById('clipMsg').textContent));
+      await g.eventually(() => /Saved!/.test(document.getElementById('clipMsg').textContent));
     }
     assert.equal(await g.page.evaluate(() => window.__shareCalls), 0, 'no share sheet on a computer');
     await g.close();
@@ -323,12 +330,12 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
     await openReplay(g);
     assert.equal(await g.page.textContent('#clipGif'), 'Save GIF');
     await g.page.tap('#clipGif');
-    await g.page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 30000 });
+    await g.eventually(() => window.__shared.length === 1, null, 30000);
     const f = await sharedFile(g);
     assert.match(f.name, /^fruit-smiles-\d+\.gif$/);
     assert.equal(f.type, 'image/gif');
     assert.ok(f.frames >= 8 && f.w === 240, JSON.stringify({ frames: f.frames, w: f.w }));
-    await g.page.waitForFunction(() => /Shared!/.test(document.getElementById('clipMsg').textContent));
+    await g.eventually(() => /Shared!/.test(document.getElementById('clipMsg').textContent));
     await g.close();
   });
 
@@ -337,7 +344,7 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
     await playFor(g, 1);
     await openReplay(g);
     await g.page.tap('#clipGif');
-    await g.page.waitForFunction(() => document.getElementById('clipMsg').textContent === 'Not saved.', null, { timeout: 30000 });
+    await g.eventually(() => document.getElementById('clipMsg').textContent === 'Not saved.', null, 30000);
     assert.equal(await g.page.evaluate(() => window.__shareCalls), 1);
     await g.close();
   });
@@ -347,10 +354,10 @@ describe('saving on a plain web page (as on GitHub Pages)', () => {
     await playFor(g, 1);
     await openReplay(g);
     await g.page.tap('#clipGif');
-    await g.page.waitForFunction(() => /Tap Save GIF again/.test(document.getElementById('clipMsg').textContent), null, { timeout: 30000 });
+    await g.eventually(() => /Tap Save GIF again/.test(document.getElementById('clipMsg').textContent), null, 30000);
     assert.equal(await g.page.evaluate(() => window.__shared.length), 0);
     await g.page.tap('#clipGif');
-    await g.page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 5000 });
+    await g.eventually(() => window.__shared.length === 1, null, 5000);
     assert.equal((await clipOf(g)).made, 1, 'the GIF was made once: the second tap only shares it');
     await g.close();
   });
@@ -410,7 +417,7 @@ describe('power-ups in the replay', () => {
     await g.page.evaluate(() => window.__fs.give('shake'));
     await playFor(g, 1);
     await g.page.tap('#p_shake');
-    await g.page.waitForTimeout(2300);
+    await g.play(2300);
     const c = await clipOf(g), use = c.events[0], b = await g.page.evaluate(() => window.__fs.clipBadgeBox('shake'));
     assert.deepEqual(c.events.map(e => e.k), ['shake']);
     const before = await inBadge(g, frameAt(c, use.t) - 1, b);
@@ -438,16 +445,16 @@ describe('power-ups in the replay', () => {
       assert.ok(!(await keys()).includes(k), `${k} armed is not yet used`);
       const f = await fruitAt(k === 'magnet');
       await g.tapWorld(f.x, f.y);
-      await g.page.waitForFunction(k => window.__fs.clip.events.some(e => e.k === k), k);
+      await g.until(k => window.__fs.clip.events.some(e => e.k === k), k);
     }
-    for (const k of ['swap', 'shake', 'wild']) { await g.page.tap('#p_' + k); await g.page.waitForTimeout(120); }
-    await g.page.waitForTimeout(400);
+    for (const k of ['swap', 'shake', 'wild']) { await g.page.tap('#p_' + k); await g.play(120); }
+    await g.play(400);
     await g.tapWorld(190, 120); // drop (the rainbow), so there is something to undo
-    await g.page.waitForTimeout(500);
+    await g.play(500);
     await g.page.tap('#pUndo');
-    await g.page.waitForTimeout(400);
+    await g.play(400);
     await g.page.tap('#blendB', { force: true }); // it wobbles; a finger can still tap it
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     assert.deepEqual(await keys(), ['pop', 'grow', 'magnet', 'swap', 'shake', 'wild', 'undo', 'blend']);
     assert.deepEqual(await g.page.evaluate(() => window.__fs.clipIconsReady()), { pop: true, grow: true, swap: true, magnet: true, shake: true, wild: true, undo: true, blend: true, party: true });
     assert.deepEqual(g.errors, []);
@@ -462,9 +469,9 @@ describe('power-ups in the replay', () => {
     await g.page.tap('#p_pop', { force: true }); // a lit button wobbles
     assert.deepEqual((await clipOf(g)).events, [], 'Pop armed and put away');
     await g.page.tap('#p_wild');
-    await g.page.waitForTimeout(600);
+    await g.play(600);
     await g.page.tap('#p_wild', { force: true });
-    await g.page.waitForTimeout(600);
+    await g.play(600);
     const c = await clipOf(g), b = await g.page.evaluate(() => window.__fs.clipBadgeBox('wild'));
     assert.equal(c.events.length, 1);
     assert.ok(c.events[0].end > c.events[0].t, 'the badge was ended');

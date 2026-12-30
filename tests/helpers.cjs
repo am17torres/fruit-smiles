@@ -4,11 +4,19 @@
 //  - an analyser spliced in front of the speakers, so tests can measure real audio output
 //  - page errors collected, so any test can assert "no errors happened"
 //  - saved data (localStorage) that starts empty, then lasts across reloads and copies opened with openCopy()
+//  - a clock the test moves by hand and seeded chance (see page-clock.cjs), so a test does the same thing every run on
+//    any machine. Nothing in the game moves between two lines of a test; to let time pass or wait for something, use:
+//      g.play(ms)               ms of play go by
+//      g.until(fn, arg, ms)     play goes by until fn(arg) is true in the page; fails after ms of play (5 s)
+//      g.eventually(fn, arg)    waits, in real time, for work the browser does by itself: loading a picture, making a file
+//    (Playwright's own waits don't fit: waitForTimeout lets real time pass, not the game's, and waitForFunction would
+//    wait for frames that never come. The meta suite checks no test uses them.)
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { chromium, devices } = require('playwright');
 const { downloadsSide, shareSide } = require('./fake-downloads.cjs');
+const { pageClock } = require('./page-clock.cjs');
 
 // The game is served from a local web server, as the real page is, not opened as a file:
 // a file:// page's saved data (localStorage) is sometimes lost across a reload in this browser.
@@ -43,20 +51,50 @@ async function closeBrowser() {
   server = null;
 }
 
+// fn(arg) in the page, asked again and again until it is truthy, for up to ms of real time
+async function eventually(page, fn, arg, ms = 30000) {
+  for (const end = Date.now() + ms; ; await new Promise(r => setTimeout(r, 20))) {
+    if (await page.evaluate(fn, arg)) return;
+    if (Date.now() > end) throw new Error(`still not so after ${ms / 1000} s: ${fn}`);
+  }
+}
+
+// the page's time as openGame gives it to a test: moved by hand (page-clock.cjs)...
+const handClock = page => ({
+  play: ms => page.evaluate(ms => window.__clock.run(ms), ms),
+  until: async (fn, arg, ms = 5000) => {
+    const was = await page.evaluate(([src, arg, ms]) => window.__clock.until((0, eval)(`(${src})`), arg, ms), [fn.toString(), arg, ms]);
+    if (!was) throw new Error(`still not so after ${ms / 1000} s of play: ${fn}`);
+  },
+  eventually: (fn, arg, ms) => eventually(page, fn, arg, ms),
+  settle: () => page.evaluate(() => window.__clock.settle()),
+});
+// ...or real, as it is for a player
+const realClock = page => ({
+  play: ms => page.waitForTimeout(ms),
+  until: (fn, arg, ms = 5000) => page.waitForFunction(fn, arg, { timeout: ms }),
+  eventually: (fn, arg, ms) => eventually(page, fn, arg, ms),
+  // (animations that never end, the sun's rays and the clouds, don't count)
+  settle: () => page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {}),
+});
+
 // downloads: 'ok', 'decline' or 'none' gives the page a stand-in for the platform's downloads capability;
 // (left out, the page is a plain web page of its own, as on GitHub Pages);
 // share: 'ok', 'cancel' or 'needsTap' gives the page a phone's share sheet (see shareSide);
 // style: a fruit style to open with (?style=, e.g. 'classic' for the drawn-in-code shapes the shape tests measure);
-// colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone)
-async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, colorScheme, noWebp, style, vol } = {}) {
+// colorScheme: 'dark' or 'light'; noWebp: the browser can't make WebP images (as on an iPhone);
+// vol: the volume the first load starts with, as if the player had set it (a new player's is 0, silent);
+// hz: the screen's frames a second; seed: for the game's chance (FS_HZ=120 FS_SEED=7 npm run test:only -- play tries
+// other ones, to see that a test doesn't pass by luck);
+// realTime: the page keeps its real clock (the audio suite: sound plays on the sound card's time, not the page's)
+async function openGame({ start = true, device = 'iPhone 13', viewport, downloads, share, colorScheme, noWebp, style, vol, hz = +process.env.FS_HZ || 60, seed = +process.env.FS_SEED || 1, realTime = false } = {}) {
   const b = await getBrowser();
   const opts = { ...devices[device] };
   if (viewport) opts.viewport = viewport;
   if (colorScheme) opts.colorScheme = colorScheme;
   const context = await b.newContext(opts);
   // every page in this context (a reload, or a second copy of the game) gets the same set-up
-  // vol: the volume the first load starts with, as if the player had set it (a new player's is 0, silent); a reload
-  // keeps what the game saved
+  if (!realTime) await context.addInitScript(pageClock, { hz, seed });
   await context.addInitScript(vol => {
     window.__FS_TEST__ = true;
     try { if (!localStorage.getItem('__fs_test')) { localStorage.clear(); localStorage.setItem('__fs_test', '1'); if (vol != null) localStorage.setItem('fs_vol', JSON.stringify(vol)); } } catch (e) {}
@@ -97,26 +135,28 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  // a tap waits for cards and menus to finish popping in: on a busy machine (two test files at once) Playwright can
-  // judge a button still before its card has settled, and the tap lands where the button just was. Animations that
-  // never end (the sun's rays, the clouds) don't count.
-  const tap = page.tap.bind(page);
-  page.tap = async (selector, options) => {
-    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
-    return tap(selector, options);
-  };
-  await page.goto(await gameUrl() + (style ? `?style=${style}` : ''));
-  await page.waitForFunction(() => window.__fs);
+  const time = realTime ? realClock(page) : handClock(page);
+  // cards and menus have finished popping in before a tap: a button is where it looks to be
+  for (const press of ['tap', 'click']) {
+    const real = page[press].bind(page);
+    page[press] = async (selector, options) => { await time.settle(); return real(selector, options); };
+  }
+  const url = await gameUrl() + (style ? `?style=${style}` : '');
+  // the page is ready once the game runs and its font and pictures are in: from then on nothing arrives by itself
+  const ready = () => time.eventually(async () => { if (!window.__fs) return false; await document.fonts.ready; const s = window.__fs.style; return (!s.img || s.loaded) && Object.values(window.__fs.clipIconsReady()).every(Boolean); });
+  await page.goto(url);
+  await ready();
   // the game asks for the downloads capability as it loads; a save tapped before the answer comes finds none
-  if (downloads) await page.waitForFunction(() => window.__fs.clip.dl !== 'pending');
+  if (downloads) await time.eventually(() => window.__fs.clip.dl !== 'pending');
   if (start) {
     await page.tap('#play');
-    await page.waitForFunction(() => window.__fs.s.playing);
+    await time.until(() => window.__fs.s.playing);
   }
   const api = {
     page, context, errors,
+    play: time.play, until: time.until, eventually: time.eventually,
     state: () => page.evaluate(() => window.__fs.s),
-    // loudest output level seen over a window of time
+    // loudest output level seen over a window of time (with realTime)
     peakLevel: async (ms = 1200) => {
       let peak = 0;
       for (let t = 0; t < ms; t += 60) {
@@ -137,7 +177,7 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       const touch = async (type, x, y) => {
         const p = type === 'touchEnd' ? null : await at(x, y);
         await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] });
-        await page.waitForTimeout(40);
+        await time.play(40);
       };
       await touch('touchStart', x, y);
       return {
@@ -151,9 +191,9 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       try { return (0, eval)(src)(); } finally { Math.random = R; }
     }, [v, `(${fn})`]),
     // load the page again, as a player coming back later would (saved data kept)
-    reload: async () => { await page.reload(); await page.waitForFunction(() => window.__fs); },
+    reload: async () => { await page.reload(); await ready(); },
     // a second copy of the game open at the same time, sharing saved data (another tab, or the chat panel and the full page)
-    openCopy: async () => { const p = await context.newPage(); await p.goto(GAME); await p.waitForFunction(() => window.__fs); return p; },
+    openCopy: async () => { const p = await context.newPage(); await p.goto(url); await eventually(p, () => window.__fs); return p; },
     close: () => context.close(),
   };
   return api;

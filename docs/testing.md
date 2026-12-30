@@ -8,14 +8,37 @@ rules of play in Node with no browser; the other suites open the game in headles
 | unit | `unit/*.test.mjs` | the Game driven by script (drops, merges and near merges, ovals tipping into gaps, Undo, game over, rewards, the climb, determinism), its parts, the GIF encoder, and the shape of the code (layers, no cycles) | under 1 s |
 | meta | `meta.test.cjs` | link-preview tags, icons, manifest, the bundled font, the version stamps in `index.html` (no browser) | 1 s |
 | audio | `audio.test.cjs` | music, effects, the volume slider, interruptions | 30 s |
-| powerups | `powerups.test.cjs` | rewards, Blender, Fruit Party, Undo | 2 min |
-| splash | `splash.test.cjs` | Mega splash, stars, score and best, a jar too full | 1.5 min |
-| play | `play.test.cjs` | dropping, merging, fruit shapes, sizes, colours | 1.5 min |
-| layout | `layout.test.cjs` | layout on phones, tablets, sideways; the HUD | 1 min |
-| menus | `menus.test.cjs` | fruit guide, power-ups page, pause menu, Store | 45 s |
-| replay | `replay.test.cjs` | recording, the replay screen, saving | 1.5 min |
+| powerups | `powerups.test.cjs` | rewards, Blender, Fruit Party, Undo | 40 s |
+| splash | `splash.test.cjs` | Mega splash, stars, score and best, a jar too full | 30 s |
+| play | `play.test.cjs` | dropping, merging, fruit shapes, sizes, colours | 30 s |
+| layout | `layout.test.cjs` | layout on phones, tablets, sideways; the HUD | 30 s |
+| menus | `menus.test.cjs` | fruit guide, power-ups page, pause menu, Store | 15 s |
+| replay | `replay.test.cjs` | recording, the replay screen, saving | 30 s |
 
-Times are for each file alone. Two files run at once: with three, timing-sensitive tests (animations, GIF making) fail now and then on a 4-core machine.
+Times are for each file alone, on a 4-core machine.
+
+## Time and chance belong to the test
+
+A test does the same thing every run, on any machine. If one fails, it fails again when you run it again: there is no
+"just re-run it". That holds because the page never moves by itself:
+
+- **Time.** `openGame()` gives the page a clock that the test moves by hand (`tests/page-clock.cjs`): the timers, the
+  animation frames, `performance.now` and the page's animations all follow it. `g.play(ms)` lets the game play for ms;
+  `g.until(fn, arg, ms)` plays until something is so. Between two lines of a test, nothing in the game moves. It also
+  runs faster than life: 11 seconds of play take about 2.
+- **Chance.** `Math.random` is seeded, so every run deals the same fruit.
+- **The browser's own work** (loading a picture, making a GIF, telling another tab) is not on that clock.
+  `g.eventually(fn)` waits for it.
+
+The rules, which the meta suite checks: no `waitForTimeout`, `waitForFunction`, `waitForSelector` or `Date.now` in a
+browser suite. They wait for real time to pass, which gives a busy machine less play than a quick one. Before this, 4 of
+the last 7 full runs failed somewhere, in one test or another.
+
+`openGame({ realTime: true })` keeps the page's real clock, for what can only be measured in real time: the audio
+suite (sound plays on the sound card's time) and what recording a frame costs.
+
+A test can still pass by luck, if it only holds for the fruit this seed deals. Try others, and other screens:
+`FS_SEED=7 FS_HZ=120 npm run test:only -- play`.
 
 ## Commands
 
@@ -24,7 +47,7 @@ Times are for each file alone. Two files run at once: with three, timing-sensiti
   when the version stamps in `index.html` are out of date (`npm run stamp`).
 - `npm run test:unit` runs only the unit tests.
 - `npm run test:only -- audio menus` runs the suites you name.
-- `npm run test:full` runs everything (about 4.5 minutes, down from 9.5). Run it before merging into main.
+- `npm run test:full` runs everything (about 2 minutes). Run it before merging into main.
 - `node tools/test-changed.cjs --dry` shows what `npm test` would run without running it.
 
 How `npm test` picks (`tools/test-changed.cjs`): a test file picks itself. Shared test helpers pick every suite that

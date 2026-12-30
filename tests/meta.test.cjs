@@ -97,3 +97,12 @@ test('index.html is stamped with the code as it is (npm run stamp), so an update
   assert.ok(Object.keys(map).includes('./src/main.js') && Object.keys(map).length > 40, 'the import map lists the modules');
   assert.ok(head.indexOf('type="importmap"') < head.indexOf('rel="modulepreload"'), 'the import map comes before any module');
 });
+
+test('the browser suites move the clock by hand: none waits for real time to pass', () => {
+  // a real wait gives a busy machine less play than a quick one, so what a test sees depends on where it runs. Use
+  // g.play, g.until and g.eventually (tests/helpers.cjs)
+  const banned = /waitForTimeout|waitForFunction|waitForSelector|Date\.now|setTimeout|requestAnimationFrame/;
+  for (const f of fs.readdirSync(__dirname).filter(f => /\.test\.cjs$|^game-helpers\.cjs$/.test(f) && f !== 'meta.test.cjs'))
+    fs.readFileSync(path.join(__dirname, f), 'utf8').split('\n').forEach((line, i) =>
+      assert.ok(!banned.test(line), `tests/${f}:${i + 1} waits for real time: ${line.trim()}`));
+});

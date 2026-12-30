@@ -11,21 +11,21 @@ describe('Mega Splash demo', () => {
     for (const x of [30, 190, 350]) {
       const g = await openGame({ start: false });
       await g.page.evaluate(() => { location.hash = 'mega-demo'; });
-      await g.page.waitForFunction(() => document.getElementById('play').textContent === 'Play Mega Splash demo');
+      await g.eventually(() => document.getElementById('play').textContent === 'Play Mega Splash demo');
       await g.page.tap('#play');
-      await g.page.waitForFunction(() => window.__fs.s.playing);
-      await g.page.waitForTimeout(1500);
+      await g.until(() => window.__fs.s.playing);
+      await g.play(1500);
       let s = await g.state();
       assert.deepEqual([s.tiers[0], s.tiers[s.tiers.length - 1]], [11, 10], 'a pumpkin, then a watermelon');
       assert.ok(s.tiers.slice(1, -1).every(t => t <= 3), 'small fruit beside them, for the shockwave');
       assert.equal(s.held, 10, 'holding a watermelon');
       assert.ok(s.n >= 6, 'with small fruit beside them: ' + s.n);
-      await g.page.waitForTimeout(800);
+      await g.play(800);
       assert.equal((await g.state()).n, s.n, 'nothing merges by itself');
       assert.equal(s.over, false);
       const p = await g.page.evaluate(x => window.__fs.toScreen(x, 300), x);
       await g.page.touchscreen.tap(p.x, p.y);
-      await g.page.waitForFunction(() => window.__fs.s.n === 0 && window.__fs.s.pw.party === 1, null, { timeout: 5000 });
+      await g.until(() => window.__fs.s.n === 0 && window.__fs.s.pw.party === 1, null, 5000);
       s = await g.state();
       assert.ok(s.score >= 6000, 'the splash is worth 3,000, doubled by the combo: ' + s.score);
       assert.equal(s.pw.blend, 1, 'a Blender for the watermelons');
@@ -43,9 +43,9 @@ describe('Mega Splash demo', () => {
     const g = await openGame({ start: false });
     assert.equal(await g.page.textContent('#play'), 'Play');
     await g.page.evaluate(() => { location.hash = 'mega-demo'; });
-    await g.page.waitForFunction(() => document.getElementById('play').textContent !== 'Play');
+    await g.eventually(() => document.getElementById('play').textContent !== 'Play');
     await g.page.evaluate(() => { location.hash = ''; });
-    await g.page.waitForFunction(() => document.getElementById('play').textContent === 'Play');
+    await g.eventually(() => document.getElementById('play').textContent === 'Play');
     await g.close();
   });
 });
@@ -58,10 +58,8 @@ describe('MEGA SPLASH', () => {
   test('pays 3,000, its shockwave bursts every other fruit for what it would make in a smoothie, and wins a Fruit Party', async () => {
     const g = await openGame();
     await twoPumpkins(g);
-    await g.page.waitForFunction(() => window.__fs.s.shock, null, { timeout: 3000 });
-    const t0 = Date.now();
-    await g.page.waitForFunction(() => !window.__fs.s.shock, null, { timeout: 3000 });
-    assert.ok(Date.now() - t0 < 1200, 'the shockwave passes in under a second');
+    await g.until(() => window.__fs.s.shock, null, 3000);
+    await g.until(() => !window.__fs.s.shock, null, 1000); // the shockwave passes in under a second
     const s = await g.state();
     assert.equal(s.n, 0, 'the jar is empty');
     assert.equal(s.score, 3000 + smoothie(1) + smoothie(2) + smoothie(4));
@@ -91,8 +89,8 @@ describe('MEGA SPLASH', () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; for (const k of ['pop', 'grow', 'swap', 'magnet', 'shake', 'wild']) f.give(k); });
     await twoPumpkins(g);
-    await g.page.waitForFunction(() => window.__fs.s.pw.party === 1, null, { timeout: 4000 });
-    await g.page.waitForTimeout(2500); // the rewards have landed
+    await g.until(() => window.__fs.s.pw.party === 1, null, 4000);
+    await g.play(2500); // the rewards have landed
     const r = await g.page.evaluate(() => { const tr = document.getElementById('tray'), pb = document.getElementById('partyB'), a = tr.getBoundingClientRect(), b = pb.getBoundingClientRect();
       return { first: [...tr.querySelectorAll('.pw')].find(x => !x.hidden).id, scroll: tr.scrollLeft, inView: b.left >= a.left - 1 && b.right <= a.right + 1 }; });
     assert.deepEqual(r, { first: 'partyB', scroll: 0, inView: true });
@@ -105,8 +103,8 @@ describe('Mega splash stars', () => {
   const splash = async g => {
     const before = (await g.state()).stars;
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(2, 30, f.JH - 30, 0); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
-    await g.page.waitForFunction(() => window.__fs.s.shock, null, { timeout: 3000 });
-    await g.page.waitForFunction(() => !window.__fs.s.shock && !window.__fs.s.party, null, { timeout: 3000 });
+    await g.until(() => window.__fs.s.shock, null, 3000);
+    await g.until(() => !window.__fs.s.shock && !window.__fs.s.party, null, 3000);
     return before;
   };
   const shown = g => g.page.evaluate(() => ({ cur: document.querySelectorAll('#curS svg').length, best: document.querySelectorAll('#bestS svg').length,
@@ -124,7 +122,7 @@ describe('Mega splash stars', () => {
       assert.equal((await shown(g)).cur, Math.min(i, 3));
       assert.ok(s.score >= s0.score + 3000, 'splash ' + i + ' still pays its 3,000');
     }
-    await g.page.waitForTimeout(1300); // the last star has landed
+    await g.play(1300); // the last star has landed
     assert.equal(await g.page.evaluate(() => document.querySelectorAll('#curS svg.arr, .fstar').length), 0, 'no star left in flight or hidden');
     await g.page.tap('#pauseB'); await g.page.tap('#oRestart'); await g.page.tap('#oRestartYes');
     assert.equal((await g.state()).stars, 0, 'a new game starts with none');
@@ -182,7 +180,7 @@ describe('Mega splash stars', () => {
     const g = await openGame();
     await g.page.evaluate(() => window.__fs.give('undo'));
     await g.tapWorld(190, 100); // the drop undo goes back to
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     await splash(g);
     assert.equal((await g.state()).stars, 1);
     await g.page.tap('#pUndo');
@@ -195,7 +193,7 @@ describe('Mega splash stars', () => {
     const g = await openGame();
     await splash(g); await splash(g);
     await g.page.evaluate(() => window.__fs.gameOver());
-    await g.page.waitForSelector('#over', { state: 'visible' });
+    await g.until(() => !document.getElementById('over').hidden);
     const r = await g.page.evaluate(() => { const f = document.getElementById('fStars');
       return { hidden: f.hidden, got: f.querySelectorAll('svg:not(.no)').length, missed: f.querySelectorAll('svg.no').length, label: f.getAttribute('aria-label'), best: document.querySelectorAll('#fBestS svg').length }; });
     assert.deepEqual(r, { hidden: false, got: 2, missed: 1, label: '2 of 3 stars', best: 2 });
@@ -205,7 +203,7 @@ describe('Mega splash stars', () => {
   test('a game without a star shows no stars at game over', async () => {
     const g = await openGame();
     await g.page.evaluate(() => window.__fs.gameOver());
-    await g.page.waitForSelector('#over', { state: 'visible' });
+    await g.until(() => !document.getElementById('over').hidden);
     assert.equal(await g.page.evaluate(() => document.getElementById('fStars').hidden), true);
     await g.close();
   });
@@ -216,7 +214,7 @@ describe('Mega splash stars', () => {
       await g.page.evaluate(() => localStorage.setItem('fs_record', JSON.stringify({ score: 45210, stars: 3 })));
       await g.reload(); await g.page.tap('#play');
       for (let i = 0; i < 3; i++) await splash(g);
-      await g.page.waitForTimeout(1300);
+      await g.play(1300);
       const r = await g.page.evaluate(() => { const box = document.getElementById('tScore'), cur = box.querySelector('.cur'), b = box.getBoundingClientRect();
         const inside = [...box.querySelectorAll('.stars svg')].every(e => { const r = e.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; });
         const apart = (() => { const a = document.getElementById('curS').getBoundingClientRect(), d = box.querySelector('.bst').getBoundingClientRect(); return a.right <= d.left; })();
@@ -259,7 +257,7 @@ describe('score and best', () => {
     assert.ok(s.score > first && s.best === s.score, 'a higher score replaces it');
     assert.equal(await saved(g), String(s.score));
     await g.page.evaluate(() => window.__fs.gameOver());
-    await g.page.waitForSelector('#over', { state: 'visible' });
+    await g.until(() => !document.getElementById('over').hidden);
     assert.equal(await g.page.textContent('#fBest'), s.score.toLocaleString('en-US'));
     assert.equal(await g.page.textContent('#fScore'), s.score.toLocaleString('en-US'));
     await g.close();
@@ -281,7 +279,7 @@ describe('score and best', () => {
     const B = await g.openCopy();
     await B.tap('#play');
     await B.evaluate(() => window.__fs.setScore(5000));
-    await g.page.waitForFunction(() => window.__fs.s.best === 5000, null, { timeout: 2000 }).catch(() => {});
+    await g.eventually(() => window.__fs.s.best === 5000, null, 2000).catch(() => {});
     assert.equal((await tiles(g)).best, '5,000', 'the first copy shows the new best too');
     await g.page.evaluate(() => window.__fs.setScore(1000));
     // was: the first copy, still thinking the best was 0, saved 1,000 over 5,000
@@ -311,13 +309,13 @@ describe('jar too full', () => {
   // against the wall: two can't sit side by side. (Three slumped to just under the line once fruit got 2% smaller.)
   async function overfill(g) {
     await g.page.evaluate(() => { const f = window.__fs; f.noMerge = true; f.clear(); [116, 346, 576, 806].forEach(d => f.spawn(f.MAX, 190, f.JH - d, 0)); });
-    await g.page.waitForFunction(() => window.__fs.s.last === 1, null, { timeout: 5000 });
+    await g.until(() => window.__fs.s.last === 1, null, 5000);
   }
 
   test('a full jar is not a countdown: it waits for one last drop', async () => {
     const g = await openGame();
     await overfill(g);
-    await g.page.waitForTimeout(6000);
+    await g.play(6000);
     const s = await g.state();
     assert.equal(s.over, false, 'no game over without a drop');
     assert.equal(s.last, 1, 'still waiting for the last drop');
@@ -329,8 +327,8 @@ describe('jar too full', () => {
     await overfill(g);
     await g.tapWorld(190, -60);
     assert.equal((await g.state()).last, 2, 'the drop is being judged');
-    await g.page.waitForFunction(() => window.__fs.s.over, null, { timeout: 7000 });
-    await g.page.waitForSelector('#over:not([hidden])');
+    await g.until(() => window.__fs.s.over, null, 7000);
+    await g.until(() => !document.getElementById('over').hidden);
     await g.close();
   });
 
@@ -339,7 +337,7 @@ describe('jar too full', () => {
     await overfill(g);
     await g.tapWorld(190, -60);
     const n = (await g.state()).n;
-    await g.page.waitForTimeout(600); // past the normal drop cooldown
+    await g.play(600); // past the normal drop cooldown
     await g.tapWorld(120, -60);
     assert.equal((await g.state()).n, n, 'no second fruit');
     await g.close();
@@ -350,9 +348,9 @@ describe('jar too full', () => {
     await overfill(g);
     await g.tapWorld(190, -60);
     await g.page.evaluate(() => window.__fs.clear()); // as if the drop set off merges that emptied the top
-    await g.page.waitForFunction(() => window.__fs.s.last === 0, null, { timeout: 7000 });
+    await g.until(() => window.__fs.s.last === 0, null, 7000);
     assert.equal((await g.state()).over, false);
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     await g.tapWorld(190, -60);
     assert.equal((await g.state()).n, 1, 'dropping works again');
     await g.close();

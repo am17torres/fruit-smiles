@@ -27,8 +27,10 @@ See `docs/testing.md`. In short:
 - `npm run test:unit`: the rules of play in Node, in under a second (`tests/unit/`).
 - `npm run lint` and `npm run format:check` (`npm run format` fixes the layout); CI runs both.
 - A change that should only move code: `node tools/parity.cjs --base <commit>` checks it behaves exactly the same.
-- `npm run test:full` (about 4.5 minutes) before merging into main. GitHub runs it on pull requests and on main as a
+- `npm run test:full` (about 2 minutes) before merging into main. GitHub runs it on pull requests and on main as a
   check; Pages publishes main by itself, so run it before merging, not after.
+- The browser tests move the game's clock by hand (`g.play(ms)`, `g.until(fn)`) and seed its chance, so a failure is
+  never bad luck: it fails again on the next run. Never wait for real time in one (the meta test checks).
 - Never skip or delete a test to get green. Changing a tolerance is fine when the user agrees.
 
 ## The game

@@ -57,7 +57,7 @@ const SRC = [
 function byPath(f) {
   const m = f.match(/^tests\/(.+)\.test\.cjs$/);
   if (m) return KINDS.includes(m[1]) ? [[m[1], 'its test file changed']] : [];
-  if (f === 'tests/helpers.cjs' || f === 'tests/game-helpers.cjs') return GAME.map(k => [k, `${f} changed`]);
+  if (/^tests\/(helpers|game-helpers|page-clock)\.cjs$/.test(f)) return GAME.map(k => [k, `${f} changed`]);
   if (f === 'tests/fake-downloads.cjs') return [['replay', f + ' changed']];
   if (/^music\//.test(f)) return [['audio', f], ['menus', f]];
   if (/^(styles|art)\//.test(f)) return [['play', f], ['menus', f]];

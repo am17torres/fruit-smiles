@@ -43,7 +43,7 @@ describe('fruit guide', () => {
     const hit = await g.page.evaluate(({ x, y }) => document.elementFromPoint(x, y).id, c);
     assert.equal(hit, 'c', 'a tap on the column goes through to the game');
     await g.page.touchscreen.tap(c.x, c.y);
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     assert.equal(await g.page.isVisible('#guide'), false);
     assert.equal((await g.state()).paused, false);
     await g.close();
@@ -75,7 +75,7 @@ describe('power-ups page', () => {
   async function openPowers(g) {
     await g.page.tap('#pauseB');
     await g.page.tap('#oPow');
-    await g.page.waitForSelector('#powers', { state: 'visible' });
+    assert.equal(await g.page.isVisible('#powers'), true);
   }
 
   test('the menu has a Power-ups page: every power-up with its icon, name and what it does', async () => {
@@ -127,7 +127,7 @@ describe('power-ups page', () => {
     await g.page.tap('#pClose');
     await g.page.tap('#resume');
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(f.MAX, 190, f.JH - 340, 0); });
-    await g.page.waitForFunction(() => window.__fs.s.pw.party === 1, null, { timeout: 5000 });
+    await g.until(() => window.__fs.s.pw.party === 1, null, 5000);
     await openPowers(g);
     rows = await rowsOf(g);
     assert.deepEqual(rows.map(r => r.name).slice(-2), ['Blender', 'Fruit Party']);
@@ -170,7 +170,7 @@ describe('menus', () => {
   test('Restart asks first: Keep playing leaves the game as it was, Restart starts over', async () => {
     const g = await openGame();
     await g.tapWorld(190, -60);
-    await g.page.waitForTimeout(300);
+    await g.play(300);
     await g.page.tap('#pauseB');
     await g.page.tap('#oRestart');
     assert.equal(await g.page.isVisible('#rsAsk'), true, 'the question shows');
@@ -263,7 +263,7 @@ describe('store', () => {
     await g.page.tap('#shopClose');
     assert.equal(await g.page.isVisible('#pause'), true, 'back to the menu');
     await g.page.tap('#resume');
-    await g.page.waitForTimeout(100);
+    await g.play(100);
     assert.notDeepEqual(await jarRim(g), before, 'the jar is drawn in gold');
     await g.reload();
     s = await g.state();
