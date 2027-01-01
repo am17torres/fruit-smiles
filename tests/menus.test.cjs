@@ -119,7 +119,7 @@ describe('power-ups page', () => {
     const bl = rows.find(r => r.name === 'Blender');
     assert.ok(bl && bl.icon > 0, 'the Blender, with its icon');
     assert.match(bl.what, /watermelon/);
-    assert.match(bl.what, /biggest fruit/);
+    assert.match(bl.what, /every pineapple, watermelon and pumpkin safe/);
     last = rows[rows.length - 1];
     assert.equal(last.name, 'Secret', 'and a new secret after it');
     assert.match(last.what, /better than the Blender/);
@@ -282,6 +282,53 @@ describe('store', () => {
     assert.notEqual(await sky(), dark);
     await g.page.tap('[data-kind=scene][data-id=picnic]');
     assert.equal(await sky(), dark);
+    await g.close();
+  });
+});
+
+describe('a tap outside a menu closes it', () => {
+  const open = g => g.page.evaluate(() => [...document.querySelectorAll('.ov')].filter(o => !o.hidden).map(o => o.id));
+  const outside = async g => { await g.page.evaluate(() => window.__clock.settle()); await g.page.touchscreen.tap(6, 400); };
+
+  test('the pause menu: the game plays on, and the tap drops nothing', async () => {
+    const g = await openGame();
+    await g.page.tap('#pauseB');
+    await g.page.tap('#pause h1');
+    assert.deepEqual(await open(g), ['pause'], 'a tap on the card itself does nothing');
+    await outside(g);
+    assert.deepEqual(await open(g), []);
+    const s = await g.state();
+    assert.deepEqual([s.paused, s.n], [false, 0]);
+    await g.close();
+  });
+
+  test('its pages go back to the menu they came from, as their own button does', async () => {
+    const g = await openGame({ start: false });
+    for (const [tile, page] of [['#sGuide', 'guide'], ['#sPow', 'powers'], ['#sStore', 'store']]) {
+      await g.page.tap(tile);
+      assert.deepEqual(await open(g), [page]);
+      await outside(g);
+      assert.deepEqual(await open(g), ['start'], page);
+    }
+    await outside(g);
+    assert.deepEqual(await open(g), ['start'], 'the start card stays: there is no game behind it');
+    assert.equal((await g.state()).playing, false);
+    await g.close();
+  });
+
+  test('dragging from the card to outside it (the volume slider, say) does not close it', async () => {
+    const g = await openGame({ device: 'Desktop Chrome', start: false });
+    await g.page.click('#play');
+    await g.page.click('#pauseB');
+    await g.page.evaluate(() => window.__clock.settle());
+    const b = await g.page.locator('#oVol').boundingBox();
+    await g.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await g.page.mouse.down();
+    await g.page.mouse.move(8, b.y, { steps: 4 });
+    await g.page.mouse.up();
+    assert.deepEqual(await open(g), ['pause']);
+    await g.page.mouse.click(8, b.y);
+    assert.deepEqual(await open(g), []);
     await g.close();
   });
 });

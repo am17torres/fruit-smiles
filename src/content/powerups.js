@@ -58,7 +58,7 @@ export const PDESC = {
   shake: 'Bounce every fruit in the jar to shake things up.',
   wild: 'Turns the fruit you’re holding into a rainbow that squishes with any fruit. Tap again before you drop it to take it back.',
   blend:
-    'Whirls every fruit in the jar into a smoothie, for points, and keeps your biggest fruit safe. Squish two watermelons to win one.',
+    'Whirls the fruit in the jar into a smoothie, for points, and keeps every pineapple, watermelon and pumpkin safe. Squish two watermelons to win one.',
   party:
     'Every matching pair in the jar hops together and squishes, one after another, and the combo climbs with every squish. Make a Mega splash to win one.',
 };

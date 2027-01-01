@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { APPLE, COCO, DRAGON, KIWI, LIME, ORANGE, PINE, PLUM, T, rad } from '../../src/content/fruits.js';
+import { APPLE, COCO, DRAGON, KIWI, LIME, ORANGE, PINE, PLUM, PUMP, T, WM, rad } from '../../src/content/fruits.js';
 import { GEO } from '../../src/content/geometry.js';
 import { JH, JW } from '../../src/physics/units.js';
 import { dropAt, playing, run, state, withSeed } from './support.mjs';
@@ -465,4 +465,79 @@ test('while the Magnet works the jar settles softly into the gap the twin leaves
       fall = Math.max(fall, d.vy);
     }
     assert.ok(fall > 500, `the dropped fruit fell at up to ${fall.toFixed(0)} units/s`);
+  }));
+
+// a jar with these fruit, settled (none merging), and a Blender under way
+function blending(tiers) {
+  const p = playing(),
+    { game } = p;
+  game.noMerge = true;
+  tiers.forEach((t, i) => {
+    game.spawn(t, 90 + ((i * 130) % 260), -60);
+    run(game, 1.2);
+  });
+  run(game, 2);
+  game.rewards.pw.blend = 1;
+  game.startBlend();
+  return p;
+}
+const tiersOf = game => game.physics.bodies.map(b => b.t).sort((a, b) => a - b);
+
+test('the Blender keeps every pineapple, watermelon and pumpkin, and blends the rest, coconuts too', () =>
+  withSeed(12, () => {
+    const { game, heard } = blending([PINE, COCO, PUMP, LIME, WM, APPLE]);
+    run(game, 2);
+    const juice = t => (t + 1) * (t + 2) * 3;
+    assert.deepEqual(
+      game.blend.kept.map(K => K.b.t).sort((a, b) => a - b),
+      [PINE, WM, PUMP],
+    );
+    // each in a bubble of its own, inside the jar
+    const at = game.blend.kept.map(({ b }) => ({ x: b.x, y: b.y, R: b.r * game.shapes.reach(b.t) + 9 }));
+    at.forEach((a, i) => {
+      assert.ok(a.x - a.R > 0 && a.x + a.R < JW, `in the jar: ${JSON.stringify(a)}`);
+      for (const b of at.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.R + b.R, 'apart');
+    });
+    run(game, 9);
+    assert.equal(game.blend, null);
+    assert.deepEqual(tiersOf(game), [PINE, WM, PUMP]);
+    assert.equal(game.scores.score, juice(COCO) + juice(LIME) + juice(APPLE));
+    assert.ok(heard.some(([e]) => e === 'kept'));
+    assert.equal(game.over, false);
+    assert.ok(
+      game.physics.bodies.every(b => b.top() > 0 && Math.abs(b.r - rad(b.t)) < 1),
+      'back in the jar at full size',
+    );
+  }));
+
+test('with no pineapple or bigger in the jar the Blender blends it all, the biggest too', () =>
+  withSeed(13, () => {
+    const { game, heard } = blending([COCO, LIME]);
+    run(game, 7);
+    assert.deepEqual(tiersOf(game), []);
+    assert.ok(!heard.some(([e]) => e === 'kept'));
+  }));
+
+test('with nothing smaller than a pineapple there is nothing to blend, and the Blender is not used up', () =>
+  withSeed(14, () => {
+    const { game } = blending([PINE, WM]);
+    assert.equal(game.blend, null);
+    assert.equal(game.rewards.pw.blend, 1);
+  }));
+
+test('a jar with five pineapples and more in it comes through the Blender under the line', () =>
+  withSeed(15, () => {
+    const { game } = blending([PINE, PINE, PINE, PINE, WM, LIME, LIME]);
+    assert.equal(game.blend.kept.length, 5);
+    run(game, 12);
+    assert.deepEqual(tiersOf(game), [PINE, PINE, PINE, PINE, WM]);
+    assert.equal(game.danger.lastDrop, 0);
+  }));
+
+test('a kiwi weighs as much as the bigger orange, and more than an apple', () =>
+  withSeed(16, () => {
+    const { game } = playing(),
+      mass = t => 1 / game.spawn(t, JW / 2, 100).im;
+    assert.ok(mass(KIWI) > mass(APPLE), `${mass(KIWI)} against ${mass(APPLE)}`);
+    assert.ok(Math.abs(mass(KIWI) / mass(ORANGE) - 1) < 0.1, `${mass(KIWI)} against ${mass(ORANGE)}`);
   }));

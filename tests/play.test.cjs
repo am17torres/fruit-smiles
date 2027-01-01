@@ -175,6 +175,22 @@ describe('core play', () => {
 });
 
 describe('fruit', () => {
+  test('a pineapple is drawn behind every other fruit, whichever came first, so its leaves hide none', async () => {
+    const g = await openGame();
+    const order = await g.page.evaluate(async () => {
+      const f = window.__fs, draw = CanvasRenderingContext2D.prototype.translate, xs = { 90: 'blueberry', 120: 'pineapple', 150: 'strawberry' };
+      f.noMerge = true; f.clear();
+      f.spawn(f.tier('Blueberry'), 90, 200, 0); f.spawn(f.tier('Pineapple'), 120, 290, 0); f.spawn(f.tier('Strawberry'), 150, 200, 0);
+      let drawn = [];
+      CanvasRenderingContext2D.prototype.translate = function (x, y) { const k = xs[Math.round(x / 30) * 30]; if (this.canvas.id === 'c' && k && y > 150) drawn.push(k); return draw.call(this, x, y); };
+      await window.__clock.run(17);
+      CanvasRenderingContext2D.prototype.translate = draw;
+      return drawn.slice(0, 3);
+    });
+    assert.deepEqual(order, ['pineapple', 'blueberry', 'strawberry']);
+    await g.close();
+  });
+
   test('the twelve fruits, in order', async () => {
     const g = await openGame();
     const T = await g.page.evaluate(() => window.__fs.T);
@@ -422,7 +438,7 @@ describe('fruit', () => {
     await g.close();
     g = await openGame({ start: false });
     await g.context.route(/\/styles\/[\w-]+\.webp(\?|$)/, r => r.fulfill({ status: 404 }));
-    await g.reload();
+    await g.reload({ fresh: true });
     await g.eventually(() => window.__fs.style.id === 'classic');
     await g.page.tap('#play');
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.tier('Apple'), 190, 300, 0); });

@@ -176,9 +176,9 @@ export function testApi({
     seedDemo: () => game.demos.blender(),
     seedMega: () => game.demos.mega(),
     seedParty: () => game.demos.party(),
-    get keep() {
-      const K = game.blend && game.blend.keep;
-      return K ? { t: K.b.t, x: K.b.x, y: K.b.y, r: K.b.r, R: K.b.R } : null;
+    // the fruit the Blender under way keeps safe, left to right
+    get kept() {
+      return game.blend ? game.blend.kept.map(({ b }) => ({ t: b.t, x: b.x, y: b.y, r: b.r, R: b.R })) : [];
     },
     get texts() {
       return announcer.texts.map(t => ({

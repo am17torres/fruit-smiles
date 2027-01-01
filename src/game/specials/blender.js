@@ -1,11 +1,12 @@
-// The Blender: a 3D whirlpool seen from the side. Every fruit in the jar but the biggest is flung up into a wide
-// spinning column, spirals down the funnel and is gone into a smoothie worth what they all were; the smoothie spins a
-// moment, then drains away and leaves the jar clean. The biggest fruit rides it out in a bubble above the smoothie and
-// drops back in at the end, so a Blender never costs you the big fruit you're building towards a Mega splash.
+// The Blender: a 3D whirlpool seen from the side. Every fruit in the jar smaller than a pineapple is flung up into a
+// wide spinning column, spirals down the funnel and is gone into a smoothie worth what they all were; the smoothie spins
+// a moment, then drains away and leaves the jar clean. Pineapples, watermelons and pumpkins ride it out in bubbles above
+// the smoothie and drop back in at the end, so a Blender never costs you the big fruit you're building towards a Mega
+// splash.
 // The game starts it and ends it when update() says the smoothie has drained. Its fields are what the jar draws: the
-// smoothie's level (L), the funnel's depth (vd), how far it has spun, its colours, and the kept fruit's bubble.
+// smoothie's level (L), the funnel's depth (vd), how far it has spun, its colours, and the kept fruit's bubbles.
 
-import { LIGHT, T } from '../../content/fruits.js';
+import { LIGHT, PINE, T } from '../../content/fruits.js';
 import { clamp, rnd, ss } from '../../core/math.js';
 import { juice } from '../scores.js';
 import { JH, JW } from '../../physics/units.js';
@@ -16,6 +17,20 @@ export const SW = 3.2,
   DRAIN = 5.4;
 // the whirlpool's axis
 export const CX = JW / 2;
+
+// the kept fruit's bubbles sit in rows across the top of the jar, up to ROW in each: a fruit in one reaches at most BIG
+// from its middle, less when several share the row (PAD: the room for the bubble round it and the gap to the next one)
+const ROW = 4,
+  BIG = 54,
+  PAD = 12;
+
+// where the bubble of the i-th of n kept fruit sits, and how far the fruit in it reaches
+function bubble(i, n) {
+  const row = Math.floor(i / ROW),
+    inRow = Math.min(ROW, n - row * ROW),
+    size = Math.min(BIG, JW / Math.min(ROW, n) / 2 - PAD);
+  return { kx: (JW * ((i % ROW) + 0.5)) / inRow, ky: size + 20 + row * 2 * (size + PAD), size };
+}
 
 export class Blender {
   t = 0; // seconds since it started
@@ -30,12 +45,17 @@ export class Blender {
   cols; // the fruit's light colours, streaked through it
   maxL; // its level at its fullest
   w = 0; // how fast it spins now
-  keep; // the fruit kept safe, in its bubble: the fruit b, where it was (x0, y0, r0, a0), its size and height up there (rk, ky), how far it has floated up (al)
+  kept; // the fruit kept safe, each in its bubble: the fruit b, where it was (x0, y0, r0, a0), its size and place up there (rk, kx, ky), how far it has floated up (al)
   gurgled; // the drain has gurgled
   #game;
 
+  // whether fruit b is kept safe: a pineapple or bigger
+  static keeps(b) {
+    return b.t >= PINE;
+  }
+
   // game: the game whose jar it blends (its fruit are the ones to blend); keep: the fruit to keep safe, already taken
-  // out of the jar (null: none)
+  // out of the jar
   constructor(game, keep) {
     this.#game = game;
     const bodies = game.physics.bodies;
@@ -78,23 +98,26 @@ export class Blender {
     this.deep = `hsl(${hue | 0} 75% 42%)`;
     this.cols = cols.length ? cols : ['#fff'];
     this.maxL = clamp(((Math.PI * A) / JW) * 1.3, 240, JH * 0.72);
-    if (keep) {
-      const m = game.shapes.reach(keep.t),
-        rk = Math.min(keep.r, 54 / m);
-      keep.mood = 'happy';
-      keep.moodT = game.clock.time + 99;
-      keep.sqT = -9;
-      this.keep = {
-        b: keep,
-        x0: keep.x,
-        y0: keep.y,
-        r0: keep.r,
-        a0: keep.a,
-        rk,
-        ky: rk * m + 20,
-        al: 0,
-      };
-    }
+    // (left to right as they lie in the jar, so they don't cross on the way up)
+    this.kept = [...keep]
+      .sort((a, b) => a.x - b.x)
+      .map((b, i) => {
+        const { kx, ky, size } = bubble(i, keep.length);
+        b.mood = 'happy';
+        b.moodT = game.clock.time + 99;
+        b.sqT = -9;
+        return {
+          b,
+          x0: b.x,
+          y0: b.y,
+          r0: b.r,
+          a0: b.a,
+          rk: Math.min(b.r, size / game.shapes.reach(b.t)),
+          kx,
+          ky,
+          al: 0,
+        };
+      });
   }
 
   // a tick of dt seconds; returns false once the smoothie has drained
@@ -103,14 +126,13 @@ export class Blender {
     this.t += dt;
     const t = this.t,
       e = Math.min(1, t / SW);
-    // the kept fruit floats up to the top of the jar in its bubble, shrinking to fit, and bobs there
-    if (this.keep) {
-      const K = this.keep,
-        b = K.b,
+    // the kept fruit float up to the top of the jar in their bubbles, shrinking to fit, and bob there
+    for (const K of this.kept) {
+      const b = K.b,
         u = ss(0, 0.75, t);
       b.remember(); // it's out of the jar, so the game doesn't
       K.al = u;
-      b.x = K.x0 + (CX - K.x0) * u;
+      b.x = K.x0 + (K.kx - K.x0) * u;
       b.y = K.y0 + (K.ky - K.y0) * u + Math.sin(t * 2.4) * 4 * u;
       b.r = K.r0 + (K.rk - K.r0) * u;
       b.a = K.a0 * (1 - u) + Math.sin(t * 1.7) * 0.12 * u;
@@ -163,10 +185,11 @@ export class Blender {
       game.checkPowers();
       game.events.emit('changed');
       game.events.emit('cheer');
-      const K = this.keep;
+      // below the bubbles, if there are any
+      const low = Math.max(0, ...this.kept.map(K => K.ky + K.rk * game.shapes.reach(K.b.t) + 40));
       game.announcer.say(
         JW / 2,
-        K ? Math.max(JH - this.maxL - 50, K.ky + K.rk * game.shapes.reach(K.b.t) + 40) : JH - this.maxL - 50,
+        Math.max(JH - this.maxL - 50, low),
         'Smoothie! +' + this.pts.toLocaleString(),
         34,
         '#fff',

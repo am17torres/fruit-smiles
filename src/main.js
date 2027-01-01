@@ -5,6 +5,7 @@ import { STYLES } from './content/styles.js';
 import { $ } from './core/dom.js';
 import { store } from './core/storage.js';
 import { Game } from './game/game.js';
+import { SavedGame } from './game/saved-game.js';
 import { FruitShapes } from './physics/shapes.js';
 import { ArtStyle } from './render/art-style.js';
 import { FruitPainter } from './render/fruit-painter.js';
@@ -33,6 +34,8 @@ import { StorePage } from './ui/store-page.js';
 // each fruit's shape in the current style, and the game itself: the jar of fruit and the rules of play
 const shapes = new FruitShapes();
 const game = new Game({ shapes, store });
+// the game under way, saved so that leaving the page doesn't lose it
+const saved = new SavedGame({ game, store }).listen(game.events);
 
 // ---------- how it looks and sounds ----------
 // the fruit's look, and the skins (jar, scene, song) picked in the Store
@@ -118,7 +121,7 @@ const replay = new InstantReplay({
   },
 }).listen(game.events);
 // the game on the page: start, pause, game over, the music
-const session = new Session({ game, sound, music, skins, replay, layout, hud, aim, pages }).listen(game.events);
+const session = new Session({ game, saved, sound, music, skins, replay, layout, hud, aim, pages }).listen(game.events);
 // the player's controls: pointer, keys and buttons
 new Controls({
   canvas,
@@ -161,13 +164,14 @@ if (window.__FS_TEST__)
 // ?style=classic picks a style for this visit; otherwise the one chosen before, or Cartoon
 // a saved choice that is no longer offered (Classic, say) goes back to the default
 {
-  const saved = store.get('fs_style', '');
+  const style = store.get('fs_style', '');
   art.use(
-    new URLSearchParams(location.search).get('style') || (STYLES[saved] && !STYLES[saved].hidden ? saved : 'cartoon'),
+    new URLSearchParams(location.search).get('style') || (STYLES[style] && !STYLES[style].hidden ? style : 'cartoon'),
   );
 }
 storePage.restyle();
 game.newGame();
+session.comeBack();
 layout.fit();
 loop.start();
 storePage.preload();

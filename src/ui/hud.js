@@ -62,6 +62,9 @@ export class Hud {
         this.legDirty = true;
         this.pending = {};
       })
+      .on('restored', () => {
+        this.legDirty = true;
+      })
       .on('undone', () => {
         this.legDirty = true;
         this.pending = {};

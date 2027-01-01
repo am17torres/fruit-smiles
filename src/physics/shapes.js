@@ -1,13 +1,13 @@
 // The shape of each fruit in the current style: what it collides with and what is drawn.
 // A shape: parts, the ellipses its body is made of ([x, y, rx, ry] in size units from its middle; circles when rx = ry);
 // box, its body's bounds; vis, the bounds of everything drawn, stems and leaves too; face, where its face goes and how
-// big ([x, y, size]); M, its area as a share of a circle's (for its mass); rho2, how its mass spreads (for turning);
+// big ([x, y, size]); M, its mass for its size (1: a circle of the usual weight); rho2, how its mass spreads (for turning);
 // e, how far its furthest part reaches (for the quick test of which fruit might touch); orient and wide, for an oval
 // born lying along the line between its parents.
 // Every picture style collides with the shared shapes in content/geometry.js, so a style switch never moves a fruit;
 // the classic style, drawn in code, has its own ovals and two-lobed fruit. A Rainbow (tier -1) is a circle in all.
 
-import { APPLE, DRAGON, LOBE, PINE, PUMP, STRAW, T } from '../content/fruits.js';
+import { APPLE, DRAGON, LOBE, PINE, PUMP, STRAW, T, WEIGHT } from '../content/fruits.js';
 import { GEO } from '../content/geometry.js';
 
 // the Rainbow
@@ -35,7 +35,7 @@ function classicShape(t) {
       ],
       box: [-a - k, -k, a + k, k],
       face: [0, 0, k],
-      M: (a + k) * k,
+      M: (a + k) * k * WEIGHT[t],
       rho2: ((a + k) ** 2 + k * k) / 4,
     };
   } else {
@@ -45,7 +45,7 @@ function classicShape(t) {
       parts: [[0, 0, sx, sy]],
       box: [-sx, -sy, sx, sy],
       face: [0, t === STRAW ? -sy * 0.08 : 0, Math.min(sx, sy)],
-      M: sx * sy,
+      M: sx * sy * WEIGHT[t],
       rho2: (sx * sx + sy * sy) / 4,
       orient: sx !== sy,
       wide: sx > sy,
@@ -64,7 +64,7 @@ function spriteShape(F, i) {
     box: G.box,
     vis: F.vis,
     face: F.face,
-    M: 1,
+    M: WEIGHT[i],
     rho2: G.rho2,
   };
 }
