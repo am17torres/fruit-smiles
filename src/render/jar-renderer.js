@@ -1,11 +1,11 @@
 // The jar, drawn each frame: the glass in the look picked in the Store, the fruit (squashed when knocked, faces by mood),
-// the fruit in hand and where it's aimed, the Blender's smoothie and the kept fruit's bubble, the Magnet's pull, the
+// the fruit in hand and where it's aimed, the Blender's smoothie and the kept fruit's bubbles, the Magnet's pull, the
 // particles and words, and the warnings at the top. It only reads the game. Its canvas is in jar units, scaled to the
 // screen by the layout (view).
 // The game moves in ticks, and a frame may show a moment up to a tick before the game's own (see ui/frame-loop.js): what
 // moves is drawn where it was then, `ago` seconds back.
 
-import { T, rad } from '../content/fruits.js';
+import { PINE, T, rad } from '../content/fruits.js';
 import { TICK } from '../core/clock.js';
 import { clamp } from '../core/math.js';
 import { CX } from '../game/specials/blender.js';
@@ -110,10 +110,10 @@ export class JarRenderer {
     ctx.clip();
     for (const b of game.blend
       ? physics.bodies.filter(b => b.depth >= 0).sort((a, b) => a.depth - b.depth)
-      : physics.bodies)
+      : this.#backFirst(physics.bodies))
       this.#drawBall(b);
     ctx.restore();
-    if (game.blend && game.blend.keep) this.#drawKeep(game.blend.keep);
+    if (game.blend) for (const K of game.blend.kept) this.#drawKept(K);
     if (game.magnet.active(time)) {
       ctx.strokeStyle = 'rgba(255,77,109,' + (0.5 + 0.2 * Math.sin(time * 4)) + ')'; // a slow, soft pulse
       ctx.lineWidth = 4;
@@ -200,6 +200,13 @@ export class JarRenderer {
       ctx.fillText(m, 0, 0);
       ctx.restore();
     }
+  }
+
+  // the fruit in the order they're drawn: pineapples behind all the others, or their leaves, which don't collide, would
+  // hide a small fruit among them (not one that is hopping: that goes over the pile)
+  #backFirst(bodies) {
+    const back = b => b.t === PINE && !b.ghost;
+    return [...bodies.filter(back), ...bodies.filter(b => !back(b))];
   }
 
   // where fruit b is at the moment drawn, how it's turned, and its size: between its last two ticks
@@ -371,8 +378,8 @@ export class JarRenderer {
   }
 
   // ---------- the Blender, drawn (its whirl is game/specials/blender.js) ----------
-  // the fruit the Blender keeps, in its bubble
-  #drawKeep(K) {
+  // a fruit the Blender keeps, in its bubble
+  #drawKept(K) {
     const ctx = this.#ctx,
       shapes = this.#shapes;
     const b = K.b,

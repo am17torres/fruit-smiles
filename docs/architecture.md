@@ -50,7 +50,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 
 `content/`: data only.
 
-- `fruits.js`: the fruit table `T` (name, size, colours) and its tier constants (`MAX`, `WM`, `PUMP`...).
+- `fruits.js`: the fruit table `T` (name, size, colours), its tier constants (`MAX`, `WM`, `PUMP`...), and how heavy each
+  fruit is for its size (`WEIGHT`: a kiwi twice the others, so it settles into the pile).
 - `geometry.js`: the collision geometry for each style.
 - `styles.js`: the art styles.
 - `skins.js`: the Store's jars, scenes and songs.
@@ -86,6 +87,8 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `scores.js`: `Scoreboard` (score, combos, stars) and `RecordBook` (the best game, saved).
 - `rewards.js`: power-ups in hand, and the score thresholds that earn them (each gap a tenth more, plus 600).
 - `undo.js`: `UndoHistory`, the memento of the jar before the last drop.
+- `saved-game.js`: `SavedGame`, the game under way kept in the store (`fs_game`) and taken up again. See "Leaving and
+  coming back" below.
 - `overflow.js`: `OverflowJudge`, which decides when a jar too full ends the game.
 - `effects.js`: particles, the announcer (words in the jar) and screen shake.
 - `tipping.js`: `Tipper`, which turns a full-grown oval resting across a gap it fits end first, and can sink a third of its
@@ -117,7 +120,7 @@ layers use them. Only the layers above the domain import them. The `Game` gets i
 - `guide.js`: the fruit guide and the power-ups page.
 - `store-page.js`: the Store (styles and skins).
 - `skins.js`: applies the chosen jar, scene and song.
-- `session.js`: `Session`: start, pause, restart, game over, Undo, demos, the music following the game's state.
+- `session.js`: `Session`: start, coming back to a saved game, pause, restart, game over, Undo, demos, the music following the game's state.
 - `controls.js`: `Aim` (press, drag, cancel) and `Controls`, which wires every input to the objects above.
 - `frame-loop.js`: `FrameLoop`: each frame of the screen, runs the ticks of play now due and draws.
 
@@ -149,9 +152,10 @@ some sounds draw random numbers, and the parity probe checks the order of every 
 | listener | events |
 |---|---|
 | `Sfx.listen` (`audio/sfx.js`) | dropped, bonk, merged, cheer, boom, shockPop, partyWon, warning, powerUsed, powerReturned, partyStarted, partyHop, blendStarted, gurgle, kept, gameOver |
-| `Hud.listen` (`ui/hud.js`) | changed, handChanged, seen, climbed, starWon, rewarded, unlocked, mode, newGame, undone |
+| `Hud.listen` (`ui/hud.js`) | changed, handChanged, seen, climbed, starWon, rewarded, unlocked, mode, newGame, restored, undone |
 | `InstantReplay.listen` (`replay/instant-replay.js`) | powerUsed, powerReturned (the badges), dropped (where the clip starts) |
 | `Session.listen` (`ui/session.js`) | revived, gameOver |
+| `SavedGame.listen` (`game/saved-game.js`) | newGame, dropped, gameOver |
 
 ## One frame, one tap
 
@@ -195,7 +199,7 @@ A tap or drag goes through `Controls`:
 | Observer | `GameEvents`, plus `listen(events)` on `Sfx`, `Hud`, `Session` and `InstantReplay`; the physics' contact listener |
 | State | the specials (`Shockwave`, `FruitParty`, `Blender`, `Magnet`). Each has its own fields and `update`, and the game ends it when `update` says it is done |
 | Memento | `UndoHistory` keeps the snapshot from before the last drop; `Rewards.snapshot()`/`restore()` |
-| Repository | `RecordBook` (the best game, read from and written to the store); `core/storage.js` |
+| Repository | `RecordBook` (the best game) and `SavedGame` (the game under way), read from and written to the store; `core/storage.js` |
 | Strategy | the replay's encoders (GIF, WebP); how the replay saves a file (`dl`: the Claude viewer's downloads capability, the browser's own `plainSaver`, or none) |
 | Flyweight | the fruit table `T` and `FruitShapes`: one description per tier, shared by every fruit of that tier |
 | Object Pool | the replay's frames |
@@ -238,6 +242,18 @@ going says goodbye in the jar ("Bye-bye, blueberries!").
   for making big fruit. Dealing bigger fruit at the top is what makes a game harder: with strawberries to apples dealt,
   games were about 160 drops; with limes to oranges, about 85. With the bot, blueberries go about 160 drops into a
   game, and strawberries are rarely half gone by its end (about 240 drops).
+
+## Leaving and coming back
+
+A game under way survives a refresh or a closed tab. `SavedGame` writes it to the store with each drop, when the page is
+hidden and as it's left (`Session.leave`), and `Session.comeBack` takes it up as the page opens, in the pause menu. A
+game that is over, or has nothing in it yet, clears the save; a demo neither saves nor clears.
+
+- New state that matters to play (a field on a fruit, the hand, a special) must survive it: fruit fields and a special's
+  public fields are saved as they are, as long as they are plain data (no references to other fruit); anything else goes
+  in `#snapshot` and `#restore`, with a test in `tests/unit/saved-game.test.mjs`.
+- When a change would make an old save wrong (the jar's size, the order of the fruit), add 1 to `VERSION`: old saves are
+  then ignored.
 
 ## Recipes
 

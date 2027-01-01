@@ -40,6 +40,10 @@ T.forEach((f, i) => {
 // each fruit by name, so the art and the rules don't depend on where it sits in the list
 export const [BLUE, STRAW, LIME, PLUM, KIWI, APPLE, ORANGE, DRAGON, COCO, PINE, WM, PUMP] = T.map((f, i) => i);
 
+// how heavy each fruit is for its size: 1, but a kiwi is twice that, about as heavy as an orange, so it settles into the
+// pile rather than riding on top of it
+export const WEIGHT = T.map((f, i) => (i === KIWI ? 2 : 1));
+
 // the biggest fruit: two of them merge into nothing more
 export const MAX = PUMP;
 

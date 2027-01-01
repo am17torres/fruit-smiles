@@ -11,6 +11,7 @@
 //   climbed (floor)          the smallest fruit dealt moved up the ladder: floor in tiers, with a fraction (climb.js)
 //   outgrown (t)             fruit t will be dealt no more this game (after `climbed`)
 //   newGame                  a new game began (before `changed` and `handChanged`)
+//   restored                 the saved game was taken up again (before `changed` and `handChanged`; see saved-game.js)
 //   dropped                  a fruit was dropped
 //   bonk (v, t)              fruit t knocked into something at speed v
 //   merged (t, combo)        two fruit t merged, combo merges in a row
@@ -27,7 +28,7 @@
 //   partyHop (n)             a pair hops together in a Fruit Party, after n others
 //   blendStarted             the Blender began
 //   gurgle                   the Blender's smoothie starts to drain
-//   kept                     the fruit the Blender kept safe drops back into the jar
+//   kept                     the fruit the Blender kept safe drop back into the jar
 //   undone                   the last drop was taken back (before `changed` and `handChanged`)
 //   revived                  Undo took back the drop that ended the game: play goes on
 //   warning                  the jar is too full: one last drop
@@ -271,10 +272,10 @@ export class Game {
     // it drops at the angle it's held at: let go of a lime on its end, and it drops in skinny (see hand.js)
     this.spawn(hand.held, hand.aimX, -r * shapes.below(hand.held) - 18, 0, 60, undefined, this.heldAngle());
     hand.passOn();
+    this.danger.dropped(this.clock.time);
     this.events.emit('dropped');
     this.events.emit('handChanged');
     this.events.emit('changed');
-    this.danger.dropped(this.clock.time);
   }
 
   // count moves the climb on (a merge that made big fruit): if the smallest fruit dealt moved up, the page is told, and
@@ -643,12 +644,10 @@ export class Game {
 
   startBlend() {
     if (!this.#inPlay || !this.rewards.pw.blend || this.magnet.hop || this.shock) return;
-    // your biggest fruit is kept safe: it rides out the whirl in a bubble above the smoothie, then drops back in, so a
+    // pineapples and bigger are kept safe: they ride out the whirl in bubbles above the smoothie, then drop back in, so a
     // Blender never costs you the big fruit you're building towards a Mega splash (see specials/blender.js)
-    const keep = this.physics.bodies
-        .filter(b => b.t >= 0)
-        .reduce((k, b) => (!k || b.t > k.t || (b.t === k.t && b.y > k.y) ? b : k), null),
-      go = this.physics.bodies.filter(b => b !== keep);
+    const keep = this.physics.bodies.filter(Blender.keeps),
+      go = this.physics.bodies.filter(b => !Blender.keeps(b));
     if (!go.length) {
       this.announcer.say(JW / 2, JH * 0.5, 'Nothing to blend yet!', 24, '#fff', true);
       return;
@@ -664,16 +663,15 @@ export class Game {
     this.events.emit('changed');
   }
 
-  // the smoothie has drained: the bubble pops and the kept fruit drops back into the clean jar, growing back to its
+  // the smoothie has drained: the bubbles pop and the kept fruit drop back into the clean jar, growing back to their
   // size on the way down
   #endBlend() {
-    const K = this.blend.keep,
+    const kept = this.blend.kept,
       time = this.clock.time;
     this.blend = null;
     this.hand.cool = 0;
     this.danger.clear();
-    if (K) {
-      const b = K.b;
+    for (const { b, rk } of kept) {
       b.vx = 0;
       b.vy = -40;
       b.w = 0;
@@ -681,16 +679,20 @@ export class Game {
       b.moodT = time + 1.2;
       this.fit(b);
       this.physics.bodies.push(b);
-      this.particles.ring(b.x, b.y, K.rk * 1.5, '#fff');
+      this.particles.ring(b.x, b.y, rk * 1.5, '#fff');
       this.particles.burst(b.x, b.y, '#fff', 14);
-      this.events.emit('kept');
     }
+    if (kept.length) this.events.emit('kept');
     if (this.demo) this.#endDemo();
     else
       this.announcer.say(
         JW / 2,
         JH * 0.55,
-        K ? 'Your ' + T[K.b.t][0].toLowerCase() + ' is safe!' : 'Squeaky clean!',
+        kept.length > 1
+          ? 'Your big fruit are safe!'
+          : kept.length
+            ? `Your ${T[kept[0].b.t][0].toLowerCase()} is safe!`
+            : 'Squeaky clean!',
         26,
         '#fff',
         true,

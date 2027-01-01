@@ -50,7 +50,7 @@ const SRC = [
   [/^src\/content\//, ALL],
   [/^src\/ui\/hud\.js$/, ['powerups', 'splash', 'layout', 'play']],
   [/^src\/ui\/(pages|guide|store-page|skins)\.js$/, ['menus', 'audio']],
-  [/^src\/ui\/session\.js$/, ['menus', 'audio', 'splash', 'powerups']],
+  [/^src\/ui\/session\.js$/, ['menus', 'audio', 'splash', 'powerups', 'saved-game']],
   [/^src\/ui\//, ALL], // the layout, the controls and the frame loop touch everything
 ];
 // a file's path to the suites it affects, and why

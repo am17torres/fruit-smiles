@@ -54,6 +54,7 @@ export class Controls {
     this.#keys();
     this.#tray();
     this.#menus();
+    this.#outside();
     this.#gameButtons();
     this.#options();
     this.#title();
@@ -216,6 +217,33 @@ export class Controls {
     $('gClose').onclick = $('pClose').onclick = $('shopClose').onclick = () => pages.close();
   }
 
+  // a tap outside a menu's card closes it, as its own button does: the pause menu, its pages and the instant replay (not
+  // the start and game-over cards: there is no game behind them to go back to). The press must begin outside too, so
+  // dragging the volume slider off the card doesn't close it.
+  #outside() {
+    const pages = this.#pages,
+      session = this.#session,
+      replay = this.#replay,
+      closePage = () => pages.close();
+    const close = {
+      pause: () => session.setPause(false),
+      guide: closePage,
+      powers: closePage,
+      store: closePage,
+      clip: () => replay.closeDialog(),
+    };
+    for (const id in close) {
+      const ov = $(id);
+      let began = false;
+      ov.addEventListener('pointerdown', e => {
+        began = e.target === ov;
+      });
+      ov.addEventListener('click', e => {
+        if (began && e.target === ov) close[id]();
+      });
+    }
+  }
+
   // play again, pause and resume, and restart (which asks first)
   #gameButtons() {
     const game = this.#game,
@@ -238,7 +266,8 @@ export class Controls {
     };
   }
 
-  // the pause menu: the volume, the sound effects, full screen; a hidden page pauses the game
+  // the pause menu: the volume, the sound effects, full screen; a hidden page pauses the game and saves it (a phone may
+  // never say more before it drops the page), and so does leaving it
   #options() {
     const sound = this.#sound,
       sfx = this.#sfx,
@@ -260,9 +289,13 @@ export class Controls {
       sound.wake();
     };
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) session.setPause(true);
+      if (document.hidden) {
+        session.setPause(true);
+        session.leave();
+      }
       session.musicSync();
     });
+    addEventListener('pagehide', () => session.leave());
     session.labelSwitches();
     $('oFs').onclick = () => {
       const d = document,

@@ -244,7 +244,7 @@ describe('HUD', () => {
       for (const [rec, sc, st] of states) {
         if (viewport.width === 844 && sc >= 1e6) continue; // a sideways phone's box is too narrow for two numbers in the millions at once
         await g.page.evaluate(r => localStorage.setItem('fs_record', JSON.stringify(r)), rec);
-        await g.reload(); await g.page.tap('#play');
+        await g.reload({ fresh: true }); await g.page.tap('#play');
         await g.page.evaluate(([sc, st]) => { window.__fs.setStars(st); window.__fs.setScore(sc); }, [sc, st]);
         await g.play(600); // stars popped in
         const r = await g.page.evaluate(() => { const box = document.getElementById('tScore'), b = box.getBoundingClientRect(), d = document.getElementById('tBest').getBoundingClientRect();
@@ -267,7 +267,7 @@ describe('HUD', () => {
   test('past your best, the Best side shows a crown instead of a second copy of the number', async () => {
     const g = await openGame();
     await g.page.evaluate(() => localStorage.setItem('fs_best', '120480'));
-    await g.reload();
+    await g.reload({ fresh: true });
     await g.page.tap('#play');
     const side = () => g.page.evaluate(() => ({ label: document.getElementById('bestL').textContent, crown: getComputedStyle(document.querySelector('#tBest i')).display !== 'none', number: getComputedStyle(document.getElementById('best')).display !== 'none', best: document.getElementById('best').textContent }));
     await g.page.evaluate(() => window.__fs.setScore(104250));

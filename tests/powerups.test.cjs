@@ -358,8 +358,8 @@ describe('blender demo', () => {
   });
 });
 
-describe('the Blender keeps your biggest fruit', () => {
-  test('it floats up in a bubble while the rest is blended, then drops back in: only the rest is scored', async () => {
+describe('the Blender keeps your pineapples and bigger', () => {
+  test('a pumpkin floats up in a bubble while the rest is blended, then drops back in: only the rest is scored', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.MAX, 190, f.JH - 116, 0); f.spawn(1, 25, f.JH - 25, 0); f.spawn(3, 352, f.JH - 40, 0); f.spawn(5, 50, 120, 0); f.give('blend'); });
     await g.play(1500);
@@ -367,7 +367,8 @@ describe('the Blender keeps your biggest fruit', () => {
     assert.equal(s0.n, 4);
     await g.page.tap('#blendB', { force: true });
     await g.play(1300);
-    const mid = await g.page.evaluate(() => window.__fs.keep);
+    const [mid, ...more] = await g.page.evaluate(() => window.__fs.kept);
+    assert.deepEqual(more, []);
     assert.equal(mid.t, 11, 'the pumpkin is the one kept');
     assert.ok(mid.y < 110 && mid.r < mid.R * 0.6, 'up at the top of the jar, shrunk into its bubble: ' + JSON.stringify(mid));
     await g.until(() => !window.__fs.s.blend, null, 9000);
@@ -383,7 +384,7 @@ describe('the Blender keeps your biggest fruit', () => {
     await g.close();
   });
 
-  test('with only that one fruit in the jar there is nothing to blend, and the Blender is not used up', async () => {
+  test('with only big fruit in the jar there is nothing to blend, and the Blender is not used up', async () => {
     const g = await openGame();
     await g.page.evaluate(() => { const f = window.__fs; f.clear(); f.spawn(f.WM, 190, f.JH - 100, 0); f.give('blend'); });
     await g.play(500);

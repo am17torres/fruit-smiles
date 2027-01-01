@@ -57,7 +57,7 @@ module.exports = {
     await drops(p, 10, { wait: 30 });
   },
 
-  // the Blender demo: a packed jar, whirled into a smoothie, the biggest fruit kept in its bubble
+  // the Blender demo: a packed jar, whirled into a smoothie (it has no pineapple or bigger to keep)
   async blender(p) {
     await p.click('#play');
     await p.run(10, 5);

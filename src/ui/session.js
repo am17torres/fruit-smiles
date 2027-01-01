@@ -1,5 +1,5 @@
-// A game on the page, from the start card to game over: starting one (or a demo, by link), pausing it (and the pause
-// menu's switches and restart question), the game-over card, Undo, and the music that goes with all of it.
+// A game on the page, from the start card to game over: starting one (or a demo, by link), taking up the one left
+// unfinished when the page was last open, pausing it (and the pause menu's switches and restart question), the game-over card, Undo, and the music that goes with all of it.
 
 import { T } from '../content/fruits.js';
 import { $ } from '../core/dom.js';
@@ -7,6 +7,7 @@ import { STAR } from './hud.js';
 
 export class Session {
   #game;
+  #saved;
   #sound;
   #music;
   #skins;
@@ -19,12 +20,13 @@ export class Session {
   #fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); // full screen can be had
   #playTxt = $('play').textContent; // Play's words, when the address asks for no demo
 
-  // game: the game played; sound, music, skins: the music that goes with it; replay: the instant replay (its dialog
+  // game: the game played; saved: where it's kept when the page is left (game/saved-game.js); sound, music, skins: the music that goes with it; replay: the instant replay (its dialog
   // pauses the game; a new game starts a new clip); layout: laid out again as a game starts; hud: the scores, brought up
   // to date at game over; aim: the press on the jar (a pause lets go of it); pages: the menus' pages (none can be open
   // to pause; the Store plays music)
-  constructor({ game, sound, music, skins, replay, layout, hud, aim, pages }) {
+  constructor({ game, saved, sound, music, skins, replay, layout, hud, aim, pages }) {
     this.#game = game;
+    this.#saved = saved;
     this.#sound = sound;
     this.#music = music;
     this.#skins = skins;
@@ -62,6 +64,20 @@ export class Session {
     $('pause').hidden = true;
     layout.fit();
     this.musicSync();
+  }
+
+  // the page opens: a game left unfinished is there again, as it was, in the pause menu (Resume, or Restart for a new
+  // one). Not if the address asks for a demo.
+  comeBack() {
+    if (this.#demoLink() || !this.#saved.restore()) return;
+    this.#game.playing = true;
+    $('start').hidden = true;
+    this.setPause(true);
+  }
+
+  // the page is being left, maybe for good: the game is kept for next time
+  leave() {
+    this.#saved.save();
   }
 
   setPause(p) {

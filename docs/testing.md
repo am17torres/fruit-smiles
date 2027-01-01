@@ -13,6 +13,7 @@ rules of play in Node with no browser; the other suites open the game in headles
 | play | `play.test.cjs` | dropping, merging, fruit shapes, sizes, colours | 30 s |
 | layout | `layout.test.cjs` | layout on phones, tablets, sideways; the HUD | 30 s |
 | menus | `menus.test.cjs` | fruit guide, power-ups page, pause menu, Store | 15 s |
+| saved-game | `saved-game.test.cjs` | leaving a game and coming back to it | 10 s |
 | replay | `replay.test.cjs` | recording, the replay screen, saving | 30 s |
 
 Times are for each file alone, on a 4-core machine.

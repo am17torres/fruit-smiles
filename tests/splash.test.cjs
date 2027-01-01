@@ -134,7 +134,7 @@ describe('Mega splash stars', () => {
   test('stars count before points: one star beats a bigger best with none, and the record keeps both', async () => {
     const g = await openGame();
     await g.page.evaluate(() => localStorage.setItem('fs_best', '20000')); // a best from before stars: points only
-    await g.reload(); await g.page.tap('#play');
+    await g.reload({ fresh: true }); await g.page.tap('#play');
     assert.deepEqual(await shown(g), { cur: 0, best: 0, label: 'Best', number: '20,000' });
     await splash(g);
     const s = await g.state();
@@ -142,7 +142,7 @@ describe('Mega splash stars', () => {
     assert.deepEqual([s.best, s.bestStars], [s.score, 1], 'fewer points, but a star: the new best');
     assert.equal((await shown(g)).label, 'New best!');
     assert.deepEqual(await record(g), { score: s.score, stars: 1 }, 'saved with its star');
-    await g.reload();
+    await g.reload({ fresh: true });
     assert.deepEqual(await shown(g), { cur: 0, best: 1, label: 'Best', number: s.score.toLocaleString('en-US') }, 'and it comes back with its star');
     await g.page.tap('#play');
     await g.page.evaluate(() => window.__fs.setScore(50000));
@@ -154,7 +154,7 @@ describe('Mega splash stars', () => {
   test('with the same stars, points break the tie', async () => {
     const g = await openGame();
     await g.page.evaluate(() => localStorage.setItem('fs_record', JSON.stringify({ score: 5000, stars: 1 })));
-    await g.reload(); await g.page.tap('#play');
+    await g.reload({ fresh: true }); await g.page.tap('#play');
     await splash(g);
     let s = await g.state();
     assert.ok(s.score < 5000 && s.stars === 1);
@@ -212,7 +212,7 @@ describe('Mega splash stars', () => {
     for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
       const g = await openGame({ viewport });
       await g.page.evaluate(() => localStorage.setItem('fs_record', JSON.stringify({ score: 45210, stars: 3 })));
-      await g.reload(); await g.page.tap('#play');
+      await g.reload({ fresh: true }); await g.page.tap('#play');
       for (let i = 0; i < 3; i++) await splash(g);
       await g.play(1300);
       const r = await g.page.evaluate(() => { const box = document.getElementById('tScore'), cur = box.querySelector('.cur'), b = box.getBoundingClientRect();
@@ -245,7 +245,7 @@ describe('score and best', () => {
     const g = await openGame();
     await mergePair(g, 6);
     const first = (await g.state()).score;
-    await g.reload();
+    await g.reload({ fresh: true });
     assert.equal((await g.state()).best, first);
     assert.equal((await tiles(g)).best, String(first));
     await g.page.tap('#play');

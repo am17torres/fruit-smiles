@@ -97,7 +97,8 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
   if (!realTime) await context.addInitScript(pageClock, { hz, seed });
   await context.addInitScript(vol => {
     window.__FS_TEST__ = true;
-    try { if (!localStorage.getItem('__fs_test')) { localStorage.clear(); localStorage.setItem('__fs_test', '1'); if (vol != null) localStorage.setItem('fs_vol', JSON.stringify(vol)); } } catch (e) {}
+    try { if (!localStorage.getItem('__fs_test')) { localStorage.clear(); localStorage.setItem('__fs_test', '1'); if (vol != null) localStorage.setItem('fs_vol', JSON.stringify(vol)); }
+      if (sessionStorage.getItem('__fs_fresh')) { sessionStorage.removeItem('__fs_fresh'); localStorage.removeItem('fs_game'); } } catch (e) {}
     const A = window.AudioContext;
     window.__ctxs = [];
     window.AudioContext = class extends A {
@@ -190,8 +191,12 @@ async function openGame({ start = true, device = 'iPhone 13', viewport, download
       const R = Math.random; Math.random = () => v;
       try { return (0, eval)(src)(); } finally { Math.random = R; }
     }, [v, `(${fn})`]),
-    // load the page again, as a player coming back later would (saved data kept)
-    reload: async () => { await page.reload(); await ready(); },
+    // load the page again, as a player coming back later would (saved data kept): a game under way is there again, in the
+    // pause menu. fresh: without that game (the rest of the saved data kept), so the page opens on the start card
+    reload: async ({ fresh = false } = {}) => {
+      if (fresh) await page.evaluate(() => sessionStorage.setItem('__fs_fresh', '1'));
+      await page.reload(); await ready();
+    },
     // a second copy of the game open at the same time, sharing saved data (another tab, or the chat panel and the full page)
     openCopy: async () => { const p = await context.newPage(); await p.goto(url); await eventually(p, () => window.__fs); return p; },
     close: () => context.close(),

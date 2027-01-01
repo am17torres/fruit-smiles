@@ -59,7 +59,7 @@ describe('audio', () => {
     assert.equal(s.track, 'midday-market-rush');
     assert.equal(s.musicOn, true);
     assert.ok(s.musAt > 0, 'the song is playing');
-    await g.reload();
+    await g.reload({ fresh: true });
     await g.page.tap('#play');
     await g.until(() => window.__fs.s.playing);
     assert.equal((await g.state()).track, 'midday-market-rush', 'remembered');
@@ -83,7 +83,7 @@ describe('audio', () => {
     await g.play(300);
     await g.tapWorld(190, 200);
     assert.ok(await g.peakLevel(800) < SILENT, 'at 0, music and the drop are both silent');
-    await g.reload();
+    await g.reload({ fresh: true });
     await g.page.tap('#play');
     await g.until(() => window.__fs.s.playing);
     assert.equal((await g.state()).vol, 0, 'remembered');

@@ -10,6 +10,11 @@ export class UndoHistory {
     return this.#memento !== null;
   }
 
+  // the memento itself, left in place (to save it with the game, see saved-game.js)
+  get memento() {
+    return this.#memento;
+  }
+
   keep(memento) {
     this.#memento = memento;
   }
