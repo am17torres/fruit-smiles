@@ -1,7 +1,7 @@
 # The experiments page
 
-Versions of the game being tried out are played on one public Claude artifact, side by side with Main. Its address
-stays the same; experiments come and go. Add each experiment to it: don't make a new artifact for an idea. When a change
+Versions of the game being tried out are played on one public Claude artifact, beside a link to Main. Its address stays
+the same; experiments come and go. Add each experiment to it: don't make a new artifact for an idea. When a change
 has more than one version worth trying (two ways to do it, or a setting with more than one good value), make them one
 experiment's variants, so they can be played side by side, rather than picking one alone.
 
@@ -10,11 +10,12 @@ experiment's variants, so they can be played side by side, rather than picking o
 - Link: https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2 (public: anyone with the link can open it, and each upload
   reaches them at once)
 
-Its landing page lists Main and each experiment's variants. A version plays in a frame below a bar back to the list,
-and its `#name` is its link: the page's link ending `#climb-drops` opens that variant straight away, `#main` opens
-Main. The page shows players no code: Main is "The game now", and the commit and branches in `experiments.json`
-are for Claude, not shown. Each version has a Copy link button for its link (the page's link and its `#name`), to send to
-someone. The page can't read its own claude.ai address inside the viewer, so `LINK` in the landing page holds it.
+Its landing page lists Main and each experiment's variants. Main is a link to the game's own site, https://am17torres.github.io/fruit-smiles/,
+so it's always what players have: Claude's viewer shows no other site in a frame, so it opens outside the page. A variant
+plays in a frame below a bar back to the list, and its `#name` is its link: the page's link ending `#climb-drops` opens
+that variant straight away. The page shows players no code: Main is "The game now", and the commit and branches in
+`experiments.json` are for Claude, not shown. Each version has a Copy link button for its link, to send to someone. The
+page can't read its own claude.ai address inside the viewer, so `LINK` in the landing page holds it.
 
 ## What's in it
 
@@ -22,7 +23,7 @@ someone. The page can't read its own claude.ai address inside the viewer, so `LI
 | ------------------------------ | ---------------------------------------------------------------------------- |
 | `index.html`                   | the landing page: `tools/experiments/index.html`                             |
 | `experiments.json`             | what it lists (below); `tools/experiments/experiments.json` is the empty one |
-| `main/`                        | Main: every file the game serves, as on main                                 |
+| `main/`                        | the game's files the experiments are built on, as main was at `main` (below) |
 | `main/<id>.html`, `main/<id>/` | an experiment: its page, and only the files its branch changed               |
 
 An experiment's page sits beside Main's, so it plays with Main's music, pictures, fonts and every module it didn't
@@ -53,7 +54,8 @@ full every file it publishes that it didn't write. An experiment that holds only
 }
 ```
 
-`main` is the commit Main was made from. A variant's `hash` is the address hash the experiment's game reads (its
+`main` is the commit the files in `main/` were made from. It can be behind the real main while its experiments are still
+being played: they need the files they were built on. A variant's `hash` is the address hash the experiment's game reads (its
 switches, e.g. `#climb-drops-apples`), and is also its `#name` on the landing page, so start each with the
 experiment's id. `quick` is optional: a faster version of the same variant, for a quick look.
 
@@ -102,6 +104,6 @@ wanted is added again from its own thread, after bringing its branch up to date 
 
 ## Good to know
 
-- Every version on the page shares one browser storage: best scores, settings and fruit found are the same across
-  them all (and apart from the real site's).
+- Every experiment on the page shares one browser storage: best scores, settings and fruit found are the same across
+  them all, and apart from the real site's (so Main's).
 - Claude can't share the page or change who sees it; its owner does that on claude.ai.

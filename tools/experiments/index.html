@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<!-- The landing page of Claude's experiments page for Fruit Smiles (docs/experiments.md): Main, the game players have
-     now (main/), and each experiment being tried out (main/<id>.html), from experiments.json beside it. Each version
-     plays in a frame below a bar back to the list, and its #name is its link (#main, #climb-drops). It shows players
+<!-- The landing page of Claude's experiments page for Fruit Smiles (docs/experiments.md): the game players have now, a
+     link to its own site, and each experiment being tried out (main/<id>.html), from experiments.json beside it. An
+     experiment plays in a frame below a bar back to the list, and its #name is its link (#climb-drops). It shows players
      no code: Main is "The game now", and experiments.json's commit and branches are for Claude, not shown. This copy
      is the page as it is cleared. -->
 <html lang="en">
@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fruit Smiles experiments</title>
-<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. First the game as players have it now; below it, each experiment being tried out, with its variants, each one tap from playing, with a link to copy and send. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
+<meta name="claude:search" content="A page of versions of Fruit Smiles, a fruit-merging game, to play and compare. First a link to the game as players have it now; below it, each experiment being tried out, with its variants, each one tap from playing, with a link to copy and send. Bright sky blue like the game, white rounded cards, coral Play buttons, a jar of smiling fruit.">
 <style>
 @font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url('main/fonts/fredoka-latin.woff2') format('woff2')}
 :root{color-scheme:light dark;--sky1:light-dark(#3ec3f0,#0a1838);--sky2:light-dark(#bdf1ff,#2b3f78);--card:light-dark(#fff,#16244d);--ink:light-dark(#1d2b4f,#eef3ff);--soft:light-dark(#4a5a80,#b4c2e8);--coral:#ff4d6d;--line:light-dark(#d9eef8,#2c3d72);--check:light-dark(rgba(255,77,109,.5),rgba(220,60,100,.4));--cloth:light-dark(#fff6ee,#3b2b45)}
@@ -60,8 +60,8 @@ iframe{flex:1;border:0;width:100%;display:block}
 </header>
 <section>
 <h2>The game now</h2>
-<p>The game as players have it today. Play it to compare.</p>
-<div class="go"><a class="play" href="#main">Play</a><button class="copy" data-hash="main">Copy link</button></div>
+<p>The game as players have it today. It opens on its own site, and keeps your best score there apart from the one here.</p>
+<div class="go"><a class="play" href="https://am17torres.github.io/fruit-smiles/">Play</a><button class="copy" data-url="https://am17torres.github.io/fruit-smiles/">Copy link</button></div>
 </section>
 <div id="exps"><section><p class="none">Loading the experiments…</p></section></div>
 </main>
@@ -76,7 +76,7 @@ iframe{flex:1;border:0;width:100%;display:block}
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const name = s => /^[a-z0-9-]+$/.test(s ?? '') ? s : '';
   // every version a #name can open: [its page, the game's own hash, what the bar says]
-  const versions = { main: ['main/index.html', '', 'The game now'] };
+  const versions = {};
   let exps = [];
 
   function list() {
@@ -133,13 +133,14 @@ ${e.added ? `<p class="meta">Added ${esc(e.added)}</p>` : ''}
     show();
   }
 
-  // Copy link: the page's own address with the version's #name, to send to someone. The page can't read its claude.ai
-  // address from inside the viewer, so it's written here. If the viewer refuses the copy, the link shows, selected.
+  // Copy link: the game's own site, or this page's address with the version's #name, to send to someone. The page can't
+  // read its claude.ai address from inside the viewer, so it's written here. If the viewer refuses the copy, the link
+  // shows, selected.
   const LINK = 'https://claude.ai/artifact/KgRBNWMbsbx9iTmAqnM4e2';
   addEventListener('click', async e => {
     const b = e.target.closest('button.copy');
     if (!b) return;
-    const url = LINK + '#' + b.dataset.hash;
+    const url = b.dataset.url || LINK + '#' + b.dataset.hash;
     try {
       await navigator.clipboard.writeText(url);
       b.textContent = 'Link copied';
